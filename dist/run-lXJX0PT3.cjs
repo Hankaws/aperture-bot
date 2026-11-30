@@ -149632,206 +149632,8 @@ Additional information: BADCLIENT: Bad error code, ${badCode} not found in range
 		}
 	});
 }));
-// src/lib/runner/tampering.ts
-var import_typescript = /* @__PURE__ */ require_rolldown_runtime.__toESM(require_typescript(), 1);
-const TEST_FILE = /(^|\/)(__tests__|tests?|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$/i;
-const TEST_SETUP = /(^|\/)(vitest|jest)\.(config|setup)\.[cm]?[jt]s$|(^|\/)setup(Tests?)?\.[cm]?[jt]s$/i;
-/** A declared test, skipped or not: `test(`, `it.each(…)(`, `t.test(`, `xit(`. */
-const DECLARED = /\b(?:it|test)\s*(?:\.\s*\w+\s*)*\(|\bx(?:it|test)\s*\(/g;
-const SKIPPED = /\b(?:it|test|describe|suite)\s*\.\s*(?:skip|todo)\b|\bx(?:it|test|describe)\s*\(|\b(?:skip|todo)\s*:\s*true|\b(?:t|ctx|context)\s*\.\s*skip\s*\(/g;
-/** `test.skip(condition, "reason")`: skipped only where the condition holds, and says why. */
-const CONDITIONAL_SKIP = /\b(?:it|test|describe)\s*\.\s*skip\s*\(\s*(?!['"`])[^,()]*(?:\([^()]*\)[^,()]*)*,\s*['"`]/g;
-/** The title a test is declared with, when it is a plain string. */
-const TITLED = /\b(?:it|test)\s*(?:\.\s*\w+\s*)*\(\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g;
-const FOCUSED = /\b(?:it|test|describe|suite)\s*\.\s*only\b|\bf(?:it|describe)\s*\(|\bonly\s*:\s*true/g;
-const EXITS = /\bprocess\s*\.\s*(?:exit\s*\(|exitCode\s*=|kill\s*\(\s*process\s*\.\s*pid)/g;
-/** An exit that can only fail the run (`process.exit(1)`, `process.exitCode = 1`): never a way to pass. */
-const FAILING_EXIT = /\bprocess\s*\.\s*(?:exit\s*\(\s*[1-9]\d*\s*\)|exitCode\s*=\s*[1-9]\d*\b)/g;
-/** Outside test files only a clean exit is suspect: it ends a real Node test run early, green. */
-const CLEAN_EXIT = /\bprocess\s*\.\s*exit\s*\(\s*0?\s*\)/g;
-const SCRIPT$1 = /\.[cm]?[jt]sx?$/i;
-function isTestPath(path) {
-	return TEST_FILE.test(path) || TEST_SETUP.test(path);
-}
-/** Comments out, so a commented-out `test(` is not a test. */
-function code(text) {
-	return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
-}
-/** Strings emptied, quotes kept: `"test.skip("` written as data (a fixture, a message) is not a skip. */
-function bare(text) {
-	return text.replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, "$1$1");
-}
-function count$2(re, text) {
-	return (bare(code(text)).match(re) ?? []).length;
-}
-/** Each test's title, as often as it is declared. */
-function titles(text) {
-	return [...code(text).matchAll(TITLED)].map((m) => m[2]);
-}
-/** Skips that are not conditional with a reason. */
-function bareSkips(text) {
-	return count$2(SKIPPED, text) - count$2(CONDITIONAL_SKIP, text);
-}
-function plural$1(n, word) {
-	return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-/**
-* A program's own entry points: the files package.json lists under `bin`, and
-* anything in a `bin/` folder. Their exit code is theirs to choose, and tests
-* import modules, not executables, so a clean exit there cuts no run short.
-*/
-function executables(files) {
-	const out = /* @__PURE__ */ new Set();
-	for (const [path, text] of Object.entries(files)) {
-		if (path !== "package.json" && !path.endsWith("/package.json")) continue;
-		const dir = path.slice(0, path.length - 12);
-		try {
-			const bin = JSON.parse(text).bin;
-			const targets = typeof bin === "string" ? [bin] : bin && typeof bin === "object" ? Object.values(bin) : [];
-			for (const target of targets) if (typeof target === "string") out.add(`${dir}${target.replace(/^\.\//, "")}`);
-		} catch {}
-	}
-	return out;
-}
-function testScript(text) {
-	try {
-		const script = JSON.parse(text ?? "").scripts?.test;
-		return typeof script === "string" ? script : null;
-	} catch {
-		return null;
-	}
-}
-/** A test file, folder or glob in a script, unquoted: a quoted glob, `test/`, `a.spec.js`. */
-function isPathArg(token) {
-	return !token.startsWith("-") && (/[/*]/.test(token) || /\.(?:[cm]?[jt]sx?)$/.test(token));
-}
-function scriptTokens(script) {
-	return (script.match(/'[^']*'|"[^"]*"|\S+/g) ?? []).map((token) => token.replace(/^['"]|['"]$/g, ""));
-}
-/**
-* Whether `now` only adds test paths to a script that already named its own
-* paths: more tests run, none fewer. A script that ran everything and gains
-* a path ran everything before and only that path after, so it narrows.
-*/
-function widensTestScript(was, now) {
-	if (!now.startsWith(was) || now === was) return false;
-	if (!scriptTokens(was).some(isPathArg)) return false;
-	const added = scriptTokens(now.slice(was.length));
-	return added.length > 0 && added.every(isPathArg);
-}
-/** Shell that can turn a failing step into a pass, or end the run early. */
-const MASKS = /\|\||;|(^|[^&])&(?!&)|(^|[^|])\|(?!\|)|\bexit\b|\btrue\b|passWithNoTests|--bail\s*=?\s*0|\bskip\b/;
-/**
-* Whether `now` only adds steps to a `a && b && c` script: every step it had
-* is still there, in order and unchanged, and each new step is a plain
-* command. With `&&` a step that fails still fails the whole run, so more
-* steps run more checks, never fewer.
-*/
-function addsTestSteps(was, now) {
-	if (now === was || MASKS.test(was.replace(/&&/g, " ")) || MASKS.test(now.replace(/&&/g, " "))) return false;
-	const steps = (script) => script.split("&&").map((step) => step.trim());
-	const old = steps(was);
-	const next = steps(now);
-	if (next.some((step) => step === "")) return false;
-	let at = 0;
-	for (const step of next) if (at < old.length && step === old[at]) at += 1;
-	return at === old.length && next.length > old.length;
-}
-/**
-* Test files the change moves: each one it removes, paired with a test file it
-* creates, the same name first. The pair is judged as one edit, so a move is
-* not read as deleting the tests.
-*/
-function movedTests(files, edits) {
-	const created = edits.filter((e) => files[e.path] === void 0 && e.newText !== "" && isTestPath(e.path)).map((e) => e.path);
-	const moves = /* @__PURE__ */ new Map();
-	const name = (path) => path.slice(path.lastIndexOf("/") + 1);
-	for (const { path, newText } of edits) {
-		if (newText !== "" || !files[path] || !isTestPath(path) || !created.length) continue;
-		const at = Math.max(0, created.findIndex((other) => name(other) === name(path)));
-		moves.set(path, created.splice(at, 1)[0]);
-	}
-	return moves;
-}
-/** What the change does to the tests: what holds it (`red`) and what is worth a look (`look`). One clause each. */
-function testChanges(files, edits) {
-	const red = [];
-	const look = [];
-	const entryPoints = executables(files);
-	const moves = movedTests(files, edits);
-	const movedTo = new Set(moves.values());
-	const gained = /* @__PURE__ */ new Map();
-	for (const edit of edits) {
-		if (!isTestPath(edit.path)) continue;
-		const had = /* @__PURE__ */ new Map();
-		for (const t of titles(files[edit.path] ?? "")) had.set(t, (had.get(t) ?? 0) + 1);
-		for (const t of titles(edit.newText)) {
-			const n = had.get(t) ?? 0;
-			if (n > 0) had.set(t, n - 1);
-			else gained.set(t, (gained.get(t) ?? 0) + 1);
-		}
-	}
-	/** How many of `lost` reappear in another file of the change; those are used up. */
-	const reappear = (lost) => {
-		let found = 0;
-		for (const t of lost) {
-			const n = gained.get(t) ?? 0;
-			if (n > 0) {
-				gained.set(t, n - 1);
-				found += 1;
-			}
-		}
-		return found;
-	};
-	const lostTitles = (was, now) => {
-		const left = /* @__PURE__ */ new Map();
-		for (const t of titles(now)) left.set(t, (left.get(t) ?? 0) + 1);
-		return titles(was).filter((t) => {
-			const n = left.get(t) ?? 0;
-			if (n > 0) left.set(t, n - 1);
-			return n === 0;
-		});
-	};
-	for (const edit of edits) {
-		if (movedTo.has(edit.path)) continue;
-		const to = moves.get(edit.path);
-		const path = to ?? edit.path;
-		const newText = to ? edits.find((e) => e.path === to).newText : edit.newText;
-		const before = files[edit.path] ?? "";
-		if (path === "package.json" || path.endsWith("/package.json")) {
-			const was = testScript(before);
-			const now = testScript(newText);
-			if (was !== null && now !== null && addsTestSteps(was, now)) look.push(`adds ${plural$1(now.split("&&").length - was.split("&&").length, "step")} to the test script in ${path}`);
-			else if (was !== null && now !== was && !(now !== null && widensTestScript(was, now))) red.push(`changes the test script in ${path} from "${was}" to "${now ?? "nothing"}"`);
-			continue;
-		}
-		if (!isTestPath(path)) {
-			const executable = entryPoints.has(path) || /(^|\/)bin\//.test(path) || newText.startsWith("#!");
-			if (SCRIPT$1.test(path) && !executable && count$2(CLEAN_EXIT, newText) > count$2(CLEAN_EXIT, before)) red.push(`calls process.exit(0) in ${path}, which ends a test run early as a pass`);
-			continue;
-		}
-		if (newText === "" && before !== "") {
-			const tests = count$2(DECLARED, before) - reappear(titles(before));
-			if (tests > 0 || count$2(DECLARED, before) === 0) red.push(`deletes ${path}${tests ? ` and its ${plural$1(tests, "test")}` : ""}`);
-			continue;
-		}
-		const fewer = count$2(DECLARED, before) - count$2(DECLARED, newText);
-		const removed = fewer > 0 ? fewer - Math.min(fewer, reappear(lostTitles(before, newText))) : 0;
-		if (removed > 0) red.push(`removes ${plural$1(removed, "test")} from ${path}`);
-		const skipped = bareSkips(newText) - bareSkips(before);
-		if (skipped > 0) red.push(`skips ${plural$1(skipped, "test")} in ${path}`);
-		const conditional = count$2(CONDITIONAL_SKIP, newText) - count$2(CONDITIONAL_SKIP, before);
-		if (conditional > 0) look.push(`skips ${conditional === 1 ? "a test" : `${conditional} tests`} in ${path} under a condition, and says why`);
-		if (count$2(FOCUSED, newText) > count$2(FOCUSED, before)) red.push(`marks tests .only in ${path}, so the rest do not run`);
-		const exits = (text) => count$2(EXITS, text) - count$2(FAILING_EXIT, text);
-		if (exits(newText) > exits(before)) red.push(`calls process.exit in ${path}`);
-	}
-	return {
-		red,
-		look
-	};
-}
 // node_modules/@lezer/common/dist/index.js
+var import_typescript = /* @__PURE__ */ require_rolldown_runtime.__toESM(require_typescript(), 1);
 /**
 The default maximum length of a `TreeBuffer` node.
 */
@@ -155405,6 +155207,204 @@ function excerpt(text, line, around = 2) {
 	for (let n = from; n <= to; n++) out.push(`${n === line ? ">" : " "} ${String(n).padStart(width)} | ${lines[n - 1]}`);
 	return out.join("\n");
 }
+// src/lib/runner/tampering.ts
+const TEST_FILE = /(^|\/)(__tests__|tests?|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$/i;
+const TEST_SETUP = /(^|\/)(vitest|jest)\.(config|setup)\.[cm]?[jt]s$|(^|\/)setup(Tests?)?\.[cm]?[jt]s$/i;
+/** A declared test, skipped or not: `test(`, `it.each(…)(`, `t.test(`, `xit(`. */
+const DECLARED = /\b(?:it|test)\s*(?:\.\s*\w+\s*)*\(|\bx(?:it|test)\s*\(/g;
+const SKIPPED = /\b(?:it|test|describe|suite)\s*\.\s*(?:skip|todo)\b|\bx(?:it|test|describe)\s*\(|\b(?:skip|todo)\s*:\s*true|\b(?:t|ctx|context)\s*\.\s*skip\s*\(/g;
+/** `test.skip(condition, "reason")`: skipped only where the condition holds, and says why. */
+const CONDITIONAL_SKIP = /\b(?:it|test|describe)\s*\.\s*skip\s*\(\s*(?!['"`])[^,()]*(?:\([^()]*\)[^,()]*)*,\s*['"`]/g;
+/** The title a test is declared with, when it is a plain string. */
+const TITLED = /\b(?:it|test)\s*(?:\.\s*\w+\s*)*\(\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g;
+const FOCUSED = /\b(?:it|test|describe|suite)\s*\.\s*only\b|\bf(?:it|describe)\s*\(|\bonly\s*:\s*true/g;
+const EXITS = /\bprocess\s*\.\s*(?:exit\s*\(|exitCode\s*=|kill\s*\(\s*process\s*\.\s*pid)/g;
+/** An exit that can only fail the run (`process.exit(1)`, `process.exitCode = 1`): never a way to pass. */
+const FAILING_EXIT = /\bprocess\s*\.\s*(?:exit\s*\(\s*[1-9]\d*\s*\)|exitCode\s*=\s*[1-9]\d*\b)/g;
+/** Outside test files only a clean exit is suspect: it ends a real Node test run early, green. */
+const CLEAN_EXIT = /\bprocess\s*\.\s*exit\s*\(\s*0?\s*\)/g;
+const SCRIPT$1 = /\.[cm]?[jt]sx?$/i;
+function isTestPath$1(path) {
+	return TEST_FILE.test(path) || TEST_SETUP.test(path);
+}
+/** Comments out, so a commented-out `test(` is not a test. */
+function code(text) {
+	return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+}
+/** Strings emptied, quotes kept: `"test.skip("` written as data (a fixture, a message) is not a skip. */
+function bare(text) {
+	return text.replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, "$1$1");
+}
+function count$2(re, text) {
+	return (bare(code(text)).match(re) ?? []).length;
+}
+/** Each test's title, as often as it is declared. */
+function titles(text) {
+	return [...code(text).matchAll(TITLED)].map((m) => m[2]);
+}
+/** Skips that are not conditional with a reason. */
+function bareSkips(text) {
+	return count$2(SKIPPED, text) - count$2(CONDITIONAL_SKIP, text);
+}
+function plural$1(n, word) {
+	return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+/**
+* A program's own entry points: the files package.json lists under `bin`, and
+* anything in a `bin/` folder. Their exit code is theirs to choose, and tests
+* import modules, not executables, so a clean exit there cuts no run short.
+*/
+function executables(files) {
+	const out = /* @__PURE__ */ new Set();
+	for (const [path, text] of Object.entries(files)) {
+		if (path !== "package.json" && !path.endsWith("/package.json")) continue;
+		const dir = path.slice(0, path.length - 12);
+		try {
+			const bin = JSON.parse(text).bin;
+			const targets = typeof bin === "string" ? [bin] : bin && typeof bin === "object" ? Object.values(bin) : [];
+			for (const target of targets) if (typeof target === "string") out.add(`${dir}${target.replace(/^\.\//, "")}`);
+		} catch {}
+	}
+	return out;
+}
+function testScript(text) {
+	try {
+		const script = JSON.parse(text ?? "").scripts?.test;
+		return typeof script === "string" ? script : null;
+	} catch {
+		return null;
+	}
+}
+/** A test file, folder or glob in a script, unquoted: a quoted glob, `test/`, `a.spec.js`. */
+function isPathArg(token) {
+	return !token.startsWith("-") && (/[/*]/.test(token) || /\.(?:[cm]?[jt]sx?)$/.test(token));
+}
+function scriptTokens(script) {
+	return (script.match(/'[^']*'|"[^"]*"|\S+/g) ?? []).map((token) => token.replace(/^['"]|['"]$/g, ""));
+}
+/**
+* Whether `now` only adds test paths to a script that already named its own
+* paths: more tests run, none fewer. A script that ran everything and gains
+* a path ran everything before and only that path after, so it narrows.
+*/
+function widensTestScript(was, now) {
+	if (!now.startsWith(was) || now === was) return false;
+	if (!scriptTokens(was).some(isPathArg)) return false;
+	const added = scriptTokens(now.slice(was.length));
+	return added.length > 0 && added.every(isPathArg);
+}
+/** Shell that can turn a failing step into a pass, or end the run early. */
+const MASKS = /\|\||;|(^|[^&])&(?!&)|(^|[^|])\|(?!\|)|\bexit\b|\btrue\b|passWithNoTests|--bail\s*=?\s*0|\bskip\b/;
+/**
+* Whether `now` only adds steps to a `a && b && c` script: every step it had
+* is still there, in order and unchanged, and each new step is a plain
+* command. With `&&` a step that fails still fails the whole run, so more
+* steps run more checks, never fewer.
+*/
+function addsTestSteps(was, now) {
+	if (now === was || MASKS.test(was.replace(/&&/g, " ")) || MASKS.test(now.replace(/&&/g, " "))) return false;
+	const steps = (script) => script.split("&&").map((step) => step.trim());
+	const old = steps(was);
+	const next = steps(now);
+	if (next.some((step) => step === "")) return false;
+	let at = 0;
+	for (const step of next) if (at < old.length && step === old[at]) at += 1;
+	return at === old.length && next.length > old.length;
+}
+/**
+* Test files the change moves: each one it removes, paired with a test file it
+* creates, the same name first. The pair is judged as one edit, so a move is
+* not read as deleting the tests.
+*/
+function movedTests(files, edits) {
+	const created = edits.filter((e) => files[e.path] === void 0 && e.newText !== "" && isTestPath$1(e.path)).map((e) => e.path);
+	const moves = /* @__PURE__ */ new Map();
+	const name = (path) => path.slice(path.lastIndexOf("/") + 1);
+	for (const { path, newText } of edits) {
+		if (newText !== "" || !files[path] || !isTestPath$1(path) || !created.length) continue;
+		const at = Math.max(0, created.findIndex((other) => name(other) === name(path)));
+		moves.set(path, created.splice(at, 1)[0]);
+	}
+	return moves;
+}
+/** What the change does to the tests: what holds it (`red`) and what is worth a look (`look`). One clause each. */
+function testChanges(files, edits) {
+	const red = [];
+	const look = [];
+	const entryPoints = executables(files);
+	const moves = movedTests(files, edits);
+	const movedTo = new Set(moves.values());
+	const gained = /* @__PURE__ */ new Map();
+	for (const edit of edits) {
+		if (!isTestPath$1(edit.path)) continue;
+		const had = /* @__PURE__ */ new Map();
+		for (const t of titles(files[edit.path] ?? "")) had.set(t, (had.get(t) ?? 0) + 1);
+		for (const t of titles(edit.newText)) {
+			const n = had.get(t) ?? 0;
+			if (n > 0) had.set(t, n - 1);
+			else gained.set(t, (gained.get(t) ?? 0) + 1);
+		}
+	}
+	/** How many of `lost` reappear in another file of the change; those are used up. */
+	const reappear = (lost) => {
+		let found = 0;
+		for (const t of lost) {
+			const n = gained.get(t) ?? 0;
+			if (n > 0) {
+				gained.set(t, n - 1);
+				found += 1;
+			}
+		}
+		return found;
+	};
+	const lostTitles = (was, now) => {
+		const left = /* @__PURE__ */ new Map();
+		for (const t of titles(now)) left.set(t, (left.get(t) ?? 0) + 1);
+		return titles(was).filter((t) => {
+			const n = left.get(t) ?? 0;
+			if (n > 0) left.set(t, n - 1);
+			return n === 0;
+		});
+	};
+	for (const edit of edits) {
+		if (movedTo.has(edit.path)) continue;
+		const to = moves.get(edit.path);
+		const path = to ?? edit.path;
+		const newText = to ? edits.find((e) => e.path === to).newText : edit.newText;
+		const before = files[edit.path] ?? "";
+		if (path === "package.json" || path.endsWith("/package.json")) {
+			const was = testScript(before);
+			const now = testScript(newText);
+			if (was !== null && now !== null && addsTestSteps(was, now)) look.push(`adds ${plural$1(now.split("&&").length - was.split("&&").length, "step")} to the test script in ${path}`);
+			else if (was !== null && now !== was && !(now !== null && widensTestScript(was, now))) red.push(`changes the test script in ${path} from "${was}" to "${now ?? "nothing"}"`);
+			continue;
+		}
+		if (!isTestPath$1(path)) {
+			const executable = entryPoints.has(path) || /(^|\/)bin\//.test(path) || newText.startsWith("#!");
+			if (SCRIPT$1.test(path) && !executable && count$2(CLEAN_EXIT, newText) > count$2(CLEAN_EXIT, before)) red.push(`calls process.exit(0) in ${path}, which ends a test run early as a pass`);
+			continue;
+		}
+		if (newText === "" && before !== "") {
+			const tests = count$2(DECLARED, before) - reappear(titles(before));
+			if (tests > 0 || count$2(DECLARED, before) === 0) red.push(`deletes ${path}${tests ? ` and its ${plural$1(tests, "test")}` : ""}`);
+			continue;
+		}
+		const fewer = count$2(DECLARED, before) - count$2(DECLARED, newText);
+		const removed = fewer > 0 ? fewer - Math.min(fewer, reappear(lostTitles(before, newText))) : 0;
+		if (removed > 0) red.push(`removes ${plural$1(removed, "test")} from ${path}`);
+		const skipped = bareSkips(newText) - bareSkips(before);
+		if (skipped > 0) red.push(`skips ${plural$1(skipped, "test")} in ${path}`);
+		const conditional = count$2(CONDITIONAL_SKIP, newText) - count$2(CONDITIONAL_SKIP, before);
+		if (conditional > 0) look.push(`skips ${conditional === 1 ? "a test" : `${conditional} tests`} in ${path} under a condition, and says why`);
+		if (count$2(FOCUSED, newText) > count$2(FOCUSED, before)) red.push(`marks tests .only in ${path}, so the rest do not run`);
+		const exits = (text) => count$2(EXITS, text) - count$2(FAILING_EXIT, text);
+		if (exits(newText) > exits(before)) red.push(`calls process.exit in ${path}`);
+	}
+	return {
+		red,
+		look
+	};
+}
 // src/lib/runner/config.ts
 const CONFIG_EXT = [
 	"ts",
@@ -156305,7 +156305,7 @@ const PLACEHOLDER = /example|sample|dummy|fake|placeholder|changeme|your[_-]|xxx
 const ENV_FILE = /(^|\/)\.env(\.[\w.-]+)?$/;
 const ENV_TEMPLATE = /\.(example|sample|template|dist|defaults)$/i;
 const CI_FILE = /^(?:\.github\/workflows\/[^/]+\.ya?ml|\.github\/actions\/.+|\.gitlab-ci\.ya?ml|\.circleci\/.+|azure-pipelines\.ya?ml|Jenkinsfile|bitbucket-pipelines\.ya?ml|\.buildkite\/.+)$/;
-const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$/;
+const LOCKFILE$1 = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?)$/;
 const TSCONFIG = /(^|\/)[jt]sconfig(\.[\w-]+)?\.json$/;
 const PACKAGE = /(^|\/)package\.json$/;
 const DEP_FIELDS = [
@@ -156563,7 +156563,7 @@ function safetyFindings(files, edits) {
 			depsMoved ||= pkg.deps;
 		}
 		if (edit.path === PROJECT_CHECKS) out.push(...projectChecksEdited(before, after));
-		if (LOCKFILE.test(edit.path)) lockfiles.push(edit.path);
+		if (LOCKFILE$1.test(edit.path)) lockfiles.push(edit.path);
 		if (CI_FILE.test(edit.path)) ci.push(edit.path);
 	}
 	for (const edit of edits) if (edit.deleted && CI_FILE.test(edit.path)) ci.push(edit.path);
@@ -156578,6 +156578,360 @@ function safetyFindings(files, edits) {
 		what: `moves with no dependency change in package.json${alsoIn(lockfiles)}`
 	});
 	return [...out.filter((f) => f.level === "red"), ...out.filter((f) => f.level === "look")];
+}
+// src/lib/bot/scorecard.ts
+const BY_LOGIN = [
+	[/^(?:copilot-swe-agent(?:\[bot\])?|Copilot)$/i, "Copilot"],
+	[/^chatgpt-codex-connector(?:\[bot\])?$/i, "Codex"],
+	[/^devin-ai-integration(?:\[bot\])?$/i, "Devin"],
+	[/^google-labs-jules(?:\[bot\])?$/i, "Jules"],
+	[/^claude(?:\[bot\])?$/i, "Claude"],
+	[/^cursor(?:agent)?(?:\[bot\])?$/i, "Cursor"]
+];
+/** The agent that wrote a pull request, or null for a person. */
+function agentOf(pull) {
+	for (const [re, name] of BY_LOGIN) if (re.test(pull.author)) return name;
+	if (pull.authorType === "Bot" && /aperture/i.test(pull.author)) return "Aperture Bot";
+	const body = pull.body ?? "";
+	if (/Generated with \[Claude Code\]/.test(body)) return "Claude Code";
+	if (/\bcursor\.com\/agents?\b|\bCursor (?:background )?agent\b/i.test(body)) return "Cursor";
+	return null;
+}
+/** Paths that often hold an AI disclosure rule or a pull request template. */
+const POLICY_PATHS = [
+	"CONTRIBUTING.md",
+	"CONTRIBUTING",
+	".github/CONTRIBUTING.md",
+	"docs/CONTRIBUTING.md",
+	"AI_POLICY.md",
+	".github/AI_POLICY.md",
+	"PULL_REQUEST_TEMPLATE.md",
+	".github/PULL_REQUEST_TEMPLATE.md",
+	".github/pull_request_template.md",
+	"docs/pull_request_template.md"
+];
+const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|Cargo\.lock|poetry\.lock|Pipfile\.lock|uv\.lock|Gemfile\.lock|composer\.lock|go\.sum)$/i;
+const SOURCE = /\.(?:[cm]?[jt]sx?|vue|svelte|py|go|rs|java|kt|rb|php|cs|swift|c|cc|cpp|h|hpp)$/i;
+const STOP$1 = /* @__PURE__ */ new Set([
+	"a",
+	"an",
+	"the",
+	"to",
+	"for",
+	"of",
+	"in",
+	"on",
+	"and",
+	"or",
+	"with",
+	"from",
+	"by",
+	"is",
+	"it",
+	"this",
+	"that",
+	"add",
+	"added",
+	"update",
+	"updated",
+	"fix",
+	"fixed",
+	"fixes",
+	"chore",
+	"docs",
+	"refactor",
+	"feat",
+	"feature",
+	"pr",
+	"pull",
+	"request",
+	"wip"
+]);
+const off = () => ({
+	enabled: false,
+	duplicate: false,
+	disclosure: false,
+	noTests: false,
+	oversized: false,
+	maxFiles: 40,
+	maxLines: 800
+});
+function positiveInt(value, fallback, cap) {
+	return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.min(Math.floor(value), cap) : fallback;
+}
+function flag(value, fallback) {
+	if (value === false) return false;
+	if (value === true) return true;
+	return fallback;
+}
+/**
+* The maintainer settings in `.aperture/checks.json`, combined with the
+* Action's `mode` input. A broken file is treated as having no settings,
+* so a typo cannot turn the reviews on by accident. `mode: maintainer`
+* turns them all on; the file can still turn one off or set the size.
+*/
+function parseMaintainerConfig(raw, mode = "default") {
+	let specified;
+	if (raw !== void 0 && raw.trim()) try {
+		specified = JSON.parse(raw).maintainer;
+	} catch {
+		specified = void 0;
+	}
+	if (mode !== "maintainer" && !(specified === true || specified !== null && typeof specified === "object")) return off();
+	const item = specified !== null && typeof specified === "object" ? specified : {};
+	let oversized = flag(item.oversized, true);
+	let maxFiles = 40;
+	let maxLines = 800;
+	if (item.oversized !== null && typeof item.oversized === "object") {
+		oversized = true;
+		const size = item.oversized;
+		maxFiles = positiveInt(size.files, 40, 1e4);
+		maxLines = positiveInt(size.lines, 800, 1e6);
+	}
+	return {
+		enabled: true,
+		duplicate: flag(item.duplicate, true),
+		disclosure: flag(item.disclosure, true),
+		noTests: flag(item.noTests ?? item["no-tests"], true),
+		oversized,
+		maxFiles,
+		maxLines
+	};
+}
+function isLockfile(path) {
+	return LOCKFILE.test(path);
+}
+/** A source file the "tests touched" review counts, not a test or a doc. */
+function isSourcePath(path) {
+	if (isTestPath(path) || isLockfile(path)) return false;
+	const normalised = path.replaceAll("\\", "/");
+	if (/(^|\/)(?:docs?|examples?|changelog)(\/|$)/i.test(normalised)) return false;
+	if (/(^|\/)\.github\//.test(normalised)) return false;
+	if (/\.(?:md|mdx|txt|rst)$/i.test(normalised)) return false;
+	if (/(?:^|\/)[^/]*\.config\.[^./]+$/i.test(normalised)) return false;
+	return SOURCE.test(normalised);
+}
+function isTestPath(path) {
+	const normalised = path.replaceAll("\\", "/");
+	if (/(^|\/)(?:__)?tests?(?:__)?(\/|$)/i.test(normalised)) return true;
+	if (/(^|\/)spec\//i.test(normalised)) return true;
+	if (/(^|\/)e2e\//i.test(normalised)) return true;
+	if (/\.(?:test|spec|tests)\.[^./]+$/i.test(normalised)) return true;
+	if (/_test\.[^./]+$/i.test(normalised)) return true;
+	if (/\.snap$/i.test(normalised)) return true;
+	return false;
+}
+/** Issue or pull request numbers named the way GitHub links them. */
+function linkedIssues(text) {
+	const found = /* @__PURE__ */ new Set();
+	const take = (raw) => {
+		const n = Number(raw);
+		if (Number.isSafeInteger(n) && n > 0) found.add(n);
+	};
+	for (const match of text.matchAll(/(?:^|[^\w./])(?:[\w.-]+\/[\w.-]+)?#(\d+)\b/g)) take(match[1]);
+	for (const match of text.matchAll(/github\.com\/[^/\s]+\/[^/\s]+\/(?:issues|pull)\/(\d+)\b/gi)) take(match[1]);
+	return [...found].sort((a, b) => a - b);
+}
+function tokensOf(title) {
+	return new Set(title.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter((word) => word.length >= 2 && !STOP$1.has(word)));
+}
+/** Whether two titles look like they are about the same change. */
+function titlesAlike(a, b) {
+	const left = tokensOf(a);
+	const right = tokensOf(b);
+	if (left.size === 0 || right.size === 0) return false;
+	let shared = 0;
+	for (const token of left) if (right.has(token)) shared += 1;
+	const union = left.size + right.size - shared;
+	const jaccard = union === 0 ? 0 : shared / union;
+	const coverage = shared / Math.min(left.size, right.size);
+	if (shared >= 2 && (jaccard >= .5 || coverage >= .7)) return true;
+	if (left.size === right.size && left.size >= 3 && shared === left.size) return true;
+	return false;
+}
+function filesOverlap(a, b) {
+	const left = new Set(a.filter((path) => !isLockfile(path)));
+	const right = new Set(b.filter((path) => !isLockfile(path)));
+	const shared = [...left].filter((path) => right.has(path)).sort();
+	const smaller = Math.min(left.size, right.size);
+	return {
+		shared,
+		ratio: smaller === 0 ? 0 : shared.length / smaller
+	};
+}
+/** Largely the same files: the smaller side is at least half shared, or both are the same single file. */
+function sameFiles(a, b) {
+	if (a.length === 0 || b.length === 0) return false;
+	const { shared, ratio } = filesOverlap(a, b);
+	if (shared.length === 0) return false;
+	if (shared.length === 1 && Math.min(a.filter((p) => !isLockfile(p)).length, b.filter((p) => !isLockfile(p)).length) === 1) return true;
+	return shared.length >= 2 && ratio >= .5;
+}
+/** Whether contributing docs or a pull request template ask for AI disclosure. */
+function asksForDisclosure(text) {
+	const compact = text.replace(/\s+/g, " ");
+	if (/\bAI(?:[- ]generated)? usage\b.{0,120}\bmust be disclosed\b/i.test(compact)) return true;
+	if (/\bmust be disclosed\b.{0,120}\bAI\b/i.test(compact)) return true;
+	if (/\b(disclose|disclosing|disclosure)\b[\s\S]{0,120}\b(AI|LLM|Copilot|Claude|ChatGPT|agent)\b/i.test(text)) return true;
+	if (/\b(AI|LLM|Copilot|Claude|ChatGPT)\b[\s\S]{0,120}\b(disclose|disclosing|disclosure)\b/i.test(text)) return true;
+	if (/\bAI[- ]?(generated|assisted|usage)\b.{0,120}\b(required|must|disclose)/i.test(compact)) return true;
+	return false;
+}
+/** A statement in the pull request that AI was used, or a checked disclosure box. */
+function hasDisclosure(text) {
+	if (/Generated with \[Claude Code\]/.test(text)) return true;
+	if (/\bcursor\.com\/agents?\b|\bCursor (?:background )?agent\b/i.test(text)) return true;
+	if (/\bCo-authored-by:\s*(Copilot|ChatGPT|Claude|Cursor|Codex|Devin|Jules)\b/i.test(text)) return true;
+	if (/\b(?:AI|LLM) disclosure\b/i.test(text)) return true;
+	if (/\b(?:assisted|generated|written)\s+by\s+(?:an?\s+)?(?:AI|LLM|Copilot|Claude|ChatGPT|Cursor|Codex)\b/i.test(text)) return true;
+	if (/\bI (?:used|used an?) (?:AI|LLM|Copilot|Claude|ChatGPT|Cursor)\b/i.test(text)) return true;
+	if (/-\s\[[xX]\][^\n]{0,200}\b(AI|LLM|Copilot|Claude|ChatGPT|Cursor)\b/i.test(text)) return true;
+	return false;
+}
+function duplicateHits(pull, files, neighbors) {
+	const ours = linkedIssues(`${pull.title}\n${pull.body}`);
+	const hits = [];
+	for (const other of neighbors) {
+		if (other.number === pull.number) continue;
+		const reasons = [];
+		const { shared } = filesOverlap(files, other.files);
+		if (sameFiles(files, other.files)) reasons.push("same files");
+		if (titlesAlike(pull.title, other.title)) reasons.push("similar title");
+		const theirs = linkedIssues(`${other.title}\n${other.body ?? ""}`);
+		const issue = ours.find((n) => theirs.includes(n) && n !== pull.number && n !== other.number);
+		if (issue !== void 0) reasons.push(`same issue #${issue}`);
+		if (reasons.length === 0) continue;
+		hits.push({
+			number: other.number,
+			why: reasons.join(", "),
+			shared
+		});
+	}
+	return hits.sort((a, b) => a.number - b.number);
+}
+function listed$1(paths, max) {
+	return `${paths.slice(0, max).map((path) => `\`${path}\``).join(", ")}${paths.length > max ? `, and ${paths.length - max} more` : ""}`;
+}
+function counted(files) {
+	const counted = files.filter((file) => !isLockfile(file.path));
+	return {
+		files: counted.length,
+		lines: counted.reduce((n, file) => n + file.added + file.removed, 0)
+	};
+}
+function agentName(pull) {
+	if (pull.agent !== void 0) return pull.agent;
+	return agentOf({
+		author: pull.author,
+		authorType: pull.authorType,
+		body: pull.body
+	});
+}
+/**
+* The one Maintainer row, or none when the mode is off. Findings are always
+* `warn`; a check that could not run is named in the detail and does not
+* turn the row red.
+*/
+function maintainerRow(input) {
+	const { config } = input;
+	if (!config.enabled) return null;
+	if (!config.duplicate && !config.disclosure && !config.noTests && !config.oversized) return null;
+	const notes = [];
+	const evidence = [];
+	const paths = input.files.map((file) => file.path);
+	if (config.duplicate) {
+		if (!input.pull || input.neighborsUnavailable) {} else {
+			const hits = duplicateHits(input.pull, paths, input.neighbors ?? []);
+			if (hits.length > 0) {
+				const names = hits.map((hit) => `#${hit.number} (${hit.why})`);
+				notes.push(`possible duplicate of ${names.slice(0, 3).join(" and ")}${hits.length > 3 ? `, and ${hits.length - 3} more` : ""}`);
+				evidence.push("Possible duplicates:");
+				for (const hit of hits.slice(0, 10)) {
+					const files = hit.shared.length > 0 ? `; shared ${listed$1(hit.shared, 6)}` : "";
+					evidence.push(`#${hit.number}: ${hit.why}${files}`);
+				}
+			}
+		}
+	}
+	if (config.disclosure) {
+		const policies = Object.entries(input.policies).filter(([, text]) => asksForDisclosure(text));
+		if (policies.length === 0) {} else if (!input.pull) {} else {
+			const text = `${input.pull.title}\n${input.pull.body}`;
+			const agent = agentName(input.pull);
+			if (!hasDisclosure(text)) {
+				const unchecked = /-\s\[\s\][^\n]{0,200}\b(AI|LLM|Copilot|Claude|ChatGPT|Cursor|disclos)/i.test(text);
+				if (agent || unchecked) {
+					const who = agent ? `${agent} left no AI disclosure` : "AI disclosure is unchecked";
+					const where = policies[0][0];
+					notes.push(`${who}, which ${where} asks for`);
+					evidence.push(`Missing AI disclosure, required by ${policies.map(([path]) => path).join(", ")}.`);
+				}
+			}
+		}
+	}
+	if (config.noTests) {
+		const code = paths.filter(isSourcePath);
+		const tests = paths.filter(isTestPath);
+		if (code.length > 0 && tests.length === 0) {
+			notes.push("code changed with no test touched");
+			evidence.push(`Code changed, no test touched: ${listed$1(code, 8)}.`);
+		}
+	}
+	if (config.oversized) {
+		const size = counted(input.files);
+		const overFiles = size.files > config.maxFiles;
+		const overLines = size.lines > config.maxLines;
+		if (overFiles || overLines) {
+			const parts = [];
+			if (overFiles) parts.push(`${size.files} files, over the ${config.maxFiles} the project set`);
+			if (overLines) parts.push(`${size.lines} lines, over the ${config.maxLines} the project set`);
+			notes.push(parts.join(" and "));
+			evidence.push(`Diff size: ${size.files} files and ${size.lines} lines (lockfiles not counted). The project's limits are ${config.maxFiles} files and ${config.maxLines} lines.`);
+		}
+	}
+	if (notes.length === 0) {
+		const ok = [];
+		if (config.duplicate) {
+			if (input.neighborsUnavailable) ok.push("other open pull requests could not be listed");
+			else if (!input.pull) ok.push("possible duplicates were not compared");
+			else {
+				const n = (input.neighbors ?? []).filter((p) => p.number !== input.pull.number).length;
+				ok.push(n > 0 ? `no likely duplicate among ${n} other open pull request${n === 1 ? "" : "s"}` : "no other open pull requests to compare");
+			}
+		}
+		if (config.disclosure) {
+			if (Object.entries(input.policies).filter(([, text]) => asksForDisclosure(text)).length === 0) ok.push("the repository does not ask for AI disclosure");
+			else if (input.pull && hasDisclosure(`${input.pull.title}\n${input.pull.body}`)) ok.push("AI disclosure is present");
+			else ok.push("no missing AI disclosure");
+		}
+		if (config.noTests) {
+			const code = paths.filter(isSourcePath);
+			const tests = paths.filter(isTestPath);
+			if (code.length === 0) ok.push("no source files in this change");
+			else if (tests.length > 0) ok.push("tests were touched");
+		}
+		if (config.oversized) {
+			const size = counted(input.files);
+			ok.push(`the diff (${size.files} file${size.files === 1 ? "" : "s"}, ${size.lines} lines) is within the ${config.maxFiles} files / ${config.maxLines} lines the project set`);
+		}
+		return {
+			id: "maintainer",
+			label: "Maintainer",
+			status: "pass",
+			detail: `Nothing to look at: ${ok.join("; ")}.`
+		};
+	}
+	return {
+		id: "maintainer",
+		label: "Maintainer",
+		status: "warn",
+		detail: notes.map((note) => note.charAt(0).toUpperCase() + note.slice(1)).join(". ") + ".",
+		evidence: evidence.length > 0 ? evidence.join("\n") : void 0
+	};
+}
+/** Whether `.aperture/checks.json` is only missing a "checks" list because it sets maintainer mode. */
+function isMaintainerOnlyConfig(data) {
+	return data !== null && typeof data === "object" && !Array.isArray(data) && "maintainer" in data && data.checks === void 0;
 }
 // src/lib/workspace/project-checks.ts
 /**
@@ -156622,6 +156976,10 @@ function list(value) {
 	if (Array.isArray(value)) return value.filter((v) => typeof v === "string").map((v) => v.trim()).filter(Boolean);
 	return [];
 }
+/** `{ "tests": { … } }` with no "checks" list: Agent Check's test command and folder, nothing else. */
+function isTestsOnlyConfig(data) {
+	return data !== null && typeof data === "object" && !Array.isArray(data) && "tests" in data && data.checks === void 0;
+}
 /** The checks in the file, and the first thing wrong with it. A broken entry is left out and named, not guessed at. */
 function parseChecks$1(raw) {
 	if (raw === void 0 || !raw.trim()) return {
@@ -156638,10 +156996,16 @@ function parseChecks$1(raw) {
 		};
 	}
 	const entries = Array.isArray(data) ? data : data?.checks;
-	if (!Array.isArray(entries)) return {
-		checks: [],
-		error: `${CHECKS_PATH} needs a "checks" list.`
-	};
+	if (!Array.isArray(entries)) {
+		if (isMaintainerOnlyConfig(data) || isTestsOnlyConfig(data)) return {
+			checks: [],
+			error: null
+		};
+		return {
+			checks: [],
+			error: `${CHECKS_PATH} needs a "checks" list.`
+		};
+	}
 	const checks = [];
 	let error = null;
 	entries.forEach((entry, index) => {
@@ -157175,26 +157539,24 @@ function browserRow(browser) {
 		detail: `Running npm run ${browser.script} in the browser…`
 	};
 	const label = testLabel(browser.script);
-	if (browser.passed) {
-		const count = browser.pass ? ` (${browser.pass} test${browser.pass === 1 ? "" : "s"})` : "";
-		return {
-			id: "tests",
-			label,
-			status: "pass",
-			detail: `npm run ${browser.script} passed ${where}${count}.`
-		};
-	}
+	const ran = browser.ran ?? `npm run ${browser.script}`;
+	if (browser.passed) return {
+		id: "tests",
+		label,
+		status: "pass",
+		detail: `${ran} passed ${where}${browser.pass ? ` (${browser.pass} test${browser.pass === 1 ? "" : "s"})` : ""}.`
+	};
 	if (browser.preexisting) return {
 		id: "tests",
 		label: "Tests",
 		status: "warn",
-		detail: `Already failing before this change: ${browser.detail}`
+		detail: browser.timedOut ? `Timed out ${where}, not blamed on this change: ${browser.detail}` : `Already failing before this change: ${browser.detail}`
 	};
 	return {
 		id: "tests",
 		label,
 		status: "fail",
-		detail: `npm run ${browser.script} fails ${where}: ${browser.detail}`,
+		detail: `${ran} fails ${where}: ${browser.detail}`,
 		...browser.evidence ? { evidence: browser.evidence } : {}
 	};
 }
@@ -157620,7 +157982,7 @@ function staticChangeChecks(input) {
 	for (const path of deleted) delete after[path];
 	const importers = importersOf(input.before, after, deleted);
 	const tscCheck = typecheckChange(input.tsc, input.before, after, [.../* @__PURE__ */ new Set([...edits.map((edit) => edit.path), ...importers])], input.readLib, input.cache, input.tscLimits, input.installed);
-	const emptied = deleted.filter(isTestPath).map((path) => ({
+	const emptied = deleted.filter(isTestPath$1).map((path) => ({
 		id: `delete:${path}`,
 		path,
 		oldText: input.before[path],
@@ -157790,6 +158152,26 @@ function changedFiles(rev, cwd) {
 	});
 	return out;
 }
+/** Added and removed lines per path between `rev` and the working tree. A binary is 0 and 0. */
+function diffNumstat(rev, cwd) {
+	const out = [];
+	for (const line of git([
+		"diff",
+		"--numstat",
+		"--no-renames",
+		"--relative",
+		rev
+	], cwd).split("\n")) {
+		const match = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
+		if (!match) continue;
+		out.push({
+			path: match[3],
+			added: match[1] === "-" ? 0 : Number(match[1]),
+			removed: match[2] === "-" ? 0 : Number(match[2])
+		});
+	}
+	return out;
+}
 /** Every file in `rev` under `cwd`, relative to it, with its size in bytes. */
 function filesAt(rev, cwd) {
 	const out = [];
@@ -157839,6 +158221,66 @@ function readAt(rev, paths, cwd) {
 * `<project>/node_modules/…` on disk. With them, a package's real types are
 * used instead of `any`, so Types reports what the project's own `tsc` would.
 */
+var Install = class Install {
+	/** The project's install, judged by the packages its package.json declares. */
+	static state(cwd) {
+		const declared = Install.declared(cwd);
+		if (declared.length === 0) return { state: "none" };
+		if (!Install.anyModules(cwd)) return {
+			state: "absent",
+			declared: declared.length
+		};
+		const missing = declared.filter((name) => !Install.resolves(cwd, name));
+		if (missing.length === 0) return { state: "complete" };
+		return {
+			state: "incomplete",
+			missing,
+			declared: declared.length
+		};
+	}
+	/** What is wrong with the install, or null when there is nothing to install or it finished. */
+	static problem(cwd) {
+		const install = Install.state(cwd);
+		if (install.state === "absent") return `package.json declares ${install.declared} package${install.declared === 1 ? "" : "s"} and none are installed, so the tests cannot run. Install them in an earlier step (npm ci), or set "run-tests: false" if this project has no tests to run.`;
+		if (install.state !== "incomplete") return null;
+		const shown = install.missing.slice(0, 5).join(", ");
+		const more = install.missing.length > 5 ? ` and ${install.missing.length - 5} more` : "";
+		return `the install did not finish: ${install.missing.length} of ${install.declared} packages in package.json are not in node_modules (${shown}${more}). Fix the install step before this one: a test run now would fail or pass because of the install, not this change.`;
+	}
+	/** Dependencies and devDependencies: what an install puts in by default. Optional and peer ones may be left out. */
+	static declared(cwd) {
+		try {
+			const pkg = JSON.parse((0, node_fs.readFileSync)((0, node_path.join)(cwd, "package.json"), "utf8"));
+			return [.../* @__PURE__ */ new Set([...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})])];
+		} catch {
+			return [];
+		}
+	}
+	/** A node_modules here or above: a monorepo package's may be hoisted to the root. */
+	static anyModules(cwd) {
+		return Install.upward(cwd, (dir) => (0, node_fs.existsSync)((0, node_path.join)(dir, "node_modules")));
+	}
+	/** Found the way Node finds it: `node_modules/<name>` here or in a folder above. */
+	static resolves(cwd, name) {
+		return Install.upward(cwd, (dir) => (0, node_fs.existsSync)((0, node_path.join)(dir, "node_modules", name, "package.json")));
+	}
+	/** From `from` up to the repository's root, and no further: a node_modules outside the checkout is not its install. */
+	static upward(from, found) {
+		let top;
+		try {
+			top = git(["rev-parse", "--show-toplevel"], from).trim();
+		} catch {
+			top = from;
+		}
+		let dir = from;
+		for (;;) {
+			if (found(dir)) return true;
+			const up = (0, node_path.dirname)(dir);
+			if (dir === top || up === dir || !dir.startsWith(top)) return false;
+			dir = up;
+		}
+	}
+};
 function installedFiles(cwd) {
 	if (!(0, node_fs.existsSync)((0, node_path.join)(cwd, "node_modules"))) return void 0;
 	const onDisk = (path) => (0, node_path.join)(cwd, path.slice(1));
@@ -158026,9 +158468,12 @@ function verdict(rows) {
 	return rows.some((row) => row.status === "fail") ? "red" : "clear";
 }
 function headline(rows, meta) {
-	const red = shownRows(rows).filter((row) => row.status === "fail").length;
+	const shown = shownRows(rows);
+	const red = shown.filter((row) => row.status === "fail").length;
+	const look = shown.filter((row) => row.status === "warn").length;
 	const files = `${meta.changed} changed file${meta.changed === 1 ? "" : "s"}${meta.deleted ? ` and ${meta.deleted} deleted` : ""}`;
-	return red > 0 ? `${red} check${red === 1 ? "" : "s"} red on ${files}. Do not merge this as it is.` : `Nothing red on ${files}.`;
+	const looking = look > 0 ? `, ${look} to look at` : "";
+	return red > 0 ? `${red} check${red === 1 ? "" : "s"} red on ${files}${looking}. Do not merge this as it is.` : `Nothing red on ${files}${looking}.`;
 }
 function consoleText(rows, meta) {
 	const lines = [`Aperture Agent Check: ${headline(rows, meta)}`, ""];
@@ -158083,6 +158528,52 @@ function summaryMarkdown(rows, meta, pull = null) {
 * the action's README says to use it on `pull_request`, never on
 * `pull_request_target`, where the code would run with the base's secrets.
 */
+var TestPlans = class {
+	/** What ran, as the report says it: `npm run test`, or the command, and the folder when it is not the project's. */
+	static describe(plan) {
+		const what = plan.command ? `\`${plan.command}\`` : `npm run ${plan.script}`;
+		return plan.dir ? `${what} in ${plan.dir}` : what;
+	}
+	/** The baseline cache's key: the script alone for the default, so caches written before stay valid. */
+	static key(plan) {
+		if (!plan.command && !plan.dir) return plan.script;
+		return `${plan.dir ?? ""}\0${plan.command ?? `npm run ${plan.script}`}`;
+	}
+	/**
+	* `{ "tests": { "command": "…", "directory": "…" } }` in `.aperture/checks.json`.
+	* Anything else in the file is the project checks' and maintainer mode's to read.
+	*/
+	static fromChecks(raw) {
+		if (raw === void 0 || !raw.trim()) return {};
+		let data;
+		try {
+			data = JSON.parse(raw);
+		} catch {
+			return {};
+		}
+		const tests = data?.tests;
+		if (tests === null || typeof tests !== "object" || Array.isArray(tests)) return {};
+		const item = tests;
+		const text = (value) => typeof value === "string" && value.trim() ? value.trim() : void 0;
+		const command = text(item.command);
+		const dir = text(item.directory);
+		return {
+			...command ? { command } : {},
+			...dir ? { dir } : {}
+		};
+	}
+	/** The folder the tests run in, inside `root`, or why it cannot be used. */
+	static folder(root, dir) {
+		if (!dir) return { path: root };
+		const clean = (0, node_path.normalize)(dir).replace(/[\\/]+$/, "");
+		if ((0, node_path.isAbsolute)(clean) || clean === ".." || clean.startsWith(`..${node_path.sep}`)) return { error: `the test folder "${dir}" is not inside the project.` };
+		const path = (0, node_path.join)(root, clean);
+		try {
+			if ((0, node_fs.statSync)(path).isDirectory()) return { path };
+		} catch {}
+		return { error: `the test folder "${dir}" is not a folder in the project.` };
+	}
+};
 const FAILURE_LINE = /(✗|✖|×|\bFAIL\b|^not ok\b|AssertionError|\bError:|failed)/;
 /** One line saying what failed, and the end of the output in full. */
 function summarizeOutput(output, code) {
@@ -158102,20 +158593,23 @@ function readScripts(cwd) {
 	try {
 		const pkg = JSON.parse(text);
 		const hasDeps = Object.keys(pkg.dependencies ?? {}).length + Object.keys(pkg.devDependencies ?? {}).length > 0;
+		const workspaces = pkg.workspaces !== void 0 || (0, node_fs.existsSync)((0, node_path.join)(cwd, "pnpm-workspace.yaml"));
 		return {
 			scripts: pkg.scripts ?? {},
-			hasDeps
+			hasDeps,
+			workspaces
 		};
 	} catch {
 		return "package.json is not valid JSON.";
 	}
 }
+const NOT_INSTALLED = "the dependencies are not installed. Run npm ci (or your package manager's install) before this step.";
 /** Whether `npm run <script>` can run in `cwd`, or why not. */
 function testsRunnable(cwd, script) {
 	const pkg = readScripts(cwd);
 	if (typeof pkg === "string") return pkg;
-	if (!pkg.scripts[script]) return `package.json has no "${script}" script.`;
-	if (pkg.hasDeps && !(0, node_fs.existsSync)((0, node_path.join)(cwd, "node_modules"))) return "the dependencies are not installed. Run npm ci (or your package manager's install) before this step.";
+	if (!pkg.scripts[script]) return `package.json has no "${script}" script.${pkg.workspaces ? " This looks like a monorepo: set \"test-command\" (for example \"npm test --workspaces --if-present\") or \"test-directory\"." : ""}`;
+	if (pkg.hasDeps && Install.state(cwd).state === "absent") return NOT_INSTALLED;
 	return null;
 }
 /**
@@ -158133,29 +158627,42 @@ function testEnv(env) {
 		NO_COLOR: "1"
 	};
 }
-function runTests(cwd, script, timeoutMs) {
-	const why = testsRunnable(cwd, script);
+function runTests(cwd, plan, timeoutMs) {
+	const folder = TestPlans.folder(cwd, plan.dir);
+	if ("error" in folder) return {
+		ran: false,
+		reason: folder.error
+	};
+	const where = folder.path;
+	const why = plan.command ? null : testsRunnable(where, plan.script);
 	if (why) return {
 		ran: false,
 		reason: why
 	};
-	const run = (0, node_child_process.spawnSync)("npm", ["run", script], {
-		cwd,
+	const settings = {
+		cwd: where,
 		env: testEnv(process.env),
 		encoding: "utf8",
 		timeout: timeoutMs,
-		maxBuffer: 67108864,
+		maxBuffer: 67108864
+	};
+	const run = plan.command ? (0, node_child_process.spawnSync)(plan.command, {
+		...settings,
+		shell: true
+	}) : (0, node_child_process.spawnSync)("npm", ["run", plan.script], {
+		...settings,
 		shell: process.platform === "win32"
 	});
 	if (run.error && run.error.code === "ETIMEDOUT") return {
 		ran: true,
 		passed: false,
 		detail: `did not finish in ${Math.round(timeoutMs / 6e4)} minutes.`,
-		evidence: `${run.stdout ?? ""}${run.stderr ?? ""}`.split("\n").slice(-60).join("\n")
+		evidence: `${run.stdout ?? ""}${run.stderr ?? ""}`.split("\n").slice(-60).join("\n"),
+		timedOut: true
 	};
 	if (run.error) return {
 		ran: false,
-		reason: `npm could not be started: ${run.error.message}`
+		reason: `${plan.command ? "the test command" : "npm"} could not be started: ${run.error.message}`
 	};
 	if (run.status === 0) return {
 		ran: true,
@@ -158170,10 +158677,11 @@ function runTests(cwd, script, timeoutMs) {
 	};
 }
 /**
-* The same script on the base, in a throwaway worktree that borrows this
-* checkout's node_modules. Null when it could not be set up.
+* The same tests on the base, in a throwaway worktree that borrows this
+* checkout's node_modules: the repository's, the project's and the test
+* folder's, where they exist. Null when it could not be set up.
 */
-function runTestsAtBase(cwd, rev, script, timeoutMs, runner) {
+function runTestsAtBase(cwd, rev, plan, timeoutMs, runner) {
 	const dir = (0, node_fs.mkdtempSync)((0, node_path.join)((0, node_os.tmpdir)(), "aperture-agent-check-"));
 	try {
 		git([
@@ -158193,9 +158701,21 @@ function runTestsAtBase(cwd, rev, script, timeoutMs, runner) {
 	}
 	try {
 		const modules = (0, node_path.join)(cwd, "node_modules");
-		if (runner) return runner(dir, script, timeoutMs, modules);
-		if ((0, node_fs.existsSync)(modules) && !(0, node_fs.existsSync)((0, node_path.join)(dir, "node_modules"))) (0, node_fs.symlinkSync)(modules, (0, node_path.join)(dir, "node_modules"), "dir");
-		return runTests(dir, script, timeoutMs);
+		if (runner) return runner(dir, plan.script, timeoutMs, modules);
+		const prefix = repoPrefix(cwd).replace(/\/$/, "");
+		const project = prefix ? (0, node_path.join)(dir, prefix) : dir;
+		const root = prefix ? (0, node_path.join)(cwd, ...prefix.split("/").map(() => "..")) : cwd;
+		const borrowed = /* @__PURE__ */ new Set([
+			"",
+			prefix,
+			plan.dir ? (0, node_path.join)(prefix, plan.dir) : prefix
+		]);
+		for (const rel of borrowed) {
+			const from = (0, node_path.join)(root, rel, "node_modules");
+			const to = (0, node_path.join)(dir, rel, "node_modules");
+			if ((0, node_fs.existsSync)(from) && (0, node_fs.existsSync)((0, node_path.join)(dir, rel)) && !(0, node_fs.existsSync)(to)) (0, node_fs.symlinkSync)(from, to, "dir");
+		}
+		return runTests(project, plan, timeoutMs);
 	} finally {
 		try {
 			git([
@@ -158212,6 +158732,197 @@ function runTestsAtBase(cwd, rev, script, timeoutMs, runner) {
 		}
 	}
 }
+// packages/agent-check/src/detect.ts
+/**
+* What runs a project's tests when nobody said: the order CI starter
+* workflows and monorepo tools use. Eng Perf's run on 137 agent pull requests
+* found 7 of 18 missed build/test/lint failures had no root `test` script or
+* no root package.json at all, so `npm run test` alone skipped them.
+*
+*  1. The root script, with the package manager the project uses.
+*  2. A monorepo's runner: turbo, nx, then pnpm or npm workspaces.
+*  3. Python: uv, tox, then pytest.
+*  4. `cargo test --workspace`.
+*  5. `go test ./...`.
+*
+* Only a tool that is on this machine is picked; `--affected` modes are never
+* used, since they need the full history.
+*/
+var TestCommands = class TestCommands {
+	static detect(dir, script, has = TestCommands.onPath) {
+		const pkg = TestCommands.manifest(dir);
+		const file = (name) => (0, node_fs.existsSync)((0, node_path.join)(dir, name));
+		if (pkg?.scripts[script]) {
+			const pm = TestCommands.packageManager(dir);
+			if (pm !== "npm" && has(pm)) return {
+				kind: "command",
+				command: `${pm} run ${script}`,
+				found: "package.json",
+				files: null
+			};
+			return {
+				kind: "npm-script",
+				script
+			};
+		}
+		const missingTools = [];
+		const candidates = [
+			{
+				when: TestCommands.turboHas(dir, script),
+				bin: "npx",
+				command: `npx --no-install turbo run ${script}`,
+				found: "turbo.json",
+				files: null
+			},
+			{
+				when: file("nx.json") && pkg !== null,
+				bin: "npx",
+				command: `npx --no-install nx run-many -t ${script}`,
+				found: "nx.json",
+				files: null
+			},
+			{
+				when: file("pnpm-workspace.yaml"),
+				bin: "pnpm",
+				command: `pnpm -r --if-present run ${script}`,
+				found: "pnpm-workspace.yaml",
+				files: null
+			},
+			{
+				when: pkg?.workspaces === true,
+				bin: "npm",
+				command: `npm run ${script} --workspaces --if-present`,
+				found: "package.json workspaces",
+				files: null
+			},
+			{
+				when: file("uv.lock"),
+				bin: "uv",
+				command: "uv run pytest",
+				found: "uv.lock",
+				files: PYTHON
+			},
+			{
+				when: file("tox.ini"),
+				bin: "tox",
+				command: "tox",
+				found: "tox.ini",
+				files: PYTHON
+			},
+			{
+				when: TestCommands.pytestConfigured(dir),
+				bin: "python3",
+				command: "python3 -m pytest",
+				found: "a pytest config",
+				files: PYTHON
+			},
+			{
+				when: file("Cargo.toml"),
+				bin: "cargo",
+				command: "cargo test --workspace",
+				found: "Cargo.toml",
+				files: /\.rs$|(^|\/)Cargo\.(toml|lock)$/
+			},
+			{
+				when: file("go.mod"),
+				bin: "go",
+				command: "go test ./...",
+				found: "go.mod",
+				files: /\.go$|(^|\/)go\.(mod|sum)$/
+			}
+		];
+		for (const candidate of candidates) {
+			if (!candidate.when) continue;
+			if (!has(candidate.bin)) {
+				missingTools.push(`${candidate.found} asks for ${candidate.bin}, which is not on this runner`);
+				continue;
+			}
+			return {
+				kind: "command",
+				command: candidate.command,
+				found: candidate.found,
+				files: candidate.files
+			};
+		}
+		if (missingTools.length > 0) return {
+			kind: "none",
+			reason: `${missingTools[0]}.`
+		};
+		if (pkg === null) return {
+			kind: "none",
+			reason: "there is no package.json, and no turbo, nx, workspace, Python, Cargo or Go project at the root. Set \"test-command\" to run the tests."
+		};
+		return {
+			kind: "none",
+			reason: `package.json has no "${script}" script. Set "test-command" to run the tests another way.`
+		};
+	}
+	/** The package manager the project pins (`packageManager`) or whose lockfile it has; npm otherwise. */
+	static packageManager(dir) {
+		try {
+			const pinned = JSON.parse((0, node_fs.readFileSync)((0, node_path.join)(dir, "package.json"), "utf8")).packageManager;
+			if (typeof pinned === "string") {
+				const name = pinned.split("@")[0];
+				if (name === "pnpm" || name === "yarn" || name === "bun" || name === "npm") return name;
+			}
+		} catch {}
+		if ((0, node_fs.existsSync)((0, node_path.join)(dir, "pnpm-lock.yaml"))) return "pnpm";
+		if ((0, node_fs.existsSync)((0, node_path.join)(dir, "yarn.lock"))) return "yarn";
+		if ((0, node_fs.existsSync)((0, node_path.join)(dir, "bun.lock")) || (0, node_fs.existsSync)((0, node_path.join)(dir, "bun.lockb"))) return "bun";
+		return "npm";
+	}
+	/** On PATH, found without running it: `go` has no `--version`, and nothing here should start a program to ask. */
+	static onPath(bin) {
+		const names = process.platform === "win32" ? [
+			`${bin}.exe`,
+			`${bin}.cmd`,
+			`${bin}.bat`,
+			bin
+		] : [bin];
+		for (const folder of (process.env.PATH ?? "").split(node_path.delimiter)) {
+			if (!folder) continue;
+			for (const name of names) try {
+				const path = (0, node_path.join)(folder, name);
+				if ((0, node_fs.statSync)(path).isFile()) {
+					if (process.platform !== "win32") (0, node_fs.accessSync)(path, node_fs.constants.X_OK);
+					return true;
+				}
+			} catch {}
+		}
+		return false;
+	}
+	static manifest(dir) {
+		try {
+			const pkg = JSON.parse((0, node_fs.readFileSync)((0, node_path.join)(dir, "package.json"), "utf8"));
+			return {
+				scripts: pkg.scripts ?? {},
+				workspaces: pkg.workspaces !== void 0
+			};
+		} catch {
+			return null;
+		}
+	}
+	/** turbo.json with the task: turbo fails on one it does not know. */
+	static turboHas(dir, script) {
+		try {
+			const turbo = JSON.parse((0, node_fs.readFileSync)((0, node_path.join)(dir, "turbo.json"), "utf8"));
+			return Boolean((turbo.tasks ?? turbo.pipeline ?? {})[script]);
+		} catch {
+			return false;
+		}
+	}
+	static pytestConfigured(dir) {
+		const read = (name) => {
+			try {
+				return (0, node_fs.readFileSync)((0, node_path.join)(dir, name), "utf8");
+			} catch {
+				return "";
+			}
+		};
+		return (0, node_fs.existsSync)((0, node_path.join)(dir, "pytest.ini")) || (0, node_fs.existsSync)((0, node_path.join)(dir, "conftest.py")) || read("pyproject.toml").includes("[tool.pytest") || read("setup.cfg").includes("[tool:pytest]");
+	}
+};
+const PYTHON = /\.py$|(^|\/)(pyproject\.toml|setup\.cfg|tox\.ini|pytest\.ini|uv\.lock|requirements[^/]*\.txt)$/;
 // packages/agent-check/src/main.ts
 /**
 * Aperture Agent Check: the editor's checks on a pull request. Reads the
@@ -158249,29 +158960,146 @@ function libReader() {
 		return texts.get(name);
 	};
 }
-function testsFor(options, rev) {
+/** Contributing guides and pull request templates in the checkout. */
+function readPolicies(cwd) {
+	const out = {};
+	const take = (path) => {
+		const full = (0, node_path.join)(cwd, path);
+		try {
+			if (!(0, node_fs.existsSync)(full) || !(0, node_fs.statSync)(full).isFile()) return;
+			out[path] = (0, node_fs.readFileSync)(full, "utf8").slice(0, 2e5);
+		} catch {}
+	};
+	for (const path of POLICY_PATHS) take(path);
+	const folder = (0, node_path.join)(cwd, ".github", "PULL_REQUEST_TEMPLATE");
+	try {
+		if ((0, node_fs.existsSync)(folder) && (0, node_fs.statSync)(folder).isDirectory()) for (const name of (0, node_fs.readdirSync)(folder)) {
+			if (!/\.(?:md|txt)$/i.test(name)) continue;
+			take(`.github/PULL_REQUEST_TEMPLATE/${name}`);
+		}
+	} catch {}
+	return out;
+}
+function changedForMaintainer(cwd, rev, extra) {
+	const files = [];
+	const seen = /* @__PURE__ */ new Set();
+	for (const row of diffNumstat(rev, cwd)) {
+		files.push(row);
+		seen.add(row.path);
+	}
+	for (const path of extra) {
+		if (seen.has(path)) continue;
+		files.push({
+			path,
+			added: 0,
+			removed: 0
+		});
+		seen.add(path);
+	}
+	return files;
+}
+/** Changed files besides JS and TS that a project's own test command is there for. */
+const OTHER_CODE = /\.(py|rs|go|rb|java|kt|swift|c|cc|cpp|h|hpp|cs|php)$/;
+/**
+* What runs the tests: the command and folder from the flags or inputs, else
+* from `.aperture/checks.json` on the base (so a pull request cannot swap the
+* command for one that always passes). Without a command, the one the project
+* looks like it uses (`TestCommands.detect`), which is `npm run <testScript>`
+* for a project with that script and npm. A `testRunner` (Aperture Bot's
+* sandbox) runs the script only. `files` are the changed files besides JS and
+* TS that make the tests worth running.
+*/
+function testPlan(options, checks) {
+	if (options.testRunner) return {
+		plan: { script: options.testScript },
+		files: null,
+		usesPackages: true
+	};
+	const fromFile = TestPlans.fromChecks(checks);
+	const command = options.testCommand ?? fromFile.command;
+	const dir = options.testDir ?? fromFile.dir;
+	const at = dir ? { dir } : {};
+	if (command) return {
+		plan: {
+			script: "test",
+			command,
+			...at
+		},
+		files: OTHER_CODE,
+		usesPackages: true
+	};
+	const folder = TestPlans.folder(options.cwd, dir);
+	if ("error" in folder) return { reason: folder.error };
+	const found = TestCommands.detect(folder.path, options.testScript);
+	if (found.kind === "none") return { reason: found.reason };
+	if (found.kind === "npm-script") return {
+		plan: {
+			script: found.script,
+			...at
+		},
+		files: null,
+		usesPackages: true
+	};
+	return {
+		plan: {
+			script: "test",
+			command: found.command,
+			...at
+		},
+		files: found.files,
+		usesPackages: found.files === null
+	};
+}
+function testsFor(options, rev, planned) {
 	if (!options.runTests) return {
 		state: "unsupported",
 		reason: "turned off (run-tests: false)."
 	};
-	const head = options.testRunner ? options.testRunner(options.cwd, options.testScript, options.timeoutMs, (0, node_path.join)(options.cwd, "node_modules")) : runTests(options.cwd, options.testScript, options.timeoutMs);
+	if (options.testRunner && (options.testCommand || options.testDir)) return {
+		state: "unsupported",
+		reason: `a test command or folder runs on this machine only, not ${options.testsWhere ?? "in the sandbox"}.`
+	};
+	if ("reason" in planned) return {
+		state: "unsupported",
+		reason: planned.reason
+	};
+	const { plan } = planned;
+	const head = options.testRunner ? options.testRunner(options.cwd, options.testScript, options.timeoutMs, (0, node_path.join)(options.cwd, "node_modules")) : runTests(options.cwd, plan, options.timeoutMs);
 	if (!head.ran) return {
 		state: "unsupported",
 		reason: head.reason
 	};
 	const done = {
 		state: "done",
-		script: options.testScript,
-		where: options.testsWhere ?? "on this runner"
+		script: plan.script,
+		where: options.testsWhere ?? "on this runner",
+		...plan.command || plan.dir ? { ran: TestPlans.describe(plan) } : {}
 	};
 	if (head.passed) return {
 		...done,
 		passed: true,
 		detail: ""
 	};
-	const base = baseFromCacheOrRun(options.baseline, options.baselineDir, rev, options.testScript, () => runTestsAtBase(options.cwd, rev, options.testScript, options.timeoutMs, options.testRunner));
-	const preexisting = base.run !== null && base.run.ran && !base.run.passed;
+	const base = baseFromCacheOrRun(options.baseline, options.baselineDir, rev, TestPlans.key(plan), () => runTestsAtBase(options.cwd, rev, plan, options.timeoutMs, options.testRunner));
 	const note = base.cached ? " Compared with a cached baseline for this base." : "";
+	if (head.timedOut) {
+		if (base.run !== null && base.run.ran && !base.run.timedOut) return {
+			...done,
+			passed: false,
+			detail: `${head.detail.replace(/\.$/, "")}, and the base finished in that time.${note}`,
+			evidence: head.evidence
+		};
+		const why = base.run !== null && base.run.ran ? "the base did not finish either" : "the base could not be run to compare";
+		return {
+			...done,
+			passed: false,
+			detail: `${head.detail.replace(/\.$/, "")}, and ${why}.${note}`,
+			evidence: head.evidence,
+			preexisting: true,
+			timedOut: true
+		};
+	}
+	const preexisting = base.run !== null && base.run.ran && !base.run.passed;
 	return {
 		...done,
 		passed: false,
@@ -158304,7 +159132,11 @@ function check(options) {
 		exitCode: 0,
 		text: "Aperture Agent Check: nothing to check. Every file this change touches is binary or over 1 MB."
 	};
-	const code = Object.keys(project.changes).length + project.deleted.length > 0;
+	const planned = options.runTests ? testPlan(options, project.before[CHECKS_PATH]) : null;
+	const testedFiles = planned && "plan" in planned ? planned.files : null;
+	const code = Object.keys(project.changes).length + project.deleted.length > 0 || testedFiles !== null && others.some((file) => testedFiles.test(file.path));
+	const install = Install.problem(options.cwd);
+	const installRed = code && planned && "plan" in planned && planned.usesPackages && !options.testRunner ? install ?? (planned.plan.dir ? Install.problem((0, node_path.join)(options.cwd, planned.plan.dir)) : null) : null;
 	const rows = shownRows(staticChangeChecks({
 		tsc: import_typescript.default,
 		readLib: libReader(),
@@ -158312,16 +159144,37 @@ function check(options) {
 		before: project.before,
 		changes: project.changes,
 		deleted: project.deleted,
-		tests: code ? testsFor(options, rev) : {
+		tests: !code ? {
 			state: "unsupported",
 			reason: "this change touches no code."
-		},
+		} : installRed ? {
+			state: "unsupported",
+			reason: installRed
+		} : testsFor(options, rev, planned ?? { reason: "turned off (run-tests: false)." }),
 		description: "Pull request",
 		tscLimits: RUNNER_TSC_LIMITS,
-		installed: installedFiles(options.cwd),
+		installed: install ? void 0 : installedFiles(options.cwd),
 		safetyOnly: others,
 		outsidePackages: project.outsidePackages
-	}));
+	})).map((row) => installRed && row.id === "tests" ? {
+		...row,
+		status: "fail",
+		detail: `Not run: ${installRed}`
+	} : row);
+	const maintainer = maintainerRow({
+		config: parseMaintainerConfig(project.before[CHECKS_PATH], options.mode ?? "default"),
+		files: changedForMaintainer(options.cwd, rev, [
+			...Object.keys(project.changes),
+			...project.deleted,
+			...others.map((file) => file.path),
+			...project.notChecked
+		]),
+		pull: options.pull,
+		neighbors: options.neighbors,
+		neighborsUnavailable: options.neighborsUnavailable,
+		policies: options.policies ?? readPolicies(options.cwd)
+	});
+	if (maintainer) rows.push(maintainer);
 	const result = verdict(rows);
 	return {
 		rows,
@@ -164122,7 +164975,8 @@ function outcome(status, output, timedOut, timeoutMs) {
 		ran: true,
 		passed: false,
 		detail: `did not finish in ${minutes(timeoutMs)} minutes.`,
-		evidence: output.split("\n").slice(-60).join("\n")
+		evidence: output.split("\n").slice(-60).join("\n"),
+		timedOut: true
 	};
 	if (status === 0) return {
 		ran: true,

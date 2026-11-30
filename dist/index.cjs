@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const require_run = require("./run-XxbnSksR.cjs");
+const require_run = require("./run-lXJX0PT3.cjs");
 let node_fs = require("node:fs");
 let node_path = require("node:path");
 // packages/aperture-bot/src/main.ts
