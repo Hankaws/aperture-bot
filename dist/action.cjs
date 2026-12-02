@@ -320,7 +320,8 @@ function bounded(summary) {
 			skill: clip$2(c.skill, LIMITS.name),
 			script: clip$2(c.script, LIMITS.name),
 			status: c.status
-		}))
+		})),
+		rule: summary.rule?.trim() ? clip$2(summary.rule.trim(), LIMITS.text) : void 0
 	};
 }
 /**
@@ -412,6 +413,7 @@ function readSummary(body) {
 		});
 		if (checks.length) out.skillChecks = checks.slice(0, LIMITS.skills);
 	}
+	if (typeof r.rule === "string" && r.rule.trim()) out.rule = clip$2(r.rule.trim(), LIMITS.text);
 	return out;
 }
 function isGithubUrl(value) {
@@ -1171,6 +1173,197 @@ function struckIdeas(body, next) {
 	}
 	return next.filter((task) => struck.has(flat(task)));
 }
+// src/lib/bot/policy.ts
+/**
+* What Aperture Bot may do, in `.aperture/bot.json`, next to the project's
+* checks. A skill is instructions: this file is the only place a permission
+* lives, and it is read from the default branch before a pull request is
+* checked out, so a pull request cannot loosen it to get a commit onto itself.
+*
+*   {
+*     "deny": [
+*       { "action": "push", "initiator": "tick", "why": "A tick does not push while a pull request waits." }
+*     ],
+*     "allow": [
+*       { "action": "open-pr", "initiator": "person", "why": "A person may open a pull request." }
+*     ]
+*   }
+*
+* Deny is read first. A missing file is the built-in default (today's writes,
+* plus no push onto a pull request except by a person's comment). A file that
+* is empty, unreadable or not valid JSON refuses every write and still allows
+* a reply, so the bot can say why. Pure apart from `loadBotPolicy`, which
+* reads that one path and nothing under `.aperture/skills/`.
+*/
+const BOT_POLICY_PATH = ".aperture/bot.json";
+const ACTIONS = /* @__PURE__ */ new Set([
+	"reply",
+	"open-pr",
+	"push",
+	"fix-red",
+	"do-brief",
+	"*"
+]);
+const INITIATORS = /* @__PURE__ */ new Set([
+	"person",
+	"tick",
+	"schedule",
+	"always-allow",
+	"*"
+]);
+const MAX_RULES = 40;
+const MAX_WHY = 300;
+const MAX_FILE = 64e3;
+const WHEEL = {
+	pushSchedule: "A schedule does not push to a pull request while it waits for review.",
+	pushUnasked: "Work started without a tick does not push to a pull request while it waits for review.",
+	pushTick: "A tick does not push to a pull request while it waits for review. Comment on that pull request to ask for another commit.",
+	briefSchedule: "A schedule does not do the daily brief's idea. That takes always-allow: brief, or a tick.",
+	briefPerson: "Only always-allow: brief starts the daily brief's idea on its own. A person ticks a suggestion, or comments the task.",
+	briefTick: "A tick opens a pull request for a suggestion. It does not start the daily brief's idea on its own.",
+	redSchedule: "A schedule does not fix a red run at once. Nightly fix-ci opens a pull request; fixing a red run at once takes always-allow: red, and a rule that allows it."
+};
+function rule(action, initiator, why) {
+	return {
+		action,
+		initiator,
+		why
+	};
+}
+/** No file: today's writes, and no push onto a waiting pull request except by a person. */
+function defaultPolicy() {
+	return {
+		deny: [
+			rule("push", "schedule", WHEEL.pushSchedule),
+			rule("push", "always-allow", WHEEL.pushUnasked),
+			rule("push", "tick", WHEEL.pushTick),
+			rule("do-brief", "schedule", WHEEL.briefSchedule),
+			rule("do-brief", "person", WHEEL.briefPerson),
+			rule("do-brief", "tick", WHEEL.briefTick),
+			rule("fix-red", "schedule", WHEEL.redSchedule)
+		],
+		allow: [
+			rule("reply", "*", "A reply is always allowed."),
+			rule("open-pr", "person", "A person may open a pull request."),
+			rule("open-pr", "tick", "A tick may open a pull request."),
+			rule("open-pr", "schedule", "A schedule may open a pull request."),
+			rule("open-pr", "always-allow", "Work started without a tick may open a pull request."),
+			rule("push", "person", "A person's comment may push to a pull request."),
+			rule("fix-red", "always-allow", "always-allow: red may fix a red run, as a new pull request."),
+			rule("do-brief", "always-allow", "always-allow: brief may do the daily brief's first idea.")
+		],
+		error: null,
+		source: "default"
+	};
+}
+function broken(error) {
+	return {
+		deny: [],
+		allow: [],
+		error,
+		source: "broken"
+	};
+}
+function parseList(value, kind) {
+	if (value === void 0) return [];
+	if (!Array.isArray(value)) return `${BOT_POLICY_PATH}: "${kind}" must be a list.`;
+	if (value.length > MAX_RULES) return `${BOT_POLICY_PATH} has more than ${MAX_RULES} ${kind} rules.`;
+	const rules = [];
+	for (let i = 0; i < value.length; i++) {
+		const entry = value[i];
+		const where = `${kind} rule ${i + 1}`;
+		if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return `${BOT_POLICY_PATH}: ${where} must be an object.`;
+		const item = entry;
+		if (typeof item.action !== "string" || !ACTIONS.has(item.action)) {
+			const named = typeof item.action === "string" ? ` ("${item.action.trim().slice(0, 40)}")` : "";
+			return `${BOT_POLICY_PATH}: ${where} has an action this bot does not know${named}.`;
+		}
+		if (typeof item.initiator !== "string" || !INITIATORS.has(item.initiator)) {
+			const named = typeof item.initiator === "string" ? ` ("${item.initiator.trim().slice(0, 40)}")` : "";
+			return `${BOT_POLICY_PATH}: ${where} has an initiator this bot does not know${named}.`;
+		}
+		if (item.why !== void 0 && typeof item.why !== "string") return `${BOT_POLICY_PATH}: ${where} has a "why" that is not text.`;
+		const why = typeof item.why === "string" && item.why.trim() ? item.why.trim().slice(0, MAX_WHY) : kind === "deny" ? `Denied by ${BOT_POLICY_PATH}.` : `Allowed by ${BOT_POLICY_PATH}.`;
+		rules.push({
+			action: item.action,
+			initiator: item.initiator,
+			why
+		});
+	}
+	return rules;
+}
+/** The policy in `raw`. Empty or not JSON refuses every write. */
+function parseBotPolicy(raw) {
+	if (!raw.trim()) return broken(`${BOT_POLICY_PATH} is empty.`);
+	if (raw.length > MAX_FILE) return broken(`${BOT_POLICY_PATH} is too large to be a policy.`);
+	let data;
+	try {
+		data = JSON.parse(raw);
+	} catch {
+		return broken(`${BOT_POLICY_PATH} is not valid JSON.`);
+	}
+	if (typeof data !== "object" || data === null || Array.isArray(data)) return broken(`${BOT_POLICY_PATH} must be a JSON object.`);
+	const root = data;
+	const deny = parseList(root.deny, "deny");
+	if (typeof deny === "string") return broken(deny);
+	const allow = parseList(root.allow, "allow");
+	if (typeof allow === "string") return broken(allow);
+	return {
+		deny,
+		allow,
+		error: null,
+		source: "file"
+	};
+}
+/**
+* The policy on the default-branch checkout. Only `.aperture/bot.json` is
+* read: a skill, whatever it says, is not a permission.
+*/
+function loadBotPolicy(cwd) {
+	let raw;
+	try {
+		raw = (0, node_fs.readFileSync)((0, node_path.join)(cwd, BOT_POLICY_PATH), "utf8");
+	} catch (error) {
+		if (error.code === "ENOENT") return defaultPolicy();
+		return broken(`${BOT_POLICY_PATH} could not be read.`);
+	}
+	return parseBotPolicy(raw);
+}
+const matches = (rule, action, initiator) => (rule.action === "*" || rule.action === action) && (rule.initiator === "*" || rule.initiator === initiator);
+/**
+* Whether this action may proceed. A matching deny wins, then a matching
+* allow. A reply nobody wrote a rule for is still allowed, so a refusal can
+* be said. Anything else is refused.
+*/
+function decide(policy, action, initiator) {
+	if (policy.error && action !== "reply") return {
+		ok: false,
+		rule: policy.error
+	};
+	const denied = policy.deny.find((r) => matches(r, action, initiator));
+	if (denied) return {
+		ok: false,
+		rule: denied.why
+	};
+	if (policy.allow.some((r) => matches(r, action, initiator))) return { ok: true };
+	if (action === "reply") return { ok: true };
+	return {
+		ok: false,
+		rule: `No rule allows ${action} by ${initiator}.`
+	};
+}
+/**
+* Who started this run. Work the bot began itself (`always-allow`, a red fix
+* or the brief's idea) is `always-allow` even when the event still says
+* `schedule` or `red`. A tick stays a tick: it is not a comment on the pull
+* request. A comment, a label, a push and a new issue are a person.
+*/
+function initiatorOf(via, unasked) {
+	if (unasked) return "always-allow";
+	if (via === "tick") return "tick";
+	if (via === "schedule") return "schedule";
+	return "person";
+}
 // packages/aperture-bot/src/review.ts
 /** The lines of each side a diff's hunks cover: the only ones a review comment may name. */
 function hunkLines(patch) {
@@ -1900,6 +2093,21 @@ function notPullReply(ctx, what = "check") {
 		run: ctx.run
 	})]);
 }
+/** A write `.aperture/bot.json` refused. The rule is the sentence the Bot page shows. */
+function refusedReply(ctx, rule) {
+	return join$2([
+		"Aperture Bot changed nothing. The repository's bot rules refused this:",
+		"",
+		`> ${quiet(rule)}`
+	], [summaryMarker({
+		v: 1,
+		state: "declined",
+		asked: ctx.asked,
+		run: ctx.run,
+		...askedFields(ctx),
+		rule
+	})]);
+}
 function errorReply(message, ctx) {
 	return join$2([
 		"Aperture Bot stopped with an error and changed nothing:",
@@ -2566,7 +2774,10 @@ function isSealed(body, key, scope) {
 * The bot runs it on the checkout and, only when Aperture Agent Check is
 * clear, opens a pull request (asked on an issue) or pushes to the pull
 * request (asked on one). Otherwise it replies with what it tried and why it
-* stopped. `/aperture check` on a pull request, or a push to one, runs Agent
+* stopped. `.aperture/bot.json` is a second gate, read from the default
+* branch before any pull request is checked out: it can refuse the open or
+* the push, and with no file only a person's comment may push onto a pull
+* request. `/aperture check` on a pull request, or a push to one, runs Agent
 * Check alone and replies with its report: no model, and no change. A
 * question (`/aperture why …?`) is answered on the thread, changing nothing,
 * and a suggestion ticked in one of the bot's replies is a task like any other.
@@ -2828,6 +3039,7 @@ async function runAction(env, deps = {}) {
 	const repoUrl = `${env.GITHUB_SERVER_URL ?? "https://github.com"}/${command.owner}/${command.repo}`;
 	const runUrl = env.GITHUB_RUN_ID ? `${repoUrl}/actions/runs/${env.GITHUB_RUN_ID}` : repoUrl;
 	const cwd = (0, node_path.resolve)(input(env, "working-directory") ?? env.GITHUB_WORKSPACE ?? process.cwd());
+	const policy = loadBotPolicy(cwd);
 	const asked = {
 		asked: command.commentId ?? 0,
 		run: runUrl,
@@ -2851,6 +3063,13 @@ async function runAction(env, deps = {}) {
 		return 0;
 	}
 	if (command.ticked) {
+		const gate = decide(policy, command.isPull ? "push" : "open-pr", "tick");
+		if (!gate.ok) {
+			log(`Aperture Bot: refused: ${gate.rule}`);
+			await gh.comment(command.number, refusedReply(asked, gate.rule)).catch(() => void 0);
+			setOutput(env, { outcome: "declined" });
+			return 0;
+		}
 		const marked = markStarted(command.ticked.body, command.task, command.author, runUrl);
 		if (marked) await gh.editComment(command.ticked.commentId, marked).catch(() => void 0);
 	}
@@ -3274,6 +3493,11 @@ async function runAction(env, deps = {}) {
 				log(`Aperture Bot: always-allow brief: the last idea's pull request waits for review: ${briefed.waiting}`);
 				return code;
 			}
+			const briefGate = decide(policy, "do-brief", "always-allow");
+			if (!briefGate.ok) {
+				log(`Aperture Bot: refused: ${briefGate.rule}`);
+				return code;
+			}
 			const said = replied;
 			if (said) {
 				const marked = markStarted(said.body, idea, "always-allow: brief", runUrl);
@@ -3316,6 +3540,11 @@ async function runAction(env, deps = {}) {
 				fixing
 			}));
 			if (!fixing) return code;
+			const redGate = decide(policy, "fix-red", "always-allow");
+			if (!redGate.ok) {
+				log(`Aperture Bot: refused: ${redGate.rule}`);
+				return code;
+			}
 			const said = replied;
 			if (said) {
 				const marked = markStarted(said.body, command.task, "always-allow: red", runUrl);
@@ -3325,7 +3554,6 @@ async function runAction(env, deps = {}) {
 			log(`Aperture Bot: always-allow red: fixing ${command.red.branch} at ${sha}`);
 		}
 		if (command.check) return await checkPull();
-		const model = modelConfig(env);
 		let pull = null;
 		let diff = null;
 		if (command.isPull) {
@@ -3336,6 +3564,14 @@ async function runAction(env, deps = {}) {
 				return 0;
 			}
 		}
+		const gate = decide(policy, pull ? "push" : "open-pr", initiatorOf(command.via, Boolean(command.idea) || command.via === "red"));
+		if (!gate.ok) {
+			log(`Aperture Bot: refused: ${gate.rule}`);
+			await reply(refusedReply(asked, gate.rule));
+			setOutput(env, { outcome: "declined" });
+			return 0;
+		}
+		const model = modelConfig(env);
 		status = await gh.comment(command.number, workingReply({ phase: "starting" }, asked)).then((posted) => {
 			poster = posted.by;
 			return Number.isSafeInteger(posted.id) ? posted.id : null;
