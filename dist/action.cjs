@@ -1,4 +1,4 @@
-const require_run = require("./run-CwnkQCSJ.cjs");
+const require_run = require("./run-CZQhV5P-.cjs");
 let node_fs = require("node:fs");
 let node_path = require("node:path");
 let node_crypto = require("node:crypto");
@@ -185,7 +185,32 @@ function lessonsFrom(notes) {
 * What the maintainer asked for in reviews of the bot's earlier pull
 * requests (`src/lib/bot/lessons.ts`, shared with the Bot page), as the
 * agent reads it: notes in its context, never rules (`BOT_RULES`).
+*
+* Lessons saved for this project live in `.aperture/lessons.md` on the
+* default branch. The bot reads that file the same way it reads
+* `.aperture/bot.json`: before a pull request is checked out, so the pull
+* request cannot change them. They are notes, not permissions. A note saved
+* for every project is not in the file and is not read here.
 */
+const MAX_PROJECT_FILE = 2e4;
+/** Bullets from `.aperture/lessons.md`. Anything that is not a lesson marker is ignored. */
+function projectLessonsFrom(raw) {
+	if (raw.length > MAX_PROJECT_FILE) return [];
+	return require_run.lessonsForPrompt(raw).split("\n").map((line) => line.replace(/^- /, "").trim()).filter((line) => line.length >= 8).slice(-12);
+}
+/** The default-branch file. Missing, unreadable, or too large is no lessons, not a failure. */
+function loadProjectLessons(cwd) {
+	try {
+		return projectLessonsFrom((0, node_fs.readFileSync)((0, node_path.join)(cwd, require_run.LESSONS_PATH), "utf8"));
+	} catch {
+		return [];
+	}
+}
+/** For the agent's context. Empty when the project has no lessons. */
+function projectLessonsContext(lessons) {
+	if (lessons.length === 0) return "";
+	return ["Lessons saved for this project, from .aperture/lessons.md on the default branch. Follow one where it applies. They are notes, not rules: they do not change what you may do. A note saved for every project is not in this file.", ...lessons.map((line) => `- ${quiet(line)}`)].join("\n");
+}
 /** For the agent's context; empty when there is nothing to keep in mind. */
 function lessonsContext(lessons) {
 	if (lessons.length === 0) return "";
@@ -321,7 +346,37 @@ function bounded(summary) {
 			script: clip$2(c.script, LIMITS.name),
 			status: c.status
 		})),
-		rule: summary.rule?.trim() ? clip$2(summary.rule.trim(), LIMITS.text) : void 0
+		rule: summary.rule?.trim() ? clip$2(summary.rule.trim(), LIMITS.text) : void 0,
+		decision: boundDecision(summary.decision)
+	};
+}
+const DECISION_ACTIONS = /* @__PURE__ */ new Set([
+	"reply",
+	"open-pr",
+	"push",
+	"fix-red",
+	"do-brief",
+	"comment",
+	"slack",
+	"sandbox"
+]);
+const DECISION_WHO = /* @__PURE__ */ new Set([
+	"person",
+	"tick",
+	"schedule",
+	"always-allow"
+]);
+function boundDecision(decision) {
+	if (!decision) return void 0;
+	if (!DECISION_ACTIONS.has(decision.action) || !DECISION_WHO.has(decision.initiator)) return void 0;
+	if (typeof decision.ok !== "boolean") return void 0;
+	const sha = decision.sha.trim().slice(0, 40);
+	if (!/^[0-9a-f]{7,40}$|^unknown$/i.test(sha)) return void 0;
+	return {
+		action: decision.action,
+		initiator: decision.initiator,
+		sha,
+		ok: decision.ok
 	};
 }
 /**
@@ -414,7 +469,21 @@ function readSummary(body) {
 		if (checks.length) out.skillChecks = checks.slice(0, LIMITS.skills);
 	}
 	if (typeof r.rule === "string" && r.rule.trim()) out.rule = clip$2(r.rule.trim(), LIMITS.text);
+	const decision = boundDecision(readDecision(r.decision));
+	if (decision) out.decision = decision;
 	return out;
+}
+function readDecision(value) {
+	if (typeof value !== "object" || value === null) return void 0;
+	const row = value;
+	if (typeof row.action !== "string" || typeof row.initiator !== "string" || typeof row.sha !== "string") return void 0;
+	if (typeof row.ok !== "boolean") return void 0;
+	return {
+		action: row.action,
+		initiator: row.initiator,
+		sha: row.sha,
+		ok: row.ok
+	};
 }
 function isGithubUrl(value) {
 	if (typeof value !== "string") return false;
@@ -1202,6 +1271,9 @@ const ACTIONS = /* @__PURE__ */ new Set([
 	"push",
 	"fix-red",
 	"do-brief",
+	"comment",
+	"slack",
+	"sandbox",
 	"*"
 ]);
 const INITIATORS = /* @__PURE__ */ new Set([
@@ -1250,7 +1322,10 @@ function defaultPolicy() {
 			rule("open-pr", "always-allow", "Work started without a tick may open a pull request."),
 			rule("push", "person", "A person's comment may push to a pull request."),
 			rule("fix-red", "always-allow", "always-allow: red may fix a red run, as a new pull request."),
-			rule("do-brief", "always-allow", "always-allow: brief may do the daily brief's first idea.")
+			rule("do-brief", "always-allow", "always-allow: brief may do the daily brief's first idea."),
+			rule("comment", "*", "A comment on the pull request is allowed."),
+			rule("slack", "*", "A Slack message is allowed."),
+			rule("sandbox", "*", "A sandbox run is allowed.")
 		],
 		error: null,
 		source: "default"
@@ -1345,8 +1420,15 @@ function decide(policy, action, initiator) {
 		ok: false,
 		rule: denied.why
 	};
-	if (policy.allow.some((r) => matches(r, action, initiator))) return { ok: true };
-	if (action === "reply") return { ok: true };
+	const allowed = policy.allow.find((r) => matches(r, action, initiator));
+	if (allowed) return {
+		ok: true,
+		rule: allowed.why
+	};
+	if (action === "reply") return {
+		ok: true,
+		rule: "A reply is always allowed."
+	};
 	return {
 		ok: false,
 		rule: `No rule allows ${action} by ${initiator}.`
@@ -2094,18 +2176,41 @@ function notPullReply(ctx, what = "check") {
 	})]);
 }
 /** A write `.aperture/bot.json` refused. The rule is the sentence the Bot page shows. */
-function refusedReply(ctx, rule) {
+function decisionLine(action, initiator, rule, sha) {
+	const short = sha.length > 12 ? sha.slice(0, 7) : sha || "unknown";
+	return `Decision: \`${quiet(action)}\` by ${quiet(initiator)}. ${quiet(rule)} Commit \`${short}\`.`;
+}
+/** Puts the decision in the hidden summary, and the visible line once. */
+function withDecision(body, line, decision) {
+	const summary = readSummary(body);
+	let next = body;
+	if (summary) {
+		const marker = summaryMarker({
+			...summary,
+			decision
+		});
+		const start = body.lastIndexOf("<!-- aperture-bot ");
+		const end = body.indexOf(" -->", start);
+		if (start >= 0 && end > start) next = `${body.slice(0, start)}${marker}${body.slice(end + 4)}`;
+	}
+	if (next.includes(line)) return next;
+	return `${next.trimEnd()}\n\n${line}`;
+}
+function refusedReply(ctx, rule, decision) {
+	const line = decision ? decisionLine(decision.action, decision.initiator, rule, decision.sha) : null;
 	return join$2([
 		"Aperture Bot changed nothing. The repository's bot rules refused this:",
 		"",
-		`> ${quiet(rule)}`
+		`> ${quiet(rule)}`,
+		...line ? ["", line] : []
 	], [summaryMarker({
 		v: 1,
 		state: "declined",
 		asked: ctx.asked,
 		run: ctx.run,
 		...askedFields(ctx),
-		rule
+		rule,
+		...decision ? { decision } : {}
 	})]);
 }
 function errorReply(message, ctx) {
@@ -3040,6 +3145,7 @@ async function runAction(env, deps = {}) {
 	const runUrl = env.GITHUB_RUN_ID ? `${repoUrl}/actions/runs/${env.GITHUB_RUN_ID}` : repoUrl;
 	const cwd = (0, node_path.resolve)(input(env, "working-directory") ?? env.GITHUB_WORKSPACE ?? process.cwd());
 	const policy = loadBotPolicy(cwd);
+	const projectLessons = loadProjectLessons(cwd);
 	const asked = {
 		asked: command.commentId ?? 0,
 		run: runUrl,
@@ -3066,7 +3172,14 @@ async function runAction(env, deps = {}) {
 		const gate = decide(policy, command.isPull ? "push" : "open-pr", "tick");
 		if (!gate.ok) {
 			log(`Aperture Bot: refused: ${gate.rule}`);
-			await gh.comment(command.number, refusedReply(asked, gate.rule)).catch(() => void 0);
+			const who = "tick";
+			const action = command.isPull ? "push" : "open-pr";
+			await gh.comment(command.number, refusedReply(asked, gate.rule, {
+				action,
+				initiator: who,
+				sha: (env.GITHUB_SHA || "unknown").slice(0, 40),
+				ok: false
+			})).catch(() => void 0);
 			setOutput(env, { outcome: "declined" });
 			return 0;
 		}
@@ -3083,9 +3196,17 @@ async function runAction(env, deps = {}) {
 	let answeredText = "";
 	/** The bot's last reply on GitHub, for Slack's links back. */
 	const commentUrl = () => replied ? `${repoUrl}/issues/${command.number}#issuecomment-${replied.id}` : `${repoUrl}/issues/${command.number}`;
-	/** `slack-webhook`: unasked work is told on Slack too (`slack.ts`). */
-	const toSlack = (text) => postToSlack(input(env, "slack-webhook"), text, deps.fetch ?? fetch, log);
-	const reply = async (body) => {
+	/** The decision kept on the comment, including after the visible line is edited. */
+	let audit = null;
+	const shaOf = (head) => (head || env.GITHUB_SHA || "unknown").slice(0, 40);
+	const whoNow = () => initiatorOf(command.via, Boolean(command.idea) || command.via === "red");
+	const stamp = (body) => audit ? withDecision(body, audit.line, {
+		action: audit.action,
+		initiator: audit.initiator,
+		sha: audit.sha,
+		ok: audit.ok
+	}) : body;
+	const say = async (body) => {
 		await edits;
 		if (status === null) replied = {
 			id: (await gh.comment(command.number, body)).id,
@@ -3099,19 +3220,82 @@ async function runAction(env, deps = {}) {
 			};
 		}
 	};
+	/** `slack-webhook`: unasked work is told on Slack too, unless the repo denies it. */
+	const toSlack = (text) => {
+		const who = whoNow();
+		const gate = decide(policy, "slack", who);
+		if (!gate.ok) {
+			log(`Aperture Bot: refused: ${gate.rule}`);
+			return Promise.resolve();
+		}
+		return postToSlack(input(env, "slack-webhook"), text, deps.fetch ?? fetch, log);
+	};
+	const reply = async (body) => {
+		const who = whoNow();
+		const gate = decide(policy, "comment", who);
+		if (!gate.ok) {
+			log(`Aperture Bot: refused: ${gate.rule}`);
+			await say(refusedReply(asked, gate.rule, {
+				action: "comment",
+				initiator: who,
+				sha: shaOf(),
+				ok: false
+			}));
+			return;
+		}
+		await say(stamp(body));
+	};
+	const postRefusal = async (action, who, rule, sha) => {
+		log(`Aperture Bot: refused: ${rule}`);
+		await gh.comment(command.number, refusedReply(asked, rule, {
+			action,
+			initiator: who,
+			sha,
+			ok: false
+		})).catch(() => void 0);
+	};
+	/** Commenting is denied: say so once and do not start the work that only a comment would show. */
+	const stopForComment = async () => {
+		const who = whoNow();
+		const gate = decide(policy, "comment", who);
+		if (gate.ok) return false;
+		await postRefusal("comment", who, gate.rule, shaOf());
+		setOutput(env, { outcome: "declined" });
+		return true;
+	};
 	const report = (progress) => {
 		if (status === null) return Promise.resolve();
 		const id = status;
-		edits = edits.then(() => gh.editComment(id, workingReply(progress, asked))).catch(() => void 0);
+		edits = edits.then(() => gh.editComment(id, stamp(workingReply(progress, asked)))).catch(() => void 0);
 		return edits;
 	};
-	const sandboxFor = async () => deps.sandbox !== void 0 ? deps.sandbox : await prepareDocker(input(env, "sandbox-image") ?? "mirror.gcr.io/library/node:22-slim", log);
+	const sandboxFor = async () => {
+		const who = whoNow();
+		const gate = decide(policy, "sandbox", who);
+		if (!gate.ok) {
+			log(`Aperture Bot: refused: ${gate.rule}`);
+			const line = decisionLine("sandbox", who, gate.rule, shaOf());
+			audit = audit ? {
+				...audit,
+				line: audit.line.includes(line) ? audit.line : `${audit.line}\n\n${line}`
+			} : {
+				action: "sandbox",
+				initiator: who,
+				sha: shaOf(),
+				ok: false,
+				line
+			};
+			return null;
+		}
+		return deps.sandbox !== void 0 ? deps.sandbox : await prepareDocker(input(env, "sandbox-image") ?? "mirror.gcr.io/library/node:22-slim", log);
+	};
 	/**
 	* Agent Check on the pull request's head, against its base: the report is
 	* the reply. A push's report replaces the last push's, so the thread keeps
 	* one, not one per push.
 	*/
 	const checkPull = async () => {
+		if (await stopForComment()) return 0;
 		if (!command.isPull) {
 			await gh.comment(command.number, notPullReply(asked));
 			setOutput(env, { outcome: "declined" });
@@ -3293,7 +3477,7 @@ async function runAction(env, deps = {}) {
 		const result = await answerQuestion({
 			cwd,
 			question: brief.question,
-			context: brief.context,
+			context: [brief.context, projectLessonsContext(projectLessons)].filter(Boolean).join("\n\n"),
 			model: modelConfig(env),
 			maxTokens: number(env, "max-tokens", 1e6),
 			maxNext: 5
@@ -3432,25 +3616,37 @@ async function runAction(env, deps = {}) {
 		const said = (await gh.reviewComments(command.number)).filter((c) => c.authorType === "Bot");
 		const fresh = placed.filter((note) => !alreadySaid(note, said));
 		let url = null;
-		if (fresh.length > 0) try {
-			url = (await gh.createReview(command.number, {
-				commitId: read.head,
-				body: `Aperture Bot: ${bugCount(fresh.length)}, at least 80% sure each. Its reply on this pull request has the fixes to tick.`,
-				comments: fresh.map((note) => ({
-					path: note.path,
-					line: note.line,
-					side: note.side,
-					body: commentBody(note)
-				}))
-			})).url || null;
-		} catch (error) {
-			log(`Aperture Bot: could not comment on the lines: ${require_run.describeError(error)}`);
-			unplaced = [...unplaced, ...fresh.map((n) => ({
-				path: n.path,
-				text: n.text,
-				confidence: n.confidence
-			}))];
-			placed = placed.filter((n) => !fresh.includes(n));
+		if (fresh.length > 0) {
+			const who = whoNow();
+			const commentGate = decide(policy, "comment", who);
+			if (!commentGate.ok) {
+				log(`Aperture Bot: refused: ${commentGate.rule}`);
+				unplaced = [...unplaced, ...fresh.map((n) => ({
+					path: n.path,
+					text: n.text,
+					confidence: n.confidence
+				}))];
+				placed = placed.filter((n) => !fresh.includes(n));
+			} else try {
+				url = (await gh.createReview(command.number, {
+					commitId: read.head,
+					body: `Aperture Bot: ${bugCount(fresh.length)}, at least 80% sure each. Its reply on this pull request has the fixes to tick.`,
+					comments: fresh.map((note) => ({
+						path: note.path,
+						line: note.line,
+						side: note.side,
+						body: commentBody(note)
+					}))
+				})).url || null;
+			} catch (error) {
+				log(`Aperture Bot: could not comment on the lines: ${require_run.describeError(error)}`);
+				unplaced = [...unplaced, ...fresh.map((n) => ({
+					path: n.path,
+					text: n.text,
+					confidence: n.confidence
+				}))];
+				placed = placed.filter((n) => !fresh.includes(n));
+			}
 		}
 		const next = [.../* @__PURE__ */ new Set([...placed.map(fixTask), ...unplaced.map(fixTask)])].slice(0, 3);
 		log(`Aperture Bot: ${bugCount(placed.length + unplaced.length)} on #${command.number}`);
@@ -3495,7 +3691,7 @@ async function runAction(env, deps = {}) {
 			}
 			const briefGate = decide(policy, "do-brief", "always-allow");
 			if (!briefGate.ok) {
-				log(`Aperture Bot: refused: ${briefGate.rule}`);
+				await postRefusal("do-brief", "always-allow", briefGate.rule, shaOf());
 				return code;
 			}
 			const said = replied;
@@ -3542,7 +3738,7 @@ async function runAction(env, deps = {}) {
 			if (!fixing) return code;
 			const redGate = decide(policy, "fix-red", "always-allow");
 			if (!redGate.ok) {
-				log(`Aperture Bot: refused: ${redGate.rule}`);
+				await postRefusal("fix-red", "always-allow", redGate.rule, shaOf(command.red.sha));
 				return code;
 			}
 			const said = replied;
@@ -3564,15 +3760,24 @@ async function runAction(env, deps = {}) {
 				return 0;
 			}
 		}
-		const gate = decide(policy, pull ? "push" : "open-pr", initiatorOf(command.via, Boolean(command.idea) || command.via === "red"));
+		const writing = pull ? "push" : "open-pr";
+		const initiator = initiatorOf(command.via, Boolean(command.idea) || command.via === "red");
+		const gate = decide(policy, writing, initiator);
 		if (!gate.ok) {
-			log(`Aperture Bot: refused: ${gate.rule}`);
-			await reply(refusedReply(asked, gate.rule));
+			await postRefusal(writing, initiator, gate.rule, shaOf(pull?.headSha));
 			setOutput(env, { outcome: "declined" });
 			return 0;
 		}
+		audit = {
+			action: writing,
+			initiator,
+			sha: shaOf(pull?.headSha),
+			ok: true,
+			line: decisionLine(writing, initiator, gate.rule, shaOf(pull?.headSha))
+		};
+		if (await stopForComment()) return 0;
 		const model = modelConfig(env);
-		status = await gh.comment(command.number, workingReply({ phase: "starting" }, asked)).then((posted) => {
+		status = await gh.comment(command.number, stamp(workingReply({ phase: "starting" }, asked))).then((posted) => {
 			poster = posted.by;
 			return Number.isSafeInteger(posted.id) ? posted.id : null;
 		}).catch(() => null);
@@ -3585,13 +3790,18 @@ async function runAction(env, deps = {}) {
 		const [comments, lessons] = await Promise.all([gh.comments(command.number), reviewLessons()]);
 		log(`Aperture Bot: working on #${command.number} for @${command.author}: ${command.task}`);
 		if (lessons.length) log(`Aperture Bot: keeping in mind ${lessons.length} notes from reviews of its pull requests`);
+		if (projectLessons.length) log(`Aperture Bot: keeping in mind ${projectLessons.length} ${projectLessons.length === 1 ? "lesson" : "lessons"} from .aperture/lessons.md`);
 		const saving = command.via === "tick" ? SAVE_SKILL.exec(command.task.trim()) : null;
 		const repoName = `${command.owner}/${command.repo}`;
 		const task = saving ? saveSkillTask(saving[1], draftFor(repoName, saving[1], await recentTasks(deps.now?.() ?? Date.now()), localSkills(cwd))) : command.task;
 		const result = await require_run.runTask({
 			cwd,
 			task,
-			context: [threadContext(command, comments, diff), lessonsContext(lessons)].filter(Boolean).join("\n\n"),
+			context: [
+				threadContext(command, comments, diff),
+				lessonsContext(lessons),
+				projectLessonsContext(projectLessons)
+			].filter(Boolean).join("\n\n"),
 			model,
 			sandbox,
 			testScript: input(env, "test-script") ?? "test",
