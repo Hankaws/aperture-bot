@@ -157810,19 +157810,30 @@ function isTsPath(path) {
 	return /\.(ts|tsx|mts|cts)$/i.test(path) && !/(^|\/)node_modules\//.test(path);
 }
 const isInstalledPath = (name) => name === "/node_modules" || name.startsWith("/node_modules/");
+/**
+* The project's tsconfig.json options, or sensible defaults. Without the installed packages
+* `extends` cannot be followed; with them it is, as `tsc` does, so a shared config such as
+* `@company/tsconfig/react.json` brings its options (a module resolution, a custom condition
+* the project's imports need) instead of the defaults standing in for them.
+*/
 function compilerOptions(ts, files, opts = {}) {
 	const raw = files["tsconfig.json"];
 	let json = DEFAULTS;
+	let extended = null;
 	if (raw !== void 0) {
-		const options = ts.parseConfigFileTextToJson("/tsconfig.json", raw).config?.compilerOptions;
+		const config = ts.parseConfigFileTextToJson("/tsconfig.json", raw).config;
+		const options = config?.compilerOptions;
 		if (options && typeof options === "object") json = {
 			...DEFAULTS,
 			...options
 		};
+		if (config?.extends !== void 0 && typeof opts.installed === "object") extended = followExtends(ts, files, raw, opts.installed);
 	}
-	const { options } = ts.convertCompilerOptionsFromJson(json, "/");
 	return {
-		...options,
+		...extended ? {
+			...ts.convertCompilerOptionsFromJson(DEFAULTS, "/").options,
+			...extended
+		} : ts.convertCompilerOptionsFromJson(json, "/").options,
 		noEmit: true,
 		skipLibCheck: true,
 		...opts.installed ? {} : {
@@ -157835,6 +157846,22 @@ function compilerOptions(ts, files, opts = {}) {
 		declaration: false,
 		emitDeclarationOnly: false
 	};
+}
+/** The options `/tsconfig.json` ends up with once its `extends` chain is read from the project and its install. */
+function followExtends(ts, files, raw, installed) {
+	const read = (name) => isInstalledPath(name) ? installed.read(name) : files[name.replace(/^\//, "")];
+	const host = {
+		useCaseSensitiveFileNames: true,
+		readDirectory: () => [],
+		fileExists: (name) => read(name) !== void 0,
+		readFile: read
+	};
+	try {
+		const source = ts.parseJsonText("/tsconfig.json", raw);
+		return ts.parseJsonSourceFileConfigFileContent(source, host, "/", void 0, "/tsconfig.json").options;
+	} catch {
+		return null;
+	}
 }
 /** The standard library files a set of options needs, following `/// <reference lib>` between them. */
 function libFilesFor(ts, options, read) {
@@ -157893,7 +157920,8 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 		getNewLine: () => "\n",
 		fileExists: (name) => byPath.has(name) || outside(name) && installed.isFile(name),
 		readFile: read,
-		directoryExists: (name) => outside(name) ? installed.isDirectory(name) : true
+		directoryExists: (name) => outside(name) ? installed.isDirectory(name) : true,
+		realpath: (name) => outside(name) && installed.realpath ? installed.realpath(name) : name
 	};
 	const program = ts.createProgram({
 		rootNames: [...roots.map((path) => `/${path}`), SHIM_PATH],
@@ -157980,8 +158008,8 @@ function typecheckChange(tsc, before, after, changed, readLib, cache, limits, in
 	const paths = pathsToCheck(after, changed);
 	if (paths.length === 0) return null;
 	const started = Date.now();
-	const afterOptions = compilerOptions(tsc, after, { installed: installed !== void 0 });
-	const beforeOptions = compilerOptions(tsc, before, { installed: installed !== void 0 });
+	const afterOptions = compilerOptions(tsc, after, { installed });
+	const beforeOptions = compilerOptions(tsc, before, { installed });
 	const afterResult = checkProject(tsc, after, paths, libFilesFor(tsc, afterOptions, readLib), afterOptions, cache, limits, installed);
 	if (!afterResult.ok) return {
 		state: "unavailable",
@@ -158360,7 +158388,24 @@ function installedFiles(cwd) {
 			return null;
 		}
 	};
+	let root = null;
+	try {
+		root = (0, node_fs.realpathSync)((0, node_path.join)(cwd, "node_modules"));
+	} catch {
+		root = null;
+	}
 	return {
+		realpath: (path) => {
+			if (root === null) return path;
+			try {
+				const real = (0, node_fs.realpathSync)(onDisk(path));
+				if (real === root) return "/node_modules";
+				if (!real.startsWith(root + node_path.sep)) return path;
+				return `/node_modules/${real.slice(root.length + 1).split(node_path.sep).join("/")}`;
+			} catch {
+				return path;
+			}
+		},
 		read: (path) => {
 			try {
 				return (0, node_fs.readFileSync)(onDisk(path), "utf8");
