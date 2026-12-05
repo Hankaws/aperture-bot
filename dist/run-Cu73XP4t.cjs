@@ -165078,6 +165078,46 @@ function parseNext(text, max = 3) {
 */
 /** Docker Hub's official Node image, through Google's mirror: no pull limits on shared runners. */
 const DEFAULT_IMAGE = "mirror.gcr.io/library/node:22-slim";
+/** The same image from Docker Hub itself, for when Google's mirror turns pulls away. */
+const FALLBACK_IMAGE = "docker.io/library/node:22-slim";
+/**
+* A pull refused because the registry is busy, not because the image is wrong: a per-minute
+* quota, a rate limit, a timeout, a server error. Worth waiting out. "manifest unknown" or
+* "unauthorized" is not: the same pull would fail the same way.
+*/
+const BUSY_REGISTRY = /quota exceeded|toomanyrequests|too many requests|rate limit|\b429\b|\b50[0234]\b|service unavailable|timeout|timed out|connection reset|unexpected eof|tls handshake/i;
+function isBusyRegistry(message) {
+	return BUSY_REGISTRY.test(message);
+}
+/** The waits between tries of one image: a per-minute quota is clear again after the second. */
+const PULL_WAITS_MS = [2e4, 45e3];
+/**
+* Pulls `image` and returns the image that was pulled. A busy registry is tried again after
+* each of `waits`; the default image then falls back to Docker Hub's copy of it. An image the
+* project chose is never swapped for another. Throws with the registry's own words when nothing
+* could be pulled.
+*/
+async function pullSandboxImage(image, deps) {
+	const waits = deps.waits ?? PULL_WAITS_MS;
+	const candidates = image === "mirror.gcr.io/library/node:22-slim" ? [image, FALLBACK_IMAGE] : [image];
+	const failures = [];
+	for (const candidate of candidates) {
+		if (candidate !== image) deps.log(`Pulling the same image from Docker Hub: ${candidate}`);
+		for (let attempt = 0;; attempt += 1) {
+			const { code, stderr } = await deps.pull(candidate);
+			if (code === 0) return candidate;
+			const why = stderr.trim().split("\n").at(-1) ?? "";
+			const wait = waits[attempt];
+			if (!isBusyRegistry(why) || wait === void 0) {
+				failures.push(`${candidate}: ${why}`);
+				break;
+			}
+			deps.log(`The registry is busy (${why.slice(0, 120)}). Trying again in ${wait / 1e3}s.`);
+			await deps.wait(wait);
+		}
+	}
+	throw new Error(`the sandbox image ${image} could not be pulled: ${failures.join("; ")}`);
+}
 /** A copy of the project in `dir`, minus `.git` and `node_modules`, with `overlay` written over it. */
 function copyProject(dir, overlay) {
 	const work = (0, node_fs.mkdtempSync)((0, node_path.join)((0, node_os.tmpdir)(), "aperture-bot-run-"));
@@ -165616,6 +165656,12 @@ Object.defineProperty(exports, "providerModel", {
 	enumerable: true,
 	get: function() {
 		return providerModel;
+	}
+});
+Object.defineProperty(exports, "pullSandboxImage", {
+	enumerable: true,
+	get: function() {
+		return pullSandboxImage;
 	}
 });
 Object.defineProperty(exports, "retryStale", {

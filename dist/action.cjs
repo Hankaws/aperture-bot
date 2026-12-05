@@ -1,4 +1,4 @@
-const require_run = require("./run-jroE43Cf.cjs");
+const require_run = require("./run-Cu73XP4t.cjs");
 let node_fs = require("node:fs");
 let node_path = require("node:path");
 let node_crypto = require("node:crypto");
@@ -2993,33 +2993,37 @@ function install(cwd, mode, log) {
 /**
 * Docker with its image pulled first, so the pull never eats into a test's
 * time. Asynchronous, so the event loop keeps up with open connections while
-* it waits.
+* it waits. A busy registry is waited out, and the default image can come
+* from Docker Hub instead (`pullSandboxImage`).
 */
 async function prepareDocker(image, log) {
 	log(`Pulling the sandbox image ${image}`);
-	const { code, stderr } = await new Promise((done) => {
-		const child = (0, node_child_process.spawn)("docker", [
-			"pull",
-			"--quiet",
-			image
-		], { stdio: [
-			"ignore",
-			"ignore",
-			"pipe"
-		] });
-		let err = "";
-		child.stderr.on("data", (chunk) => err += chunk.toString());
-		child.on("error", (error) => done({
-			code: -1,
-			stderr: error.message
-		}));
-		child.on("close", (status) => done({
-			code: status,
-			stderr: err
-		}));
+	const pulled = await require_run.pullSandboxImage(image, {
+		pull: (name) => new Promise((done) => {
+			const child = (0, node_child_process.spawn)("docker", [
+				"pull",
+				"--quiet",
+				name
+			], { stdio: [
+				"ignore",
+				"ignore",
+				"pipe"
+			] });
+			let err = "";
+			child.stderr.on("data", (chunk) => err += chunk.toString());
+			child.on("error", (error) => done({
+				code: -1,
+				stderr: error.message
+			}));
+			child.on("close", (status) => done({
+				code: status,
+				stderr: err
+			}));
+		}),
+		wait: (ms) => new Promise((done) => setTimeout(done, ms)),
+		log
 	});
-	if (code !== 0) throw new Error(`the sandbox image ${image} could not be pulled: ${stderr.trim().split("\n").at(-1)}`);
-	return require_run.dockerSandbox(image);
+	return require_run.dockerSandbox(pulled);
 }
 async function runAction(env, deps = {}) {
 	const log = deps.log ?? ((line) => console.log(line));
