@@ -158319,6 +158319,34 @@ function readAt(rev, paths, cwd) {
 * `<project>/node_modules/…` on disk. With them, a package's real types are
 * used instead of `any`, so Types reports what the project's own `tsc` would.
 */
+/** Files whose change changes what an install puts in, wherever they sit. */
+const INSTALL_FILES = /* @__PURE__ */ new Set([
+	"package-lock.json",
+	"npm-shrinkwrap.json",
+	"yarn.lock",
+	"pnpm-lock.yaml",
+	"pnpm-workspace.yaml",
+	"bun.lock",
+	"bun.lockb",
+	".npmrc",
+	".yarnrc",
+	".yarnrc.yml"
+]);
+/** The package.json fields an install reads. Scripts, name and the rest do not change what is installed. */
+const INSTALL_FIELDS = [
+	"dependencies",
+	"devDependencies",
+	"optionalDependencies",
+	"peerDependencies",
+	"bundleDependencies",
+	"bundledDependencies",
+	"overrides",
+	"resolutions",
+	"pnpm",
+	"packageManager",
+	"workspaces",
+	"engines"
+];
 var Install = class Install {
 	/** The project's install, judged by the packages its package.json declares. */
 	static state(cwd) {
@@ -158339,11 +158367,100 @@ var Install = class Install {
 	/** What is wrong with the install, or null when there is nothing to install or it finished. */
 	static problem(cwd) {
 		const install = Install.state(cwd);
-		if (install.state === "absent") return `package.json declares ${install.declared} package${install.declared === 1 ? "" : "s"} and none are installed, so the tests cannot run. Install them in an earlier step (npm ci), or set "run-tests: false" if this project has no tests to run.`;
+		if (install.state === "absent") return `package.json declares ${install.declared} package${install.declared === 1 ? "" : "s"} and none are installed (${Install.list(Install.declared(cwd))}), so the tests cannot run. Install them in an earlier step (npm ci), or set "run-tests: false" if this project has no tests to run.`;
 		if (install.state !== "incomplete") return null;
-		const shown = install.missing.slice(0, 5).join(", ");
-		const more = install.missing.length > 5 ? ` and ${install.missing.length - 5} more` : "";
-		return `the install did not finish: ${install.missing.length} of ${install.declared} packages in package.json are not in node_modules (${shown}${more}). Fix the install step before this one: a test run now would fail or pass because of the install, not this change.`;
+		return `the install did not finish: ${install.missing.length} of ${install.declared} packages in package.json are not in node_modules (${Install.list(install.missing)}). Fix the install step before this one: a test run now would fail or pass because of the install, not this change.`;
+	}
+	/**
+	* What this change edits that an install reads, from the repository's root:
+	* a lockfile or package manager config, or the packages a package.json
+	* declares. Only in the project's folders (`dirs`), the folders above them
+	* (a monorepo's root lockfile) and below them (its workspaces), so another
+	* project in the same repository is not this one's install. Empty when the
+	* install is the base's: then a failed install fails at the base too, and is
+	* not the change's.
+	*/
+	static changedInputs(rev, dirs) {
+		const from = dirs[0];
+		let top;
+		try {
+			top = git(["rev-parse", "--show-toplevel"], from).trim();
+		} catch {
+			return [];
+		}
+		const scopes = dirs.map((dir) => (0, node_path.relative)(top, dir).split(node_path.sep).join("/"));
+		const inScope = (path) => {
+			const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+			return scopes.some((scope) => scope === "" || path.startsWith(`${scope}/`) || folder === "" || scope === folder || scope.startsWith(`${folder}/`));
+		};
+		const names = (args) => git(args, top).split("\0").filter(Boolean);
+		const changed = [.../* @__PURE__ */ new Set([...names([
+			"diff",
+			"--name-only",
+			"--no-renames",
+			"-z",
+			rev
+		]), ...names([
+			"ls-files",
+			"--others",
+			"--exclude-standard",
+			"-z"
+		])])].filter(inScope);
+		const packages = changed.filter((path) => path.split("/").pop() === "package.json");
+		let before = {};
+		try {
+			before = readAt(rev, packages, top);
+		} catch {
+			before = {};
+		}
+		return changed.filter((path) => {
+			const name = path.split("/").pop();
+			if (INSTALL_FILES.has(name)) return true;
+			if (name !== "package.json") return false;
+			let after;
+			try {
+				after = (0, node_fs.readFileSync)((0, node_path.join)(top, path), "utf8");
+			} catch {
+				after = void 0;
+			}
+			return Install.fields(before[path]) !== Install.fields(after);
+		});
+	}
+	/**
+	* Tests when the install failed. Amber when this change edits nothing an
+	* install reads: the base's install is the same one, so it fails there too,
+	* as a timeout the base shares does. Red when it does: the base installs
+	* what it always did, and this change's install is the one that fails.
+	*/
+	static testsRow(row, problem, edits) {
+		if (edits.length === 0) return {
+			...row,
+			status: "warn",
+			detail: `Not run, not blamed on this change: ${problem} This change does not edit what gets installed (a lockfile, or the packages in package.json), so the same install fails at the base.`
+		};
+		const shown = edits.slice(0, 3).join(", ") + (edits.length > 3 ? ` and ${edits.length - 3} more` : "");
+		return {
+			...row,
+			status: "fail",
+			detail: `Not run: ${problem} This change edits what gets installed (${shown}), so the failed install is the change's, not the base's.`
+		};
+	}
+	/** A package.json's install fields, in a form that ignores key order and formatting. */
+	static fields(text) {
+		if (text === void 0) return "";
+		let pkg;
+		try {
+			pkg = JSON.parse(text);
+		} catch {
+			return text;
+		}
+		const sorted = (value) => value === null || typeof value !== "object" ? value : Array.isArray(value) ? value.map(sorted) : Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]));
+		return JSON.stringify(INSTALL_FIELDS.map((field) => sorted(pkg[field]) ?? null));
+	}
+	/** Up to five names, and how many more. */
+	static list(names) {
+		const more = names.length > 5 ? ` and ${names.length - 5} more` : "";
+		return `${names.slice(0, 5).join(", ")}${more}`;
 	}
 	/** Dependencies and devDependencies: what an install puts in by default. Optional and peer ones may be left out. */
 	static declared(cwd) {
@@ -159251,7 +159368,9 @@ function check(options) {
 	const testedFiles = planned && "plan" in planned ? planned.files : null;
 	const code = Object.keys(project.changes).length + project.deleted.length > 0 || testedFiles !== null && others.some((file) => testedFiles.test(file.path));
 	const install = Install.problem(options.cwd);
-	const installRed = code && planned && "plan" in planned && planned.usesPackages && !options.testRunner ? install ?? (planned.plan.dir ? Install.problem((0, node_path.join)(options.cwd, planned.plan.dir)) : null) : null;
+	const testDir = planned && "plan" in planned && planned.plan.dir ? (0, node_path.join)(options.cwd, planned.plan.dir) : null;
+	const installProblem = code && planned && "plan" in planned && planned.usesPackages && !options.testRunner ? install ?? (testDir ? Install.problem(testDir) : null) : null;
+	const installEdits = installProblem ? Install.changedInputs(rev, testDir ? [options.cwd, testDir] : [options.cwd]) : [];
 	const rows = shownRows(staticChangeChecks({
 		tsc: import_typescript.default,
 		readLib: libReader(),
@@ -159262,20 +159381,16 @@ function check(options) {
 		tests: !code ? {
 			state: "unsupported",
 			reason: "this change touches no code."
-		} : installRed ? {
+		} : installProblem ? {
 			state: "unsupported",
-			reason: installRed
+			reason: installProblem
 		} : testsFor(options, rev, planned ?? { reason: "turned off (run-tests: false)." }),
 		description: "Pull request",
 		tscLimits: RUNNER_TSC_LIMITS,
 		installed: install ? void 0 : installedFiles(options.cwd),
 		safetyOnly: others,
 		outsidePackages: project.outsidePackages
-	})).map((row) => installRed && row.id === "tests" ? {
-		...row,
-		status: "fail",
-		detail: `Not run: ${installRed}`
-	} : row);
+	})).map((row) => installProblem && row.id === "tests" ? Install.testsRow(row, installProblem, installEdits) : row);
 	const maintainer = maintainerRow({
 		config: parseMaintainerConfig(project.before[CHECKS_PATH], options.mode ?? "default"),
 		files: changedForMaintainer(options.cwd, rev, [
