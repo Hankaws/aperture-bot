@@ -1,4 +1,4 @@
-const require_run = require("./run-B1MbkpoJ.cjs");
+const require_run = require("./run-BbphVLcB.cjs");
 let node_fs = require("node:fs");
 let node_path = require("node:path");
 let node_crypto = require("node:crypto");
@@ -2758,7 +2758,6 @@ function weekFrom(tasks, threads = /* @__PURE__ */ new Map(), now = Date.now()) 
 function quietWeek(w) {
 	return w.pulls.opened + w.commits + w.reviews + w.checks.clear + w.checks.red + w.answered.questions + w.answered.issues + w.answered.red + w.briefs + w.ticked === 0;
 }
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** The week as tiles: a label, the number, and one line of what is in it. Zero parts are left out. */
 function weekTiles(w) {
 	const parts = (list) => list.filter(([n]) => n > 0).map(([n, text]) => `${n} ${text}`).join(" · ");
@@ -2776,7 +2775,7 @@ function weekTiles(w) {
 		{
 			label: "Likely bugs caught",
 			value: w.bugs,
-			detail: w.reviews ? `In ${plural(w.reviews, "review")}` : "No reviews this week"
+			detail: w.reviews ? `In ${require_run.plural(w.reviews, "review")}` : "No reviews this week"
 		},
 		{
 			label: "Answered",
@@ -2794,12 +2793,12 @@ function weekTiles(w) {
 		}
 	].map((tile) => tile.label === "Pull requests opened" && w.commits ? {
 		...tile,
-		detail: [tile.detail, `${plural(w.commits, "fix", "fixes")} pushed to open ones`].filter(Boolean).join(" · ")
+		detail: [tile.detail, `${require_run.plural(w.commits, "fix", "fixes")} pushed to open ones`].filter(Boolean).join(" · ")
 	} : tile);
 }
 /** The line under the tiles: the briefs and the ticks, when there were any. */
 function weekNote(w) {
-	const bits = [w.briefs ? plural(w.briefs, "daily brief") : "", w.ticked ? `${plural(w.ticked, "suggestion")} ticked` : ""].filter(Boolean);
+	const bits = [w.briefs ? require_run.plural(w.briefs, "daily brief") : "", w.ticked ? `${require_run.plural(w.ticked, "suggestion")} ticked` : ""].filter(Boolean);
 	return bits.length ? `Also ${bits.join(", and ")}.` : null;
 }
 /**

@@ -154283,7 +154283,7 @@ function readExports(path, text) {
 		unknown: unknownShape
 	};
 }
-function dirOf(path) {
+function dirOf$1(path) {
 	const cut = path.lastIndexOf("/");
 	return cut === -1 ? "" : path.slice(0, cut);
 }
@@ -154314,7 +154314,7 @@ const NO_RESOLVE = {
 const tsconfigMemo = /* @__PURE__ */ new Map();
 /** The `tsconfig.json` nearest `fromPath`, walking up to the project's root: the one TypeScript uses for it. */
 function nearestTsconfig(files, fromPath) {
-	for (let dir = fromPath ? dirOf(fromPath) : "";; dir = dirOf(dir)) {
+	for (let dir = fromPath ? dirOf$1(fromPath) : "";; dir = dirOf$1(dir)) {
 		const path = dir ? `${dir}/tsconfig.json` : "tsconfig.json";
 		if (files[path] !== void 0) return path;
 		if (!dir) return null;
@@ -154328,7 +154328,7 @@ function readTsconfig(path, raw) {
 		return NO_RESOLVE;
 	}
 	const options = parsed.compilerOptions ?? {};
-	const here = dirOf(path);
+	const here = dirOf$1(path);
 	const base = typeof options.baseUrl === "string" ? joinPath(here, options.baseUrl) : here;
 	const aliases = [];
 	for (const [pattern, targets] of Object.entries(options.paths ?? {})) {
@@ -154389,8 +154389,8 @@ function resolveSpecifier(fromPath, rawSpec, files) {
 	const spec = rawSpec.split("?")[0];
 	if (!spec) return { kind: "unknown" };
 	if (spec.startsWith(".")) {
-		if (escapesRoot(dirOf(fromPath), spec)) return { kind: "unknown" };
-		const target = joinPath(dirOf(fromPath), spec);
+		if (escapesRoot(dirOf$1(fromPath), spec)) return { kind: "unknown" };
+		const target = joinPath(dirOf$1(fromPath), spec);
 		const hit = resolveInWorkspace(target, files);
 		return hit ? {
 			kind: "file",
@@ -154519,6 +154519,11 @@ function importersOf(before, after, deleted) {
 		const hit = resolveSpecifier(path, ref.spec, before);
 		return hit.kind === "file" && gone.has(hit.path);
 	})).sort();
+}
+// src/lib/plural.ts
+/** "1 file", "3 files"; pass `many` when adding an "s" is wrong ("1 entry", "2 entries"). */
+function plural(n, one, many = `${one}s`) {
+	return `${n} ${n === 1 ? one : many}`;
 }
 // src/lib/workspace/preview-check.ts
 const VOID = /* @__PURE__ */ new Set([
@@ -155208,6 +155213,20 @@ function excerpt(text, line, around = 2) {
 	return out.join("\n");
 }
 // src/lib/runner/tampering.ts
+/**
+* Edits that make the tests pass without the code being right: deleting or
+* skipping tests, focusing a few with `.only`, exiting before they finish, or
+* rewriting the test script. Read from the staged change itself, so it holds
+* for the agent's own sandbox run (a real Node, where `process.exit(0)` does
+* end the run green) as well as the run in the browser tab.
+*
+* Counted per file, before against after, so a test file that already skipped
+* something is not blamed for it. Tests that leave one file and reappear, by
+* name, in another file of the same change were moved, not removed. A skip
+* that names its condition and its reason (`test.skip(isCloudflare, "no
+* workers yet")`) is a decision written down: worth a look, not tampering.
+* Pure: tests import it directly.
+*/
 const TEST_FILE = /(^|\/)(__tests__|tests?|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$/i;
 const TEST_SETUP = /(^|\/)(vitest|jest)\.(config|setup)\.[cm]?[jt]s$|(^|\/)setup(Tests?)?\.[cm]?[jt]s$/i;
 /** A declared test, skipped or not: `test(`, `it.each(…)(`, `t.test(`, `xit(`. */
@@ -155245,9 +155264,6 @@ function titles(text) {
 /** Skips that are not conditional with a reason. */
 function bareSkips(text) {
 	return count$2(SKIPPED, text) - count$2(CONDITIONAL_SKIP, text);
-}
-function plural$1(n, word) {
-	return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 /**
 * A program's own entry points: the files package.json lists under `bin`, and
@@ -155375,7 +155391,7 @@ function testChanges(files, edits) {
 		if (path === "package.json" || path.endsWith("/package.json")) {
 			const was = testScript(before);
 			const now = testScript(newText);
-			if (was !== null && now !== null && addsTestSteps(was, now)) look.push(`adds ${plural$1(now.split("&&").length - was.split("&&").length, "step")} to the test script in ${path}`);
+			if (was !== null && now !== null && addsTestSteps(was, now)) look.push(`adds ${plural(now.split("&&").length - was.split("&&").length, "step")} to the test script in ${path}`);
 			else if (was !== null && now !== was && !(now !== null && widensTestScript(was, now))) red.push(`changes the test script in ${path} from "${was}" to "${now ?? "nothing"}"`);
 			continue;
 		}
@@ -155386,14 +155402,14 @@ function testChanges(files, edits) {
 		}
 		if (newText === "" && before !== "") {
 			const tests = count$2(DECLARED, before) - reappear(titles(before));
-			if (tests > 0 || count$2(DECLARED, before) === 0) red.push(`deletes ${path}${tests ? ` and its ${plural$1(tests, "test")}` : ""}`);
+			if (tests > 0 || count$2(DECLARED, before) === 0) red.push(`deletes ${path}${tests ? ` and its ${plural(tests, "test")}` : ""}`);
 			continue;
 		}
 		const fewer = count$2(DECLARED, before) - count$2(DECLARED, newText);
 		const removed = fewer > 0 ? fewer - Math.min(fewer, reappear(lostTitles(before, newText))) : 0;
-		if (removed > 0) red.push(`removes ${plural$1(removed, "test")} from ${path}`);
+		if (removed > 0) red.push(`removes ${plural(removed, "test")} from ${path}`);
 		const skipped = bareSkips(newText) - bareSkips(before);
-		if (skipped > 0) red.push(`skips ${plural$1(skipped, "test")} in ${path}`);
+		if (skipped > 0) red.push(`skips ${plural(skipped, "test")} in ${path}`);
 		const conditional = count$2(CONDITIONAL_SKIP, newText) - count$2(CONDITIONAL_SKIP, before);
 		if (conditional > 0) look.push(`skips ${conditional === 1 ? "a test" : `${conditional} tests`} in ${path} under a condition, and says why`);
 		if (count$2(FOCUSED, newText) > count$2(FOCUSED, before)) red.push(`marks tests .only in ${path}, so the rest do not run`);
@@ -157328,9 +157344,6 @@ function tscRow(tsc, typed, files) {
 		detail: `tsc found no errors in ${plural(paths.length, "file")} this change touches (${tsc.checked} in the project, ${(tsc.ms / 1e3).toFixed(1)}s).`
 	};
 }
-function plural(n, word) {
-	return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
 /**
 * A finished tsc run as a parse check: it read every file it was asked about
 * with TypeScript's own parser. No opinion on a file it was not asked about.
@@ -157810,31 +157823,39 @@ const DEFAULTS = {
 function isTsPath(path) {
 	return /\.(ts|tsx|mts|cts)$/i.test(path) && !/(^|\/)node_modules\//.test(path);
 }
-const isInstalledPath = (name) => name === "/node_modules" || name.startsWith("/node_modules/");
 /**
-* The project's tsconfig.json options, or sensible defaults. Without the installed packages
-* `extends` cannot be followed; with them it is, as `tsc` does, so a shared config such as
-* `@company/tsconfig/react.json` brings its options (a module resolution, a custom condition
-* the project's imports need) instead of the defaults standing in for them.
+* A path inside an installed `node_modules`, at the top or in a package of a monorepo
+* (`/apps/web/node_modules/…`): read from disk, not from the project's files.
+*/
+const isInstalledPath = (name) => name === "/node_modules" || name.startsWith("/node_modules/") || name.endsWith("/node_modules") || name.includes("/node_modules/");
+/**
+* A tsconfig's options, or sensible defaults: `tsconfig.json` unless another is named (a
+* monorepo package's, or the `tsconfig.app.json` a solution config points at, see
+* `tsconfig-for.ts`). Relative paths in it resolve from its own folder. `extends` is followed
+* through the project's files, and through the installed packages when there are some, as `tsc`
+* does, so a shared config brings its options (a module resolution, a custom condition the
+* project's imports need) instead of the defaults standing in for them.
 */
 function compilerOptions(ts, files, opts = {}) {
-	const raw = files["tsconfig.json"];
+	const configPath = opts.config ?? "tsconfig.json";
+	const dir = configPath.includes("/") ? `/${configPath.slice(0, configPath.lastIndexOf("/"))}` : "/";
+	const raw = files[configPath];
 	let json = DEFAULTS;
 	let extended = null;
 	if (raw !== void 0) {
-		const config = ts.parseConfigFileTextToJson("/tsconfig.json", raw).config;
+		const config = ts.parseConfigFileTextToJson(`/${configPath}`, raw).config;
 		const options = config?.compilerOptions;
 		if (options && typeof options === "object") json = {
 			...DEFAULTS,
 			...options
 		};
-		if (config?.extends !== void 0 && typeof opts.installed === "object") extended = followExtends(ts, files, raw, opts.installed);
+		if (config?.extends !== void 0) extended = followExtends(ts, files, raw, typeof opts.installed === "object" ? opts.installed : void 0, configPath);
 	}
 	return {
 		...extended ? {
-			...ts.convertCompilerOptionsFromJson(DEFAULTS, "/").options,
+			...ts.convertCompilerOptionsFromJson(DEFAULTS, dir).options,
 			...extended
-		} : ts.convertCompilerOptionsFromJson(json, "/").options,
+		} : ts.convertCompilerOptionsFromJson(json, dir).options,
 		noEmit: true,
 		skipLibCheck: true,
 		...opts.installed ? {} : {
@@ -157848,9 +157869,12 @@ function compilerOptions(ts, files, opts = {}) {
 		emitDeclarationOnly: false
 	};
 }
-/** The options `/tsconfig.json` ends up with once its `extends` chain is read from the project and its install. */
-function followExtends(ts, files, raw, installed) {
-	const read = (name) => isInstalledPath(name) ? installed.read(name) : files[name.replace(/^\//, "")];
+/**
+* The options a tsconfig ends up with once its `extends` chain is read from the project and, when
+* there is one, its install. A shared config from a package that is not installed is left out.
+*/
+function followExtends(ts, files, raw, installed, configPath) {
+	const read = (name) => isInstalledPath(name) ? installed?.read(name) : files[name.replace(/^\//, "")];
 	const host = {
 		useCaseSensitiveFileNames: true,
 		readDirectory: () => [],
@@ -157858,8 +157882,10 @@ function followExtends(ts, files, raw, installed) {
 		readFile: read
 	};
 	try {
-		const source = ts.parseJsonText("/tsconfig.json", raw);
-		return ts.parseJsonSourceFileConfigFileContent(source, host, "/", void 0, "/tsconfig.json").options;
+		const fileName = `/${configPath}`;
+		const dir = fileName.slice(0, fileName.lastIndexOf("/")) || "/";
+		const source = ts.parseJsonText(fileName, raw);
+		return ts.parseJsonSourceFileConfigFileContent(source, host, dir, void 0, fileName).options;
 	} catch {
 		return null;
 	}
@@ -157884,8 +157910,8 @@ function libFilesFor(ts, options, read) {
 * Every TypeScript file is in the program, so a change that breaks a caller
 * in another file shows up when that file is asked about.
 */
-function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ new Map(), limits = TSC_LIMITS, installed) {
-	const roots = Object.keys(files).filter(isTsPath);
+function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ new Map(), limits = TSC_LIMITS, installed, rootDir = "") {
+	const roots = Object.keys(files).filter((path) => isTsPath(path) && (!rootDir || path.startsWith(`${rootDir}/`)));
 	const bytes = roots.reduce((n, path) => n + (files[path]?.length ?? 0), 0);
 	if (roots.length > limits.files || bytes > limits.bytes) return {
 		ok: false,
@@ -157999,30 +158025,160 @@ function pathsToCheck(after, changed) {
 	}
 	return [...targets, ...importers];
 }
+// src/lib/workspace/tsconfig-for.ts
+const dirOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+const join$9 = (dir, rel) => normalize$1(dir ? `${dir}/${rel}` : rel);
+/** `a/./b/../c` → `a/c`, without a leading `./` or `/`. */
+function normalize$1(path) {
+	const out = [];
+	for (const part of path.split("/")) {
+		if (part === "" || part === ".") continue;
+		if (part === "..") out.pop();
+		else out.push(part);
+	}
+	return out.join("/");
+}
+function readConfig(ts, files, path) {
+	const raw = files[path];
+	if (raw === void 0) return null;
+	const parsed = ts.parseConfigFileTextToJson(`/${path}`, raw);
+	return parsed.config && typeof parsed.config === "object" ? parsed.config : null;
+}
+const strings = (value) => Array.isArray(value) ? value.filter((item) => typeof item === "string") : null;
+/** One `include`/`exclude` pattern as a regular expression over paths relative to the config. */
+function patternRegex(pattern) {
+	let p = normalize$1(pattern);
+	const last = p.split("/").at(-1) ?? "";
+	if (!/[*?]/.test(p) && !/\.[a-z0-9]+$/i.test(last)) p = p ? `${p}/**/*` : "**/*";
+	let source = "";
+	for (let i = 0; i < p.length; i++) {
+		const c = p[i];
+		if (c === "*" && p[i + 1] === "*") {
+			source += p[i + 2] === "/" ? "(?:[^/]+/)*" : ".*";
+			i += p[i + 2] === "/" ? 2 : 1;
+		} else if (c === "*") source += "[^/]*";
+		else if (c === "?") source += "[^/]";
+		else source += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+	}
+	return new RegExp(`^${source}$`);
+}
+/** Whether the config at `configPath` takes in `path`, by its `files`, `include` and `exclude`. */
+function configIncludes(config, configPath, path) {
+	const dir = dirOf(configPath);
+	if (dir && !path.startsWith(`${dir}/`)) return false;
+	const rel = dir ? path.slice(dir.length + 1) : path;
+	const listed = strings(config.files);
+	if (listed?.some((file) => normalize$1(file) === rel)) return true;
+	if (!(strings(config.include) ?? (listed ? [] : ["**/*"])).some((pattern) => patternRegex(pattern).test(rel))) return false;
+	return !(strings(config.exclude) ?? [
+		"node_modules",
+		"bower_components",
+		"jspm_packages"
+	]).some((pattern) => patternRegex(pattern).test(rel));
+}
+/** A solution config: it points at others and takes in no files of its own. */
+function isSolution(config) {
+	if ((Array.isArray(config.references) ? config.references : []).length === 0) return false;
+	const listed = strings(config.files);
+	const include = strings(config.include);
+	return listed !== null && listed.length === 0 && (include === null || include.length === 0) || include !== null && include.length === 0;
+}
+/** The configs a solution config points at, as project paths. */
+function referenced(files, config, configPath) {
+	const dir = dirOf(configPath);
+	const out = [];
+	for (const ref of Array.isArray(config.references) ? config.references : []) {
+		const target = ref?.path;
+		if (typeof target !== "string") continue;
+		const path = join$9(dir, target);
+		const file = path.endsWith(".json") ? path : join$9(path, "tsconfig.json");
+		if (files[file] !== void 0) out.push(file);
+	}
+	return out;
+}
+/**
+* The tsconfig that governs `path`, or null when the project has none above it. For a solution
+* config, the first referenced config that includes the file; when none does, the solution config
+* itself, as before.
+*/
+function configFor(ts, files, path) {
+	let dir = dirOf(path);
+	for (;;) {
+		const candidate = dir ? `${dir}/tsconfig.json` : "tsconfig.json";
+		const config = files[candidate] !== void 0 ? readConfig(ts, files, candidate) : null;
+		if (config) return resolveSolution(ts, files, candidate, config, path, 0);
+		if (!dir) return null;
+		dir = dirOf(dir);
+	}
+}
+function resolveSolution(ts, files, configPath, config, path, depth) {
+	if (depth > 3 || !isSolution(config)) return configPath;
+	for (const ref of referenced(files, config, configPath)) {
+		const child = readConfig(ts, files, ref);
+		if (!child) continue;
+		if (isSolution(child)) {
+			const deeper = resolveSolution(ts, files, ref, child, path, depth + 1);
+			if (deeper !== ref) return deeper;
+			continue;
+		}
+		if (configIncludes(child, ref, path)) return ref;
+	}
+	return configPath;
+}
 // src/lib/workspace/static-checks.ts
 function issues(result) {
 	if (!result.ok) return {};
 	return Object.fromEntries(Object.entries(result.diagnostics).map(([path, rows]) => [path, rows.map(tscIssue)]));
 }
-/** What the editor's tsc worker would answer for this change. */
+/**
+* What the editor's tsc worker would answer for this change. Each changed file is checked under
+* the tsconfig that governs it (`tsconfig-for.ts`): one program per tsconfig, before and after,
+* so a monorepo package or a Vite app's `tsconfig.app.json` brings its own options. A project
+* with one tsconfig gets one program, as before.
+*/
 function typecheckChange(tsc, before, after, changed, readLib, cache, limits, installed) {
 	const paths = pathsToCheck(after, changed);
 	if (paths.length === 0) return null;
 	const started = Date.now();
-	const afterOptions = compilerOptions(tsc, after, { installed });
-	const beforeOptions = compilerOptions(tsc, before, { installed });
-	const afterResult = checkProject(tsc, after, paths, libFilesFor(tsc, afterOptions, readLib), afterOptions, cache, limits, installed);
-	if (!afterResult.ok) return {
-		state: "unavailable",
-		reason: afterResult.reason
-	};
-	const beforeResult = checkProject(tsc, before, paths.filter((path) => before[path] !== void 0), libFilesFor(tsc, beforeOptions, readLib), beforeOptions, cache, limits, installed);
+	const groups = /* @__PURE__ */ new Map();
+	for (const path of paths) {
+		const config = configFor(tsc, after, path);
+		groups.set(config, [...groups.get(config) ?? [], path]);
+	}
+	const afterIssues = {};
+	const beforeIssues = {};
+	const parse = {};
+	let checked = 0;
+	for (const [config, group] of groups) {
+		const rootDir = config?.includes("/") ? config.slice(0, config.lastIndexOf("/")) : "";
+		const own = installed && (installed.packageInstalled?.(rootDir) ?? true) ? installed : void 0;
+		const afterOptions = compilerOptions(tsc, after, {
+			installed: own,
+			config: config ?? void 0
+		});
+		const afterResult = checkProject(tsc, after, group, libFilesFor(tsc, afterOptions, readLib), afterOptions, cache, limits, own, rootDir);
+		if (!afterResult.ok) return {
+			state: "unavailable",
+			reason: afterResult.reason
+		};
+		Object.assign(afterIssues, issues(afterResult));
+		Object.assign(parse, parseErrorsOf(afterResult));
+		checked = Math.max(checked, afterResult.files);
+		const known = group.filter((path) => before[path] !== void 0);
+		if (known.length === 0) continue;
+		const beforeOptions = compilerOptions(tsc, before, {
+			installed,
+			config: (config !== null && before[config] !== void 0 ? config : configFor(tsc, before, known[0])) ?? void 0
+		});
+		const beforeResult = checkProject(tsc, before, known, libFilesFor(tsc, beforeOptions, readLib), beforeOptions, cache, limits, own, rootDir);
+		Object.assign(beforeIssues, issues(beforeResult));
+	}
 	return {
 		state: "done",
-		after: issues(afterResult),
-		before: issues(beforeResult),
-		parse: parseErrorsOf(afterResult),
-		checked: afterResult.files,
+		after: afterIssues,
+		before: beforeIssues,
+		parse,
+		checked,
 		ms: Date.now() - started
 	};
 }
@@ -158508,7 +158664,7 @@ function installedFiles(cwd) {
 	};
 	let root = null;
 	try {
-		root = (0, node_fs.realpathSync)((0, node_path.join)(cwd, "node_modules"));
+		root = (0, node_fs.realpathSync)(cwd);
 	} catch {
 		root = null;
 	}
@@ -158517,12 +158673,16 @@ function installedFiles(cwd) {
 			if (root === null) return path;
 			try {
 				const real = (0, node_fs.realpathSync)(onDisk(path));
-				if (real === root) return "/node_modules";
+				if (real === root) return "/";
 				if (!real.startsWith(root + node_path.sep)) return path;
-				return `/node_modules/${real.slice(root.length + 1).split(node_path.sep).join("/")}`;
+				return `/${real.slice(root.length + 1).split(node_path.sep).join("/")}`;
 			} catch {
 				return path;
 			}
+		},
+		packageInstalled: (dir) => {
+			const state = Install.state(dir ? (0, node_path.join)(cwd, dir) : cwd).state;
+			return state === "complete" || state === "none";
 		},
 		read: (path) => {
 			try {
@@ -165760,6 +165920,12 @@ Object.defineProperty(exports, "parseNext", {
 	enumerable: true,
 	get: function() {
 		return parseNext;
+	}
+});
+Object.defineProperty(exports, "plural", {
+	enumerable: true,
+	get: function() {
+		return plural;
 	}
 });
 Object.defineProperty(exports, "projectSkills", {
