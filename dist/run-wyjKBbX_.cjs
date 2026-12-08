@@ -4441,6 +4441,135 @@ function jsonIssues(text) {
 		return [(error instanceof Error ? error.message : "invalid JSON").replace(/\s+/g, " ").slice(0, 160)];
 	}
 }
+// src/lib/workspace/lockfiles.ts
+const unquote$3 = (text) => text.trim().replace(/^['"]|['"]$/g, "");
+/** A package's name from a lockfile key such as `@expo/vector-icons@14.0.2(react@18)` or `/expo@51.0.28`. */
+function nameOf(key) {
+	const spec = unquote$3(key).replace(/^\//, "");
+	const at = spec.indexOf("@", 1);
+	return at === -1 ? spec : spec.slice(0, at);
+}
+/**
+* The blocks of an indented lockfile under one top-level section (`packages:`, `snapshots:`), or
+* at the top level when `section` is null (Yarn): each key with the lines indented under it.
+*/
+function blocks(text, section) {
+	const out = /* @__PURE__ */ new Map();
+	const lines = text.split(/\r?\n/);
+	let inSection = section === null;
+	let keyIndent = section === null ? 0 : -1;
+	let current = null;
+	for (const line of lines) {
+		if (!line.trim() || line.trimStart().startsWith("#")) continue;
+		const indent = line.length - line.trimStart().length;
+		if (section !== null && indent === 0) {
+			inSection = line.trimEnd() === `${section}:`;
+			current = null;
+			keyIndent = -1;
+			continue;
+		}
+		if (!inSection) continue;
+		if (keyIndent === -1) keyIndent = indent;
+		if (indent === keyIndent && line.trimEnd().endsWith(":")) {
+			current = [];
+			for (const key of line.trim().slice(0, -1).split(/,\s*/)) out.set(unquote$3(key), current);
+			continue;
+		}
+		if (indent > keyIndent && current) current.push(line);
+	}
+	return out;
+}
+/** The names a block lists under `dependencies:` or `optionalDependencies:`. */
+function dependenciesIn(lines) {
+	const names = /* @__PURE__ */ new Set();
+	let listIndent = -1;
+	for (const line of lines) {
+		const indent = line.length - line.trimStart().length;
+		const trimmed = line.trim();
+		if (/^(dependencies|optionalDependencies):$/.test(trimmed)) {
+			listIndent = indent;
+			continue;
+		}
+		if (listIndent === -1) continue;
+		if (indent <= listIndent) {
+			listIndent = -1;
+			continue;
+		}
+		const name = /^("[^"]+"|'[^']+'|[^\s:"']+)/.exec(trimmed)?.[1];
+		if (name) names.add(unquote$3(name));
+	}
+	return names;
+}
+/** The first declared package whose lockfile blocks list `pkg` as a dependency. */
+function dependentOf(found, pkg, declared) {
+	const byName = /* @__PURE__ */ new Map();
+	for (const [key, lines] of found) {
+		const name = nameOf(key);
+		byName.set(name, [...byName.get(name) ?? [], lines]);
+	}
+	for (const name of declared) {
+		if (name === pkg) continue;
+		if ((byName.get(name) ?? []).some((lines) => dependenciesIn(lines).has(pkg))) return name;
+	}
+	return null;
+}
+/** pnpm's settings that hoist everything to the top, in `.npmrc` or `pnpm-workspace.yaml`. */
+function pnpmHoists(npmrc, workspace) {
+	const settings = `${npmrc}\n${workspace}`;
+	if (/^\s*(node-linker\s*=\s*hoisted|nodeLinker:\s*['"]?hoisted)/m.test(settings)) return "all";
+	if (/^\s*(shamefully-hoist\s*=\s*true|shamefullyHoist:\s*true)/m.test(settings)) return "all";
+	if (/^\s*(public-hoist-pattern|publicHoistPattern)/m.test(settings)) return "some";
+	return "none";
+}
+/**
+* The reach of `pkg`, undeclared, by a pnpm lockfile (`pnpm-lock.yaml` text, with the `.npmrc` and
+* `pnpm-workspace.yaml` beside it). Null when no declared package depends on it, or when the
+* settings may hoist it.
+*/
+function pnpmReach(lock, pkg, declared, npmrc = "", workspace = "") {
+	const through = dependentOf(new Map([...blocks(lock, "packages"), ...blocks(lock, "snapshots")]), pkg, declared);
+	if (!through) return null;
+	const hoists = pnpmHoists(npmrc, workspace);
+	if (hoists === "some" || /eslint|prettier/.test(pkg)) return null;
+	return hoists === "all" ? {
+		kind: "runs",
+		through,
+		manager: "pnpm"
+	} : {
+		kind: "kept-out",
+		through,
+		manager: "pnpm"
+	};
+}
+/**
+* The reach of `pkg`, undeclared, by a `yarn.lock` (with the `.yarnrc.yml` beside it). Yarn 1, or
+* a later Yarn set to `nodeLinker: node-modules`, hoists a package with one version in the lockfile
+* to the top; with two or more, where each goes is not in the lockfile, so null. Plug'n'Play, the
+* default since Yarn 2, and `nodeLinker: pnpm` keep it to its dependents.
+*/
+function yarnReach(lock, pkg, declared, yarnrc = "") {
+	const found = blocks(lock, null);
+	found.delete("__metadata");
+	const through = dependentOf(found, pkg, declared);
+	if (!through) return null;
+	const berry = /^__metadata:/m.test(lock);
+	if ((/^\s*nodeLinker:\s*['"]?([\w-]+)/m.exec(yarnrc)?.[1] ?? (berry ? "pnp" : "node-modules")) !== "node-modules") return {
+		kind: "kept-out",
+		through,
+		manager: "Yarn"
+	};
+	const versions = /* @__PURE__ */ new Set();
+	for (const [key, lines] of found) {
+		if (nameOf(key) !== pkg) continue;
+		const version = lines.map((line) => /^\s*version:?\s+['"]?([^'"\s]+)/.exec(line)?.[1]).find(Boolean);
+		versions.add(version ?? key);
+	}
+	return versions.size === 1 ? {
+		kind: "runs",
+		through,
+		manager: "Yarn"
+	} : null;
+}
 // src/lib/workspace/module-graph.ts
 /**
 * Resolve the imports a staged edit introduces against the workspace snapshot.
@@ -4917,12 +5046,13 @@ function readLock(text) {
 	return lockMemo.get(text) ?? null;
 }
 /**
-* The declared package that installs `pkg` for `fromPath`, by the npm lockfile nearest above it
-* (`package-lock.json` or `npm-shrinkwrap.json`, lockfile version 2 or 3): `pkg` is installed where
-* the import finds it, and a package the project declares depends on it. Expo 51 to 54 depend on
-* `@expo/vector-icons`, so an app on them that imports it without declaring it runs, until a
-* release drops it (Expo 58 did) or a stricter install (pnpm) leaves it out. The import is still
-* red; this only says why it runs today and what to do. Null when no lockfile shows that.
+* The declared package that installs `pkg` for `fromPath`, and whether the import finds it, by the
+* lockfile nearest above it. npm (`package-lock.json` or `npm-shrinkwrap.json`, lockfile version 2
+* or 3): `pkg` is installed where the import looks, and a package the project declares depends on
+* it. Expo 51 to 54 depend on `@expo/vector-icons`, so an app on them that imports it without
+* declaring it runs, until a release drops it (Expo 58 did). pnpm and Yarn: see `lockfiles.ts`;
+* by default they keep it to its dependents, so the import fails. The import is red either way;
+* this only says why. Null when no lockfile shows that.
 */
 function installedThrough(pkg, fromPath, files, declared) {
 	let dir = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/")) : "";
@@ -4930,25 +5060,44 @@ function installedThrough(pkg, fromPath, files, declared) {
 		const at = (name) => files[dir ? `${dir}/${name}` : name];
 		const text = at("package-lock.json") ?? at("npm-shrinkwrap.json");
 		if (text !== void 0) {
-			const entries = readLock(text)?.packages;
-			if (!entries) return null;
-			const rel = fromPath.slice(dir ? dir.length + 1 : 0);
-			const folders = [""];
-			for (const part of rel.split("/").slice(0, -1)) {
-				const last = folders.at(-1);
-				folders.push(last ? `${last}/${part}` : part);
-			}
-			const where = (name) => folders.map((f) => f ? `${f}/node_modules/${name}` : `node_modules/${name}`);
-			if (!where(pkg).some((key) => entries[key] !== void 0)) return null;
-			for (const name of declared) for (const key of where(name)) {
-				const entry = entries[key];
-				if (entry?.dependencies?.[pkg] ?? entry?.optionalDependencies?.[pkg] ?? entry?.peerDependencies?.[pkg]) return name;
-			}
-			return null;
+			const through = npmThrough(text, pkg, fromPath, dir, declared);
+			return through ? {
+				kind: "runs",
+				through,
+				manager: "npm"
+			} : null;
 		}
+		const pnpm = at("pnpm-lock.yaml");
+		if (pnpm !== void 0) return pnpm ? pnpmReach(pnpm, pkg, declared, at(".npmrc") ?? "", at("pnpm-workspace.yaml") ?? "") : null;
+		const yarn = at("yarn.lock");
+		if (yarn !== void 0) return yarn ? yarnReach(yarn, pkg, declared, at(".yarnrc.yml") ?? "") : null;
 		if (!dir) return null;
 		dir = dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "";
 	}
+}
+/** The declared package that installs `pkg` where `fromPath` imports it from, by an npm lockfile in `dir`. */
+function npmThrough(text, pkg, fromPath, dir, declared) {
+	const entries = readLock(text)?.packages;
+	if (!entries) return null;
+	const rel = fromPath.slice(dir ? dir.length + 1 : 0);
+	const folders = [""];
+	for (const part of rel.split("/").slice(0, -1)) {
+		const last = folders.at(-1);
+		folders.push(last ? `${last}/${part}` : part);
+	}
+	const where = (name) => folders.map((f) => f ? `${f}/node_modules/${name}` : `node_modules/${name}`);
+	if (!where(pkg).some((key) => entries[key] !== void 0)) return null;
+	for (const name of declared) for (const key of where(name)) {
+		const entry = entries[key];
+		if (entry?.dependencies?.[pkg] ?? entry?.optionalDependencies?.[pkg] ?? entry?.peerDependencies?.[pkg]) return name;
+	}
+	return null;
+}
+/** What an undeclared import's finding adds about why it runs, or why it does not. */
+function reachNote(reach) {
+	if (!reach) return "";
+	if (reach.kind === "runs") return `. It runs only because "${reach.through}" depends on it, so add it to package.json`;
+	return reach.manager === "pnpm" ? `. "${reach.through}" depends on it, but pnpm installs it only for "${reach.through}", so this import cannot find it: add it to package.json` : `. "${reach.through}" depends on it, but Yarn lets only "${reach.through}" reach it, so this import cannot find it: add it to package.json`;
 }
 /** A package counts as declared through its types too: `vscode` comes with `@types/vscode`, `@a/b` with `@types/a__b`. */
 function isDeclared(pkg, names) {
@@ -4979,10 +5128,7 @@ function importIssues(path, files, outside = []) {
 			continue;
 		}
 		if (resolved.kind === "external") {
-			if (packages && !isDeclared(resolved.pkg, packages)) {
-				const through = installedThrough(resolved.pkg, path, files, packages);
-				issues.push(`${ref.require ? "requires" : "imports"} "${resolved.pkg}" at line ${ref.line}, which is not in package.json` + (through ? `. It runs only because "${through}" depends on it, so add it to package.json` : ""));
-			}
+			if (packages && !isDeclared(resolved.pkg, packages)) issues.push(`${ref.require ? "requires" : "imports"} "${resolved.pkg}" at line ${ref.line}, which is not in package.json` + reachNote(installedThrough(resolved.pkg, path, files, packages)));
 			continue;
 		}
 		if (resolved.kind !== "file" || ref.names.length === 0) continue;
@@ -7800,11 +7946,13 @@ function isUnusedIssue(issue) {
 * An error about a value typed `unknown` that tsc-core traced to a package not installed: without
 * its types every value it gives is `any`, and TypeScript turns some of those into `unknown`
 * (`Object.values(anyValue)` is `unknown[]`). With the package's types the line can be right, so
-* it is worth a look, not red. Ends with the note tsc-core adds.
+* it is worth a look, not red. Ends with the note tsc-core adds. A package installed whose
+* generated types are not there yet (a Prisma client before `prisma generate`) is the same.
 */
 const UNTYPED = / \(through "[^"]+", which is not installed\)$/;
+const UNGENERATED = / \(through "[^"]+", whose generated types are not there: [^)]*\)$/;
 function isUntypedIssue(issue) {
-	return UNTYPED.test(issue);
+	return UNTYPED.test(issue) || UNGENERATED.test(issue);
 }
 /**
 * An import of a file the project's `.gitignore` leaves out (module-graph's `gitignoredBy`): a
@@ -7885,7 +8033,7 @@ function tscRow(tsc, typed, files) {
 			id: "types",
 			label: "Types",
 			status: "warn",
-			detail: `Typed unknown only because a package is not installed, worth a look: ${first.detail}`,
+			detail: `${/ \(through "[^"]+", whose generated types are not there: /.test(first.detail) ? "Untyped only because a package's generated types are not there" : "Untyped only because a package is not installed"}, worth a look: ${first.detail}`,
 			path: first.path
 		};
 	}
@@ -8604,6 +8752,7 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 		});
 	}
 	const diagnostics = {};
+	const ungenerated = installed ? ungeneratedPackages(ts, program, roots.map((path) => `/${path}`), options, host) : /* @__PURE__ */ new Set();
 	for (const path of paths) {
 		const file = program.getSourceFile(`/${path}`);
 		if (!file) continue;
@@ -8611,16 +8760,18 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 		const found = [...syntactic, ...program.getSemanticDiagnostics(file)];
 		const rows = [];
 		const missing = missingPackages(ts, found);
+		const untyped = /* @__PURE__ */ new Set([...missing, ...ungenerated]);
 		for (const diagnostic of found) {
 			const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, " ");
 			if (missingPackageTypes(diagnostic, message, path)) continue;
 			const line = diagnostic.start === void 0 ? 1 : file.getLineAndCharacterOfPosition(diagnostic.start).line + 1;
 			const syntax = syntactic.includes(diagnostic) ? { syntax: true } : {};
-			const through = missing.size > 0 && isAboutUnknown(diagnostic.code, message) && diagnostic.start !== void 0 ? untypedSource(ts, program.getTypeChecker(), file, diagnostic.start, missing) : null;
+			const named = noExportOf(message);
+			const through = named !== null && ungenerated.has(named) ? named : untyped.size > 0 && isAboutUntyped(diagnostic.code, message) && diagnostic.start !== void 0 ? untypedSource(ts, program.getTypeChecker(), file, diagnostic.start, untyped) : null;
 			rows.push({
 				line,
 				code: diagnostic.code,
-				message: message.slice(0, 300) + (through ? untypedNote(through) : ""),
+				message: message.slice(0, 300) + (through ? ungenerated.has(through) ? ungeneratedNote(through) : untypedNote(through) : ""),
 				...syntax
 			});
 		}
@@ -8649,13 +8800,50 @@ function missingPackages(ts, found) {
 	}
 	return names;
 }
-/** An error about a value typed `unknown`: what TypeScript makes of an `any` from an untyped package in places. */
-function isAboutUnknown(code, message) {
-	return code === 18046 || code === 2571 || /\btype 'unknown'/i.test(message);
+/**
+* Installed packages whose types re-export code a generate step makes, and that step has not run:
+* `@prisma/client` is `export * from '.prisma/client/default'` until `prisma generate` writes it.
+* Every name the file imports from one is missing, and every value from it is `any`.
+*/
+function ungeneratedPackages(ts, program, fileNames, options, host) {
+	const firstImporter = /* @__PURE__ */ new Map();
+	for (const fileName of fileNames) {
+		const file = program.getSourceFile(fileName);
+		for (const statement of file?.statements ?? []) {
+			if (!(ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement))) continue;
+			const spec = statement.moduleSpecifier;
+			if (!spec || !ts.isStringLiteral(spec) || spec.text.startsWith(".") || spec.text.startsWith("/")) continue;
+			if (!firstImporter.has(spec.text)) firstImporter.set(spec.text, fileName);
+		}
+	}
+	const names = /* @__PURE__ */ new Set();
+	for (const [spec, from] of firstImporter) {
+		const resolved = ts.resolveModuleName(spec, from, options, host).resolvedModule;
+		const types = resolved?.isExternalLibraryImport ? program.getSourceFile(resolved.resolvedFileName) : void 0;
+		if (!types) continue;
+		if (types.statements.some((inner) => ts.isExportDeclaration(inner) && !inner.exportClause && inner.moduleSpecifier !== void 0 && ts.isStringLiteral(inner.moduleSpecifier) && !ts.resolveModuleName(inner.moduleSpecifier.text, types.fileName, options, host).resolvedModule)) names.add(spec);
+	}
+	return names;
+}
+/** The module a "has no exported member" error names, or null for any other error. */
+function noExportOf(message) {
+	return /^Module '"([^"]+)"' has no exported member/.exec(message)?.[1] ?? null;
+}
+/**
+* An error about a value with no type to give: typed `unknown` (what TypeScript makes of an `any`
+* from an untyped package in places), or a callback's parameter left an implicit `any` because the
+* function it is handed to is untyped.
+*/
+function isAboutUntyped(code, message) {
+	return code === 18046 || code === 2571 || code === 7006 || code === 7031 || /\btype 'unknown'/i.test(message);
 }
 /** Added to such an error's message; `isUntypedIssue` (checks.ts) reads it. */
 function untypedNote(name) {
 	return ` (through "${name}", which is not installed)`;
+}
+/** Added to an error from a package whose generated types are not there; `isUntypedIssue` reads it too. */
+function ungeneratedNote(name) {
+	return ` (through "${name}", whose generated types are not there: ${name === "@prisma/client" || name.startsWith("@prisma/client/") ? "run \"prisma generate\"" : "run its generate step"} before the check)`;
 }
 /**
 * The package not installed that the statement at `start` takes a value from: a name imported from
@@ -8675,7 +8863,12 @@ function untypedSource(ts, checker, file, start, missing) {
 	const seen = /* @__PURE__ */ new Set();
 	const from = (id, depth) => {
 		const symbol = checker.getSymbolAtLocation(id);
-		for (const declaration of symbol?.declarations ?? []) {
+		const declarations = [...symbol?.declarations ?? []];
+		if (symbol && symbol.flags & ts.SymbolFlags.Alias && depth < 3) {
+			const target = checker.getAliasedSymbol(symbol);
+			if (target !== symbol) declarations.push(...target.declarations ?? []);
+		}
+		for (const declaration of declarations) {
 			if (ts.isParameter(declaration) && depth < 3) {
 				const fn = declaration.parent;
 				const call = fn.parent;
@@ -8692,9 +8885,10 @@ function untypedSource(ts, checker, file, start, missing) {
 				const name = at.moduleSpecifier.text;
 				if (missing.has(name)) return name;
 				for (const pkg of missing) if (name.startsWith(`${pkg}/`)) return pkg;
-			} else if (at && ts.isVariableDeclaration(at) && at.initializer && depth < 3 && !seen.has(at.initializer)) {
-				seen.add(at.initializer);
-				const found = visit(at.initializer, depth + 1);
+			} else if (at && ts.isVariableDeclaration(at) && depth < 3) for (const part of [at.type, at.initializer]) {
+				if (!part || seen.has(part)) continue;
+				seen.add(part);
+				const found = visit(part, depth + 1);
 				if (found) return found;
 			}
 		}
@@ -159236,8 +159430,13 @@ const LOAD_LIMITS = {
 };
 const RELEVANT = /\.(?:[cm]?[jt]sx?|json|html?|css)$/i;
 const SKIPPED_DIR$1 = /(^|\/)(node_modules|\.git)\//;
+/**
+* Read though not code: `.gitignore`, as an import of a file it leaves out is made by a build, not
+* missing; pnpm's and Yarn's lockfiles and settings, which say whether an undeclared import runs.
+*/
+const READ_TOO = /(^|\/)(\.gitignore|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|yarn\.lock|\.yarnrc\.yml)$/;
 function isRelevant(path) {
-	return (RELEVANT.test(path) || /(^|\/)\.gitignore$/.test(path)) && !SKIPPED_DIR$1.test(path);
+	return (RELEVANT.test(path) || READ_TOO.test(path)) && !SKIPPED_DIR$1.test(path);
 }
 /** Text, judged the way git does: no NUL byte near the start. */
 function isText(bytes) {
@@ -165485,7 +165684,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-BJ7kTixw.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-BhxqIAwq.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
