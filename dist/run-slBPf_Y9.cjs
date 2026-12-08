@@ -4855,6 +4855,53 @@ function declaredPackages(files, outside = []) {
 	if (!names) return null;
 	return outside.length === 0 ? names : /* @__PURE__ */ new Set([...names, ...outside]);
 }
+const lockMemo = /* @__PURE__ */ new Map();
+function readLock(text) {
+	if (!lockMemo.has(text)) {
+		if (lockMemo.size > 4) lockMemo.clear();
+		let lock = null;
+		try {
+			const parsed = JSON.parse(text);
+			lock = parsed && typeof parsed.packages === "object" ? parsed : null;
+		} catch {}
+		lockMemo.set(text, lock);
+	}
+	return lockMemo.get(text) ?? null;
+}
+/**
+* The declared package that installs `pkg` for `fromPath`, by the npm lockfile nearest above it
+* (`package-lock.json` or `npm-shrinkwrap.json`, lockfile version 2 or 3): `pkg` is installed where
+* the import finds it, and a package the project declares depends on it. Expo 51 to 54 depend on
+* `@expo/vector-icons`, so an app on them that imports it without declaring it runs, until a
+* release drops it (Expo 58 did) or a stricter install (pnpm) leaves it out. The import is still
+* red; this only says why it runs today and what to do. Null when no lockfile shows that.
+*/
+function installedThrough(pkg, fromPath, files, declared) {
+	let dir = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/")) : "";
+	for (;;) {
+		const at = (name) => files[dir ? `${dir}/${name}` : name];
+		const text = at("package-lock.json") ?? at("npm-shrinkwrap.json");
+		if (text !== void 0) {
+			const entries = readLock(text)?.packages;
+			if (!entries) return null;
+			const rel = fromPath.slice(dir ? dir.length + 1 : 0);
+			const folders = [""];
+			for (const part of rel.split("/").slice(0, -1)) {
+				const last = folders.at(-1);
+				folders.push(last ? `${last}/${part}` : part);
+			}
+			const where = (name) => folders.map((f) => f ? `${f}/node_modules/${name}` : `node_modules/${name}`);
+			if (!where(pkg).some((key) => entries[key] !== void 0)) return null;
+			for (const name of declared) for (const key of where(name)) {
+				const entry = entries[key];
+				if (entry?.dependencies?.[pkg] ?? entry?.optionalDependencies?.[pkg] ?? entry?.peerDependencies?.[pkg]) return name;
+			}
+			return null;
+		}
+		if (!dir) return null;
+		dir = dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "";
+	}
+}
 /** A package counts as declared through its types too: `vscode` comes with `@types/vscode`, `@a/b` with `@types/a__b`. */
 function isDeclared(pkg, names) {
 	if (names.has(pkg)) return true;
@@ -4882,7 +4929,10 @@ function importIssues(path, files, outside = []) {
 			continue;
 		}
 		if (resolved.kind === "external") {
-			if (packages && !isDeclared(resolved.pkg, packages)) issues.push(`${ref.require ? "requires" : "imports"} "${resolved.pkg}" at line ${ref.line}, which is not in package.json`);
+			if (packages && !isDeclared(resolved.pkg, packages)) {
+				const through = installedThrough(resolved.pkg, path, files, packages);
+				issues.push(`${ref.require ? "requires" : "imports"} "${resolved.pkg}" at line ${ref.line}, which is not in package.json` + (through ? `. It runs only because "${through}" depends on it, so add it to package.json` : ""));
+			}
 			continue;
 		}
 		if (resolved.kind !== "file" || ref.names.length === 0) continue;
@@ -7697,6 +7747,16 @@ function isUnusedIssue(issue) {
 	return UNUSED.test(issue);
 }
 /**
+* An error about a value typed `unknown` that tsc-core traced to a package not installed: without
+* its types every value it gives is `any`, and TypeScript turns some of those into `unknown`
+* (`Object.values(anyValue)` is `unknown[]`). With the package's types the line can be right, so
+* it is worth a look, not red. Ends with the note tsc-core adds.
+*/
+const UNTYPED = / \(through "[^"]+", which is not installed\)$/;
+function isUntypedIssue(issue) {
+	return UNTYPED.test(issue);
+}
+/**
 * The Types row from real `tsc`. Like the other checks, an error the applied
 * files already had is amber, not blamed on the change. So is code the change
 * declares and never uses: worth a look, not a reason to hold it back.
@@ -7713,7 +7773,7 @@ function tscRow(tsc, typed, files) {
 	}).filter((row) => row.issues.length > 0);
 	const judged = judgedRow("types", "Types", rows.map((row) => ({
 		...row,
-		fresh: row.fresh.filter((issue) => !isUnusedIssue(issue))
+		fresh: row.fresh.filter((issue) => !isUnusedIssue(issue) && !isUntypedIssue(issue))
 	})), files);
 	if (judged?.status === "fail") return judged;
 	const unused = rows.map((row) => ({
@@ -7727,6 +7787,20 @@ function tscRow(tsc, typed, files) {
 			label: "Types",
 			status: "warn",
 			detail: `Declared and never used, worth a look: ${first.detail}`,
+			path: first.path
+		};
+	}
+	const untyped = rows.map((row) => ({
+		path: row.path,
+		issues: row.fresh.filter(isUntypedIssue)
+	})).filter((row) => row.issues.length > 0);
+	if (untyped.length > 0) {
+		const first = firstIssue(untyped);
+		return {
+			id: "types",
+			label: "Types",
+			status: "warn",
+			detail: `Typed unknown only because a package is not installed, worth a look: ${first.detail}`,
 			path: first.path
 		};
 	}
@@ -8378,15 +8452,17 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 		const syntactic = program.getSyntacticDiagnostics(file);
 		const found = [...syntactic, ...program.getSemanticDiagnostics(file)];
 		const rows = [];
+		const missing = missingPackages(ts, found);
 		for (const diagnostic of found) {
 			const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, " ");
 			if (missingPackageTypes(diagnostic, message, path)) continue;
 			const line = diagnostic.start === void 0 ? 1 : file.getLineAndCharacterOfPosition(diagnostic.start).line + 1;
 			const syntax = syntactic.includes(diagnostic) ? { syntax: true } : {};
+			const through = missing.size > 0 && isAboutUnknown(diagnostic.code, message) && diagnostic.start !== void 0 ? untypedSource(ts, program.getTypeChecker(), file, diagnostic.start, missing) : null;
 			rows.push({
 				line,
 				code: diagnostic.code,
-				message: message.slice(0, 300),
+				message: message.slice(0, 300) + (through ? untypedNote(through) : ""),
 				...syntax
 			});
 		}
@@ -8397,6 +8473,77 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 		diagnostics,
 		files: roots.length
 	};
+}
+/**
+* The packages a file imports that are not there to read (a missing module, or one with no types):
+* tsc's errors for them are dropped, and every value they give is `any`.
+*/
+function missingPackages(ts, found) {
+	const names = /* @__PURE__ */ new Set();
+	for (const diagnostic of found) {
+		if (![
+			2307,
+			2792,
+			7016
+		].includes(diagnostic.code)) continue;
+		const name = /module '([^']+)'/.exec(ts.flattenDiagnosticMessageText(diagnostic.messageText, " "))?.[1];
+		if (name && !name.startsWith(".") && !name.startsWith("/")) names.add(name);
+	}
+	return names;
+}
+/** An error about a value typed `unknown`: what TypeScript makes of an `any` from an untyped package in places. */
+function isAboutUnknown(code, message) {
+	return code === 18046 || code === 2571 || /\btype 'unknown'/i.test(message);
+}
+/** Added to such an error's message; `isUntypedIssue` (checks.ts) reads it. */
+function untypedNote(name) {
+	return ` (through "${name}", which is not installed)`;
+}
+/**
+* The package not installed that the statement at `start` takes a value from: a name imported from
+* it, or a variable whose initializer uses one (`const [n] = useState(...)` with "react" missing).
+* TypeScript types `Object.values(anyValue)` as `unknown[]`, so code that is right with the
+* package's types is red without them. Null when nothing in the statement comes from such a
+* package, so `catch (e) { e.message }` stays an error.
+*/
+function untypedSource(ts, checker, file, start, missing) {
+	let node = file;
+	for (;;) {
+		const next = ts.forEachChild(node, (child) => child.getStart(file) <= start && start < child.getEnd() ? child : void 0);
+		if (!next) break;
+		node = next;
+	}
+	while (node.parent && !ts.isBlock(node.parent) && !ts.isSourceFile(node.parent) && !ts.isModuleBlock(node.parent) && !ts.isCaseClause(node.parent) && !ts.isDefaultClause(node.parent)) node = node.parent;
+	const seen = /* @__PURE__ */ new Set();
+	const from = (id, depth) => {
+		const symbol = checker.getSymbolAtLocation(id);
+		for (const declaration of symbol?.declarations ?? []) {
+			if (ts.isParameter(declaration) && depth < 3) {
+				const fn = declaration.parent;
+				const call = fn.parent;
+				if ((ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && call && ts.isCallExpression(call) && !seen.has(call)) {
+					seen.add(call);
+					const found = visit(call.expression, depth + 1);
+					if (found) return found;
+				}
+				continue;
+			}
+			let at = declaration;
+			while (at && !ts.isImportDeclaration(at) && !ts.isVariableDeclaration(at) && !ts.isStatement(at)) at = at.parent;
+			if (at && ts.isImportDeclaration(at) && ts.isStringLiteral(at.moduleSpecifier)) {
+				const name = at.moduleSpecifier.text;
+				if (missing.has(name)) return name;
+				for (const pkg of missing) if (name.startsWith(`${pkg}/`)) return pkg;
+			} else if (at && ts.isVariableDeclaration(at) && at.initializer && depth < 3 && !seen.has(at.initializer)) {
+				seen.add(at.initializer);
+				const found = visit(at.initializer, depth + 1);
+				if (found) return found;
+			}
+		}
+		return null;
+	};
+	const visit = (current, depth) => (ts.isIdentifier(current) ? from(current, depth) : null) ?? ts.forEachChild(current, (child) => visit(child, depth) ?? void 0) ?? null;
+	return visit(node, 0);
 }
 /**
 * One diagnostic as the check strip, the margin and the agent read it. "at
@@ -165179,7 +165326,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CIy5jXwf.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-Cg5HB6mr.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
