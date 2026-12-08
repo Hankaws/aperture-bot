@@ -4779,6 +4779,54 @@ function isBare(spec) {
 function builtOutput(path) {
 	return /(^|\/)(dist|build|out|__generated__|generated)\//.test(path);
 }
+/** One `.gitignore` pattern as a regular expression over a name or a path. */
+function ignoreRegex(glob) {
+	let source = "";
+	for (let i = 0; i < glob.length; i++) {
+		const c = glob[i];
+		if (c === "*" && glob[i + 1] === "*") {
+			source += ".*";
+			i += 1;
+		} else if (c === "*") source += "[^/]*";
+		else if (c === "?") source += "[^/]";
+		else source += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+	}
+	return new RegExp(`^${source}$`);
+}
+function ignoreMatches(pattern, rel) {
+	const anchored = pattern.startsWith("/") || pattern.replace(/\/$/, "").includes("/");
+	const glob = pattern.replace(/^\//, "").replace(/\/$/, "");
+	if (!glob) return false;
+	const re = ignoreRegex(glob);
+	const parts = rel.split("/");
+	if (anchored) return parts.some((_, i) => re.test(parts.slice(0, i + 1).join("/")));
+	return parts.some((part) => re.test(part));
+}
+/**
+* The `.gitignore` entry that leaves `path` out of the repository, from a `.gitignore` in its
+* folder or one above: `.open-next` for `hosting/.open-next/worker.js`. Such a file is made by a
+* build or a setup step, so a fresh checkout does not have it. Null when none does, or when a
+* `!` line takes it back in.
+*/
+function gitignoredBy(path, files) {
+	for (const [file, text] of Object.entries(files)) {
+		if (file !== ".gitignore" && !file.endsWith("/.gitignore")) continue;
+		if (file.includes("node_modules/")) continue;
+		const dir = dirOf$1(file);
+		if (dir && !path.startsWith(`${dir}/`)) continue;
+		const rel = dir ? path.slice(dir.length + 1) : path;
+		let hit = null;
+		for (const raw of text.split(/\r?\n/)) {
+			const line = raw.trim();
+			if (!line || line.startsWith("#")) continue;
+			if (line.startsWith("!")) {
+				if (ignoreMatches(line.slice(1), rel)) return null;
+			} else if (!hit && ignoreMatches(line, rel)) hit = line;
+		}
+		if (hit) return hit;
+	}
+	return null;
+}
 function resolveSpecifier(fromPath, rawSpec, files) {
 	const spec = rawSpec.split("?")[0];
 	if (!spec) return { kind: "unknown" };
@@ -4925,7 +4973,9 @@ function importIssues(path, files, outside = []) {
 		if (ref.guarded) continue;
 		const resolved = resolveSpecifier(path, ref.spec, files);
 		if (resolved.kind === "missing") {
-			issues.push(`${ref.require ? "requires" : "imports"} "${ref.spec}" at line ${ref.line}, which does not exist in the project`);
+			const spec = ref.spec.split("?")[0];
+			const entry = spec.startsWith(".") ? gitignoredBy(joinPath(dirOf$1(path), spec), files) : null;
+			issues.push(entry ? `${ref.require ? "requires" : "imports"} "${ref.spec}" at line ${ref.line}, which is not in the repository: .gitignore leaves out "${entry}", so something must make it first (a build or a setup step)` : `${ref.require ? "requires" : "imports"} "${ref.spec}" at line ${ref.line}, which does not exist in the project`);
 			continue;
 		}
 		if (resolved.kind === "external") {
@@ -7757,6 +7807,41 @@ function isUntypedIssue(issue) {
 	return UNTYPED.test(issue);
 }
 /**
+* An import of a file the project's `.gitignore` leaves out (module-graph's `gitignoredBy`): a
+* build or a setup step makes it, so a fresh checkout not having it proves nothing. Worth a look,
+* not red.
+*/
+const GITIGNORED = /, which is not in the repository: \.gitignore leaves out "[^"]+", so something must make it first \(a build or a setup step\)$/;
+function isGitignoredImportIssue(issue) {
+	return GITIGNORED.test(issue);
+}
+/**
+* The Imports row: red for an import this change breaks, amber for one of a file only a build
+* makes (`isGitignoredImportIssue`), and for one that was already broken.
+*/
+function importsRow(rows, files) {
+	const judged = judgedRow("imports", "Imports resolve", rows.map((row) => ({
+		...row,
+		fresh: row.fresh.filter((issue) => !isGitignoredImportIssue(issue))
+	})), files);
+	if (judged?.status === "fail") return judged;
+	const built = rows.map((row) => ({
+		path: row.path,
+		issues: row.fresh.filter(isGitignoredImportIssue)
+	})).filter((row) => row.issues.length > 0);
+	if (built.length > 0) {
+		const first = firstIssue(built);
+		return {
+			id: "imports",
+			label: "Imports resolve",
+			status: "warn",
+			detail: `Made by a build or a setup step, worth a look: ${first.detail}`,
+			path: first.path
+		};
+	}
+	return judged;
+}
+/**
 * The Types row from real `tsc`. Like the other checks, an error the applied
 * files already had is amber, not blamed on the change. So is code the change
 * declares and never uses: worth a look, not a reason to hold it back.
@@ -7857,7 +7942,7 @@ function changeChecks(input) {
 		detail: `${plural(checkable.length, "file")} ${checkable.length === 1 ? "parses" : "parse"}.`
 	};
 	const parsed = scripts.filter((p) => !broken.some((r) => r.path === p));
-	const unresolved = judgedRow("imports", "Imports resolve", judged(parsed, (path, set) => importIssues(path, set, input.outsidePackages), snapshot, files), snapshot);
+	const unresolved = importsRow(judged(parsed, (path, set) => importIssues(path, set, input.outsidePackages), snapshot, files), snapshot);
 	const imports = scripts.length === 0 ? {
 		id: "imports",
 		label: "Imports resolve",
@@ -8227,12 +8312,25 @@ const TSC_LIMITS = {
 	bytes: 4e6
 };
 const SHIM_PATH = "/__aperture__/ambient.d.ts";
-/**
-* The asset imports a bundler handles, JSX elements without React's types,
-* a test runner's globals and Node's CommonJS ones are `any`. A script, not a module: in a module,
-* `declare module` would augment instead of declare.
-*/
-const SHIM = `declare module "*.css";
+/** The globals the shim declares, each on its own, so one the project's own types declare can be left out. */
+const SHIM_GLOBALS = [
+	["describe", "any"],
+	["it", "any"],
+	["test", "any"],
+	["expect", "any"],
+	["vi", "any"],
+	["jest", "any"],
+	["beforeAll", "any"],
+	["afterAll", "any"],
+	["beforeEach", "any"],
+	["afterEach", "any"],
+	["__dirname", "string"],
+	["__filename", "string"],
+	["global", "any"]
+];
+/** The shim without the globals in `skip`. */
+function shimWithout(skip) {
+	return `declare module "*.css";
 declare module "*.scss";
 declare module "*.svg";
 declare module "*.png";
@@ -8242,10 +8340,39 @@ declare module "*.json";
 declare namespace JSX {
   interface IntrinsicElements { [name: string]: any }
 }
-declare var describe: any, it: any, test: any, expect: any, vi: any, jest: any;
-declare var beforeAll: any, afterAll: any, beforeEach: any, afterEach: any;
-declare var __dirname: string, __filename: string, global: any;
+${SHIM_GLOBALS.filter(([name]) => !skip.has(name)).map(([name, type]) => `declare var ${name}: ${type};`).join("\n")}
 `;
+}
+/**
+* The asset imports a bundler handles, JSX elements without React's types,
+* a test runner's globals and Node's CommonJS ones are `any`. A script, not a module: in a module,
+* `declare module` would augment instead of declare. A global the project's own types declare
+* (`vi` from `vitest/globals`) is left to them: `checkProject` drops it, as the shim's `any` would
+* otherwise win, and `vi.fn<T>()` would be "untyped function calls may not accept type arguments".
+*/
+const SHIM = shimWithout(/* @__PURE__ */ new Set());
+/**
+* The shim's globals that another file in the program also declares: at the top of a script
+* (`declare var describe` in @types/jest) or in a module's `declare global` (`const vi` in
+* vitest/globals). Read from the declarations, as a `const` and the shim's `var` stay two symbols.
+*/
+function shimGlobalsDeclaredElsewhere(ts, program, libDir) {
+	const wanted = new Set(SHIM_GLOBALS.map(([name]) => name));
+	const taken = /* @__PURE__ */ new Set();
+	const collect = (statements) => {
+		for (const statement of statements) if (ts.isVariableStatement(statement)) {
+			for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name) && wanted.has(declaration.name.text)) taken.add(declaration.name.text);
+		} else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name && wanted.has(statement.name.text)) taken.add(statement.name.text);
+		else if (ts.isModuleDeclaration(statement) && ts.isIdentifier(statement.name) && statement.name.text === "global" && statement.body && ts.isModuleBlock(statement.body)) collect(statement.body.statements);
+	};
+	for (const file of program.getSourceFiles()) {
+		if (file.fileName === "/__aperture__/ambient.d.ts" || file.fileName.startsWith(libDir)) continue;
+		if (ts.isExternalModule(file)) {
+			for (const statement of file.statements) if (ts.isModuleDeclaration(statement) && ts.isIdentifier(statement.name) && statement.name.text === "global") collect([statement]);
+		} else collect(file.statements);
+	}
+	return taken;
+}
 /**
 * React Native's globals, which its own types declare: added to the shim for a package that
 * declares `react-native` or `expo` but is not installed, so `__DEV__` is not "cannot find name"
@@ -8254,8 +8381,28 @@ declare var __dirname: string, __filename: string, global: any;
 const REACT_NATIVE_SHIM = `declare var __DEV__: boolean;
 declare var ErrorUtils: any;
 `;
-/** Whether a package.json's text declares React Native (directly or through Expo). */
-function declaresReactNative(packageJson) {
+/**
+* What Vite's own `vite/client` types say about `import.meta`, loosely: added to the shim for a
+* package that declares `vite` but is not installed, so `import.meta.env.BASE_URL` is not
+* "property 'env' does not exist on type 'ImportMeta'" there. Interfaces merge, so a project's
+* own `interface ImportMetaEnv { readonly VITE_API_URL: string }` still types its variables.
+*/
+const VITE_SHIM = `interface ImportMetaEnv {
+  [key: string]: any;
+  BASE_URL: string;
+  MODE: string;
+  DEV: boolean;
+  PROD: boolean;
+  SSR: boolean;
+}
+interface ImportMeta {
+  readonly hot?: any;
+  readonly env: ImportMetaEnv;
+  glob<M = any>(pattern: string | string[], options?: any): Record<string, any>;
+}
+`;
+/** Whether a package.json's text declares any of these packages, as a dependency of any kind. */
+function declaresPackage(packageJson, names) {
 	if (!packageJson) return false;
 	try {
 		const manifest = JSON.parse(packageJson);
@@ -8263,7 +8410,7 @@ function declaresReactNative(packageJson) {
 			"dependencies",
 			"devDependencies",
 			"peerDependencies"
-		].some((field) => manifest[field]?.["react-native"] !== void 0 || manifest[field]?.expo !== void 0);
+		].some((field) => names.some((name) => manifest[field]?.[name] !== void 0));
 	} catch {
 		return false;
 	}
@@ -8440,11 +8587,22 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 		directoryExists: (name) => outside(name) ? installed.isDirectory(name) : true,
 		realpath: (name) => outside(name) && installed.realpath ? installed.realpath(name) : name
 	};
-	const program = ts.createProgram({
-		rootNames: [...roots.map((path) => `/${path}`), SHIM_PATH],
+	const rootNames = [...roots.map((path) => `/${path}`), SHIM_PATH];
+	let program = ts.createProgram({
+		rootNames,
 		options,
 		host
 	});
+	const taken = shimGlobalsDeclaredElsewhere(ts, program, libDir);
+	if (taken.size > 0) {
+		byPath.set(SHIM_PATH, shimWithout(taken) + extraShim);
+		program = ts.createProgram({
+			rootNames,
+			options,
+			host,
+			oldProgram: program
+		});
+	}
 	const diagnostics = {};
 	for (const path of paths) {
 		const file = program.getSourceFile(`/${path}`);
@@ -8715,7 +8873,8 @@ function typecheckChange(tsc, before, after, changed, readLib, cache, limits, in
 	for (const [config, group] of groups) {
 		const rootDir = config?.includes("/") ? config.slice(0, config.lastIndexOf("/")) : "";
 		const own = installed && (installed.packageInstalled?.(rootDir) ?? true) ? installed : void 0;
-		const shim = !own && reactNativePackage(after, rootDir, group) ? REACT_NATIVE_SHIM : "";
+		const uses = (names) => !own && packageDeclares(after, rootDir, group, names);
+		const shim = (uses(["react-native", "expo"]) ? REACT_NATIVE_SHIM : "") + (uses(["vite"]) ? VITE_SHIM : "");
 		const afterOptions = compilerOptions(tsc, after, {
 			installed: own,
 			config: config ?? void 0
@@ -8747,10 +8906,10 @@ function typecheckChange(tsc, before, after, changed, readLib, cache, limits, in
 	};
 }
 /**
-* Whether these files belong to a React Native package: the nearest package.json above any of
-* them, or the one beside their tsconfig, declares `react-native` or `expo`.
+* Whether these files belong to a package that uses one of `names` (React Native, Vite): the
+* nearest package.json above any of them, or the one beside their tsconfig, declares it.
 */
-function reactNativePackage(files, rootDir, paths) {
+function packageDeclares(files, rootDir, paths, names) {
 	const nearest = (path) => {
 		let dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 		for (;;) {
@@ -8760,8 +8919,8 @@ function reactNativePackage(files, rootDir, paths) {
 			dir = dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "";
 		}
 	};
-	if (declaresReactNative(files[rootDir ? `${rootDir}/package.json` : "package.json"])) return true;
-	return paths.some((path) => declaresReactNative(nearest(path)));
+	if (declaresPackage(files[rootDir ? `${rootDir}/package.json` : "package.json"], names)) return true;
+	return paths.some((path) => declaresPackage(nearest(path), names));
 }
 /** The changed paths as staged edits on `before`, the way Composer stages them. */
 function editsFor(before, changes, description) {
@@ -159078,7 +159237,7 @@ const LOAD_LIMITS = {
 const RELEVANT = /\.(?:[cm]?[jt]sx?|json|html?|css)$/i;
 const SKIPPED_DIR$1 = /(^|\/)(node_modules|\.git)\//;
 function isRelevant(path) {
-	return RELEVANT.test(path) && !SKIPPED_DIR$1.test(path);
+	return (RELEVANT.test(path) || /(^|\/)\.gitignore$/.test(path)) && !SKIPPED_DIR$1.test(path);
 }
 /** Text, judged the way git does: no NUL byte near the start. */
 function isText(bytes) {
@@ -159103,7 +159262,7 @@ function loadProject(cwd, rev) {
 		tooLarge: `The project has ${listed.length.toLocaleString("en-US")} files to read (${Math.round(total / 1e6)} MB); the limit is ${LOAD_LIMITS.files.toLocaleString("en-US")} files and ${LOAD_LIMITS.totalBytes / 1e6} MB.`
 	};
 	const before = readAt(rev, listed.map((file) => file.path), cwd);
-	for (const file of tracked) if (!RELEVANT.test(file.path) && !SKIPPED_DIR$1.test(file.path)) before[file.path] = "";
+	for (const file of tracked) if (!isRelevant(file.path) && !SKIPPED_DIR$1.test(file.path)) before[file.path] = "";
 	const sizeAt = new Map(tracked.map((file) => [file.path, file.bytes]));
 	const othersBefore = readAt(rev, changed.filter((change) => !isRelevant(change.path) && !SKIPPED_DIR$1.test(change.path)).filter((change) => change.status !== "A" && (sizeAt.get(change.path) ?? 0) <= LOAD_LIMITS.fileBytes).map((change) => change.path), cwd);
 	for (const change of changed) {
@@ -165326,7 +165485,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-Cg5HB6mr.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-BJ7kTixw.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
