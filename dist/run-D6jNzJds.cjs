@@ -1,4 +1,25 @@
-const require_rolldown_runtime = require("./rolldown-runtime-Bc0pwXKd.cjs");
+// \0rolldown/runtime.js
+var __create = Object.create;
+var __defProp$1 = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
+var __copyProps = (to, from, except, desc) => {
+	if (from && typeof from === "object" || typeof from === "function") for (var keys = __getOwnPropNames(from), i = 0, n = keys.length, key; i < n; i++) {
+		key = keys[i];
+		if (!__hasOwnProp.call(to, key) && key !== except) __defProp$1(to, key, {
+			get: ((k) => from[k]).bind(null, key),
+			enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable
+		});
+	}
+	return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(isNodeMode || !mod || !mod.__esModule || !__hasOwnProp.call(mod, "default") ? __defProp$1(target, "default", {
+	value: mod,
+	enumerable: true
+}) : target, mod));
 let node_fs = require("node:fs");
 let node_path = require("node:path");
 let node_crypto = require("node:crypto");
@@ -9115,22 +9136,35 @@ function installedFiles(cwd) {
 		}
 	};
 }
-// node_modules/typescript/lib/typescript.js
-var require_typescript = /* @__PURE__ */ require_rolldown_runtime.__commonJSMin(((exports, module) => {
-	/*! *****************************************************************************
-	Copyright (c) Microsoft Corporation. All rights reserved.
-	Licensed under the Apache License, Version 2.0 (the "License"); you may not use
-	this file except in compliance with the License. You may obtain a copy of the
-	License at http://www.apache.org/licenses/LICENSE-2.0
-	
-	THIS CODE IS PROVIDED ON AN *AS IS* BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-	KIND, EITHER EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION ANY IMPLIED
-	WARRANTIES OR CONDITIONS OF TITLE, FITNESS FOR A PARTICULAR PURPOSE,
-	MERCHANTABLITY OR NON-INFRINGEMENT.
-	
-	See the Apache Version 2.0 License for specific language governing permissions
-	and limitations under the License.
-	***************************************************************************** */
+/*! *****************************************************************************
+Copyright (c) Microsoft Corporation. All rights reserved.
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+this file except in compliance with the License. You may obtain a copy of the
+License at http://www.apache.org/licenses/LICENSE-2.0
+
+THIS CODE IS PROVIDED ON AN *AS IS* BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, EITHER EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION ANY IMPLIED
+WARRANTIES OR CONDITIONS OF TITLE, FITNESS FOR A PARTICULAR PURPOSE,
+MERCHANTABLITY OR NON-INFRINGEMENT.
+
+See the Apache Version 2.0 License for specific language governing permissions
+and limitations under the License.
+***************************************************************************** */
+// packages/agent-check/src/compiler.ts
+/**
+* Which TypeScript compiler checks a project's types. Agent Check bundles two: 5.9, and 6.0 for a
+* project on TypeScript 6 or 7. TypeScript 7 is the native compiler, with no JavaScript API to
+* bundle; 6.0 is the release made to bridge to it, with 7.0's defaults and libraries, so it is the
+* nearest a bundled check can come. A project on 6 checked with 5.9 went red on what 6 allows
+* (the DOM library's iterable `NodeListOf`), and one on 5 checked with 6 would go red on options 6
+* deprecated: so the project's own version decides.
+*
+* In the action and the npm package, 6.0 sits beside the bundle (`ts6/typescript.js` and its
+* libraries in `lib6/`) and is only read when a project needs it. From source it is the local
+* `aperture-typescript6` package (packages/agent-check/ts6), which installs it out of the root so
+* the repository's own `tsc` stays 5.9.
+*/
+var import_typescript = /* @__PURE__ */ __toESM((/* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var ts = {};
 	((module) => {
 		"use strict";
@@ -158740,22 +158774,7 @@ Additional information: BADCLIENT: Bad error code, ${badCode} not found in range
 			if (typeof module !== "undefined" && module.exports) module.exports = v;
 		}
 	});
-}));
-// packages/agent-check/src/compiler.ts
-/**
-* Which TypeScript compiler checks a project's types. Agent Check bundles two: 5.9, and 6.0 for a
-* project on TypeScript 6 or 7. TypeScript 7 is the native compiler, with no JavaScript API to
-* bundle; 6.0 is the release made to bridge to it, with 7.0's defaults and libraries, so it is the
-* nearest a bundled check can come. A project on 6 checked with 5.9 went red on what 6 allows
-* (the DOM library's iterable `NodeListOf`), and one on 5 checked with 6 would go red on options 6
-* deprecated: so the project's own version decides.
-*
-* In the action and the npm package, 6.0 sits beside the bundle (`ts6/typescript.js` and its
-* libraries in `lib6/`) and is only read when a project needs it. From source it is the local
-* `aperture-typescript6` package (packages/agent-check/ts6), which installs it out of the root so
-* the repository's own `tsc` stays 5.9.
-*/
-var import_typescript = /* @__PURE__ */ require_rolldown_runtime.__toESM(require_typescript(), 1);
+})))(), 1);
 function hereDir() {
 	if (typeof __dirname === "string") return __dirname;
 	return (0, node_path.dirname)((0, node_url.fileURLToPath)(require("url").pathToFileURL(__filename).href));
@@ -158825,6 +158844,32 @@ function projectTypeScriptMajor(cwd, files) {
 	}
 	return highest;
 }
+/**
+* `projectTypeScriptMajor` for a checkout on disk, when its files are not already read (Aperture
+* Bot's agent loop): the package.json files in its first few folders, outside node_modules.
+*/
+function projectTypeScriptMajorAt(cwd, maxDepth = 4) {
+	const files = {};
+	let read = 0;
+	const walk = (dir, rel, depth) => {
+		let entries;
+		try {
+			entries = (0, node_fs.readdirSync)(dir, { withFileTypes: true });
+		} catch {
+			return;
+		}
+		for (const entry of entries) {
+			if (read >= 200) return;
+			if (entry.isFile() && entry.name === "package.json") try {
+				files[rel ? `${rel}/package.json` : "package.json"] = (0, node_fs.readFileSync)((0, node_path.join)(dir, entry.name), "utf8");
+				read += 1;
+			} catch {}
+			else if (entry.isDirectory() && depth < maxDepth && entry.name !== "node_modules" && !entry.name.startsWith(".")) walk((0, node_path.join)(dir, entry.name), rel ? `${rel}/${entry.name}` : entry.name, depth + 1);
+		}
+	};
+	walk(cwd, "", 0);
+	return projectTypeScriptMajor(cwd, files);
+}
 const bundledCompiler = (() => {
 	let compiler = null;
 	return () => compiler ??= {
@@ -158861,6 +158906,10 @@ function typescriptSix() {
 /** The compiler for a project on TypeScript `major`: 6.0 from 6 up, else the bundled 5.9. */
 function compilerFor(major) {
 	return major !== null && major >= 6 && typescriptSix() || bundledCompiler();
+}
+/** The compiler for the checkout at `cwd`, read from disk; the bundled 5.9 without one. */
+function compilerAt(cwd) {
+	return cwd ? compilerFor(projectTypeScriptMajorAt(cwd)) : bundledCompiler();
 }
 // packages/agent-check/src/project.ts
 /**
@@ -159490,10 +159539,6 @@ const RUNNER_TSC_LIMITS = {
 	bytes: 3e7,
 	where: "on this runner"
 };
-/** The bundled compiler's library files: beside the bundle in the action, from node_modules otherwise. */
-function libReader() {
-	return bundledCompiler().readLib;
-}
 /** Contributing guides and pull request templates in the checkout. */
 function readPolicies(cwd) {
 	const out = {};
@@ -165134,7 +165179,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-BEkvc92w.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CIy5jXwf.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
@@ -165423,8 +165468,14 @@ var Budget = class {
 		return this.unreported > 0 ? `${used} (${this.unreported} did not report their usage)` : used;
 	}
 };
-/** The loop's host on a runner: the model through the budget, and scripts in the sandbox. */
-function runnerHost(model, budget, runScript) {
+/**
+* The loop's host on a runner: the model through the budget, and scripts in the sandbox. With
+* the checkout's folder, its questions about the code use the TypeScript the project is on, as
+* Agent Check's Types does (6.0 for a project on 6 or 7); without it, the bundled 5.9.
+*/
+function runnerHost(model, budget, runScript, cwd) {
+	let picked = null;
+	const compiler = () => picked ??= compilerAt(cwd);
 	const call = async (cfg, messages, useTools, signal, tools) => {
 		if (budget.total >= budget.maxTokens) throw new BudgetSpent(`Stopped at the token budget: ${budget.total.toLocaleString("en-US")} of ${budget.maxTokens.toLocaleString("en-US")} tokens used.`);
 		const completion = await retryBusy(() => retryStale(() => model(cfg, messages, useTools, signal, tools)), { log: (line) => console.log(line) });
@@ -165439,14 +165490,9 @@ function runnerHost(model, budget, runScript) {
 			return completion;
 		},
 		runScript: runScript ? async (_owner, files, script) => runScript(files, script) : void 0,
-		parser: async () => {
-			const mod = await Promise.resolve().then(() => /* @__PURE__ */ require_rolldown_runtime.__toESM(require_typescript(), 1));
-			return tsParseCheck(mod.default ?? mod);
-		},
+		parser: async () => tsParseCheck(compiler().ts),
 		language: async () => {
-			const mod = await Promise.resolve().then(() => /* @__PURE__ */ require_rolldown_runtime.__toESM(require_typescript(), 1));
-			const ts = mod.default ?? mod;
-			const readLib = libReader();
+			const { ts, readLib } = compiler();
 			return {
 				ts,
 				libs: async (options) => libFilesFor(ts, options, readLib),
@@ -165802,7 +165848,7 @@ async function runTask(options, deps = {}) {
 			passed: run.passed,
 			text: run.passed ? `npm run ${script} passed.` : `${run.detail}\n${run.evidence}`
 		};
-	} : void 0);
+	} : void 0, cwd);
 	const cfg = {
 		...options.model,
 		userId: sandbox ? OWNER : void 0
@@ -166004,6 +166050,12 @@ Object.defineProperty(exports, "SKILL_LIMIT", {
 	enumerable: true,
 	get: function() {
 		return SKILL_LIMIT;
+	}
+});
+Object.defineProperty(exports, "__commonJSMin", {
+	enumerable: true,
+	get: function() {
+		return __commonJSMin;
 	}
 });
 Object.defineProperty(exports, "asTestRunner", {

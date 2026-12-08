@@ -1,4 +1,4 @@
-const require_run = require("./run-CIH0CgDG.cjs");
+const require_run = require("./run-D6jNzJds.cjs");
 let node_fs = require("node:fs");
 let node_path = require("node:path");
 let node_crypto = require("node:crypto");
@@ -49,7 +49,7 @@ const askRules = (maxNext = 3) => [
 /** One Ask-mode turn on the checkout. No user id, so no script can run; Ask mode has no edit tool. */
 async function answerQuestion(options, deps = {}) {
 	const budget = new require_run.Budget(options.maxTokens);
-	const host = require_run.runnerHost(deps.model ?? require_run.providerModel, budget);
+	const host = require_run.runnerHost(deps.model ?? require_run.providerModel, budget, void 0, options.cwd);
 	const working = require_run.loadWorkingFiles(options.cwd);
 	const out = await require_run.runLoop({
 		mode: "chat",
