@@ -5922,9 +5922,54 @@ const SCRIPT$1 = /\.[cm]?[jt]sx?$/i;
 function isTestPath$1(path) {
 	return TEST_FILE.test(path) || TEST_SETUP.test(path);
 }
-/** Comments out, so a commented-out `test(` is not a test. */
+/**
+* Comments out, so a commented-out `test(` is not a test. Read left to right, so a `/*` or `//`
+* inside a string, a template or a regular expression is text, not a comment: a glob such as
+* `"packages/*"` would otherwise hide every test up to the next `*\/`.
+*/
 function code(text) {
-	return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+	let out = "";
+	let i = 0;
+	let last = "";
+	while (i < text.length) {
+		const c = text[i];
+		const next = text[i + 1];
+		if (c === "/" && next === "/") {
+			while (i < text.length && text[i] !== "\n") i++;
+			continue;
+		}
+		if (c === "/" && next === "*") {
+			const end = text.indexOf("*/", i + 2);
+			const body = text.slice(i, end === -1 ? text.length : end + 2);
+			out += body.replace(/[^\n]/g, "");
+			i += body.length;
+			continue;
+		}
+		if (c === "\"" || c === "'" || c === "`" || c === "/" && (last === "" || /[(,=:[!&|?{};+\-*%<>~^]/.test(last))) {
+			let j = i + 1;
+			let inClass = false;
+			while (j < text.length) {
+				const d = text[j];
+				if (d === "\\") {
+					j += 2;
+					continue;
+				}
+				if (c === "/" && d === "[") inClass = true;
+				else if (c === "/" && d === "]") inClass = false;
+				else if (d === c && !inClass) break;
+				else if (d === "\n" && c !== "`") break;
+				j++;
+			}
+			out += text.slice(i, j + 1);
+			last = c;
+			i = j + 1;
+			continue;
+		}
+		out += c;
+		if (!/\s/.test(c)) last = c;
+		i++;
+	}
+	return out;
 }
 /** Strings emptied, quotes kept: `"test.skip("` written as data (a fixture, a message) is not a skip. */
 function bare(text) {
@@ -159652,7 +159697,29 @@ function readOther(cwd, change, base) {
 		newText: bytes.toString("utf8")
 	};
 }
+/**
+* The package a change is in, for a repository over LOAD_LIMITS: the deepest folder with its own
+* `package.json` that holds every file the change touches, relative to `cwd`. Checked from there,
+* as `working-directory` would, it is often within the limits when the whole repository is not
+* (one package of a big monorepo). Null when the change reaches outside any one package, a root
+* lockfile or workflow included: checked from a folder, those would go unread.
+*/
+function packageScope(cwd, rev) {
+	const changed = changedFiles(rev, cwd).map((change) => change.path);
+	if (changed.length === 0) return null;
+	const packages = new Set(filesAt(rev, cwd).map((file) => file.path).filter((path) => path.endsWith("/package.json") && !SKIPPED_DIR$1.test(path)).map((path) => path.slice(0, -13)));
+	const parts = changed[0].split("/").slice(0, -1);
+	for (let depth = parts.length; depth > 0; depth--) {
+		const dir = parts.slice(0, depth).join("/");
+		if (packages.has(dir) && changed.every((path) => path.startsWith(`${dir}/`))) return dir;
+	}
+	return null;
+}
 // packages/agent-check/src/report.ts
+/** What a check run from one package says about it. */
+function scopeNote(meta) {
+	return meta.scope ? `Checked from ${meta.scope}/, the package this change is in. ${meta.overLimit ?? ""} Files outside it were not read.`.replace(/\s+/g, " ") : null;
+}
 function listed(paths, max, code = false) {
 	return `${paths.slice(0, max).map((path) => code ? `\`${path}\`` : path).join(", ")}${paths.length > max ? `, and ${paths.length - max} more` : ""}`;
 }
@@ -159684,6 +159751,8 @@ function consoleText(rows, meta) {
 		if (row.status === "fail" && row.evidence) lines.push(row.evidence.slice(0, 6e3).replace(/^/gm, "    "));
 	}
 	const safetyOnly = meta.safetyOnly ?? [];
+	const scoped = scopeNote(meta);
+	if (scoped) lines.push("", scoped);
 	if (safetyOnly.length > 0 || meta.notChecked.length > 0) lines.push("");
 	if (safetyOnly.length > 0) lines.push(`Safety only: ${listed(safetyOnly, 10)}. Not code, so the other checks do not read ${safetyOnly.length === 1 ? "it" : "them"}.`);
 	if (meta.notChecked.length > 0) lines.push(`Not checked: ${listed(meta.notChecked, 10)} (binary, or over 1 MB).`);
@@ -159714,6 +159783,8 @@ function summaryMarkdown(rows, meta, pull = null) {
 	for (const row of shownRows(rows)) lines.push(`| ${MARK[row.status] ?? "?"} | ${cell(row.label)} | ${cell(row.detail)} |`);
 	const red = shownRows(rows).filter((row) => row.status === "fail" && row.evidence);
 	for (const row of red) lines.push("", `<details><summary>${cell(row.label)}: everything it found</summary>`, "", "```", row.evidence.slice(0, 2e4), "```", "", "</details>");
+	const scoped = scopeNote(meta);
+	if (scoped) lines.push("", scoped);
 	const safetyOnly = meta.safetyOnly ?? [];
 	if (safetyOnly.length > 0) lines.push("", `Safety only: ${listed(safetyOnly, 20, true)}. Not code, so the other checks do not read ${safetyOnly.length === 1 ? "it" : "them"}.`);
 	if (meta.notChecked.length > 0) lines.push("", `Not checked: ${listed(meta.notChecked, 20, true)} (binary, or over 1 MB).`);
@@ -160288,15 +160359,36 @@ function testsFor(options, rev, planned) {
 		preexisting
 	};
 }
-function check(options) {
-	const rev = mergeBase(options.base, options.cwd);
-	const project = loadProject(options.cwd, rev);
+function check(given) {
+	const rev = mergeBase(given.base, given.cwd);
+	let options = given;
+	let project = loadProject(given.cwd, rev);
+	let scope = null;
+	if (project.tooLarge) {
+		const dir = packageScope(given.cwd, rev);
+		const inner = dir ? loadProject((0, node_path.join)(given.cwd, dir), rev) : null;
+		if (dir && inner && !inner.tooLarge) {
+			scope = {
+				dir,
+				whole: project.tooLarge
+			};
+			options = {
+				...given,
+				cwd: (0, node_path.join)(given.cwd, dir)
+			};
+			project = inner;
+		}
+	}
 	const others = project.safetyOnly;
 	const meta = {
 		changed: Object.keys(project.changes).length + others.filter((f) => !f.deleted).length,
 		deleted: project.deleted.length + others.filter((f) => f.deleted).length,
 		notChecked: project.notChecked,
-		safetyOnly: others.map((f) => f.path)
+		safetyOnly: others.map((f) => f.path),
+		...scope ? {
+			scope: scope.dir,
+			overLimit: scope.whole
+		} : {}
 	};
 	if (project.tooLarge) return {
 		rows: [],
@@ -165780,7 +165872,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-DcUbH6Ph.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CGozYU--.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
