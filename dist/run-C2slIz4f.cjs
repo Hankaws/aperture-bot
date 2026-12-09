@@ -4570,6 +4570,93 @@ function yarnReach(lock, pkg, declared, yarnrc = "") {
 		manager: "Yarn"
 	} : null;
 }
+// src/lib/workspace/made-files.ts
+/**
+* Files a build or a setup step makes, so a fresh checkout does not have them: what a
+* `.gitignore` leaves out, and what is in a build's or a code generator's output folder. An import
+* of one that is not there proves nothing, so Imports and Types both say so instead of going red.
+*/
+function dirOf$2(path) {
+	const cut = path.lastIndexOf("/");
+	return cut === -1 ? "" : path.slice(0, cut);
+}
+/**
+* A path in a build's output folder (`dist/`, `build/`, `out/`) or a code
+* generator's (`__generated__/client/` from Prisma): made by a build step and
+* usually not committed, so its absence proves nothing.
+*/
+function builtOutput(path) {
+	return /(^|\/)(dist|build|out|__generated__|generated)\//.test(path);
+}
+/** One `.gitignore` pattern as a regular expression over a name or a path. */
+function ignoreRegex(glob) {
+	let source = "";
+	for (let i = 0; i < glob.length; i++) {
+		const c = glob[i];
+		if (c === "*" && glob[i + 1] === "*") {
+			source += ".*";
+			i += 1;
+		} else if (c === "*") source += "[^/]*";
+		else if (c === "?") source += "[^/]";
+		else source += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+	}
+	return new RegExp(`^${source}$`);
+}
+function ignoreMatches(pattern, rel) {
+	const anchored = pattern.startsWith("/") || pattern.replace(/\/$/, "").includes("/");
+	const glob = pattern.replace(/^\//, "").replace(/\/$/, "");
+	if (!glob) return false;
+	const re = ignoreRegex(glob);
+	const parts = rel.split("/");
+	if (anchored) return parts.some((_, i) => re.test(parts.slice(0, i + 1).join("/")));
+	return parts.some((part) => re.test(part));
+}
+/**
+* The `.gitignore` entry that leaves `path` out of the repository, from a `.gitignore` in its
+* folder or one above: `.open-next` for `hosting/.open-next/worker.js`. Such a file is made by a
+* build or a setup step, so a fresh checkout does not have it. Null when none does, or when a
+* `!` line takes it back in.
+*/
+function gitignoredBy(path, files) {
+	for (const [file, text] of Object.entries(files)) {
+		if (file !== ".gitignore" && !file.endsWith("/.gitignore")) continue;
+		if (file.includes("node_modules/")) continue;
+		const dir = dirOf$2(file);
+		if (dir && !path.startsWith(`${dir}/`)) continue;
+		const rel = dir ? path.slice(dir.length + 1) : path;
+		let hit = null;
+		for (const raw of text.split(/\r?\n/)) {
+			const line = raw.trim();
+			if (!line || line.startsWith("#")) continue;
+			if (line.startsWith("!")) {
+				if (ignoreMatches(line.slice(1), rel)) return null;
+			} else if (!hit && ignoreMatches(line, rel)) hit = line;
+		}
+		if (hit) return hit;
+	}
+	return null;
+}
+/**
+* The `.gitignore` entry that leaves out what an import names, as written without its extension:
+* `src/i18n/declaration` is left out by `src/i18n/declaration.ts`. Null when none does.
+*/
+function gitignoredImport(target, files) {
+	for (const ending of [
+		"",
+		".ts",
+		".tsx",
+		".js",
+		".jsx",
+		".mjs",
+		".json",
+		"/index.ts",
+		"/index.js"
+	]) {
+		const entry = gitignoredBy(`${target}${ending}`, files);
+		if (entry) return entry;
+	}
+	return null;
+}
 // src/lib/workspace/module-graph.ts
 /**
 * Resolve the imports a staged edit introduces against the workspace snapshot.
@@ -4900,62 +4987,6 @@ function resolveInWorkspace(candidate, files) {
 function isBare(spec) {
 	return !(spec.startsWith(".") || spec.startsWith("/") || spec.startsWith("#") || spec.startsWith("@/") || spec.startsWith("node:") || /^[a-z]+:/i.test(spec) || NODE_BUILTINS.has(spec.split("/")[0]));
 }
-/**
-* A path in a build's output folder (`dist/`, `build/`, `out/`) or a code
-* generator's (`__generated__/client/` from Prisma): made by a build step and
-* usually not committed, so its absence proves nothing.
-*/
-function builtOutput(path) {
-	return /(^|\/)(dist|build|out|__generated__|generated)\//.test(path);
-}
-/** One `.gitignore` pattern as a regular expression over a name or a path. */
-function ignoreRegex(glob) {
-	let source = "";
-	for (let i = 0; i < glob.length; i++) {
-		const c = glob[i];
-		if (c === "*" && glob[i + 1] === "*") {
-			source += ".*";
-			i += 1;
-		} else if (c === "*") source += "[^/]*";
-		else if (c === "?") source += "[^/]";
-		else source += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-	}
-	return new RegExp(`^${source}$`);
-}
-function ignoreMatches(pattern, rel) {
-	const anchored = pattern.startsWith("/") || pattern.replace(/\/$/, "").includes("/");
-	const glob = pattern.replace(/^\//, "").replace(/\/$/, "");
-	if (!glob) return false;
-	const re = ignoreRegex(glob);
-	const parts = rel.split("/");
-	if (anchored) return parts.some((_, i) => re.test(parts.slice(0, i + 1).join("/")));
-	return parts.some((part) => re.test(part));
-}
-/**
-* The `.gitignore` entry that leaves `path` out of the repository, from a `.gitignore` in its
-* folder or one above: `.open-next` for `hosting/.open-next/worker.js`. Such a file is made by a
-* build or a setup step, so a fresh checkout does not have it. Null when none does, or when a
-* `!` line takes it back in.
-*/
-function gitignoredBy(path, files) {
-	for (const [file, text] of Object.entries(files)) {
-		if (file !== ".gitignore" && !file.endsWith("/.gitignore")) continue;
-		if (file.includes("node_modules/")) continue;
-		const dir = dirOf$1(file);
-		if (dir && !path.startsWith(`${dir}/`)) continue;
-		const rel = dir ? path.slice(dir.length + 1) : path;
-		let hit = null;
-		for (const raw of text.split(/\r?\n/)) {
-			const line = raw.trim();
-			if (!line || line.startsWith("#")) continue;
-			if (line.startsWith("!")) {
-				if (ignoreMatches(line.slice(1), rel)) return null;
-			} else if (!hit && ignoreMatches(line, rel)) hit = line;
-		}
-		if (hit) return hit;
-	}
-	return null;
-}
 function resolveSpecifier(fromPath, rawSpec, files) {
 	const spec = rawSpec.split("?")[0];
 	if (!spec) return { kind: "unknown" };
@@ -4966,7 +4997,10 @@ function resolveSpecifier(fromPath, rawSpec, files) {
 		return hit ? {
 			kind: "file",
 			path: hit
-		} : builtOutput(target) ? { kind: "unknown" } : { kind: "missing" };
+		} : builtOutput(target) ? { kind: "unknown" } : {
+			kind: "missing",
+			path: target
+		};
 	}
 	for (const [prefix, target] of readAliases(files, fromPath)) {
 		if (!spec.startsWith(prefix)) continue;
@@ -4975,7 +5009,10 @@ function resolveSpecifier(fromPath, rawSpec, files) {
 		return hit ? {
 			kind: "file",
 			path: hit
-		} : builtOutput(where) ? { kind: "unknown" } : { kind: "missing" };
+		} : builtOutput(where) ? { kind: "unknown" } : {
+			kind: "missing",
+			path: where
+		};
 	}
 	const based = isBare(spec) ? underBaseUrl(fromPath, spec, files) : null;
 	if (based !== null) {
@@ -5122,8 +5159,7 @@ function importIssues(path, files, outside = []) {
 		if (ref.guarded) continue;
 		const resolved = resolveSpecifier(path, ref.spec, files);
 		if (resolved.kind === "missing") {
-			const spec = ref.spec.split("?")[0];
-			const entry = spec.startsWith(".") ? gitignoredBy(joinPath(dirOf$1(path), spec), files) : null;
+			const entry = gitignoredImport(resolved.path, files);
 			issues.push(entry ? `${ref.require ? "requires" : "imports"} "${ref.spec}" at line ${ref.line}, which is not in the repository: .gitignore leaves out "${entry}", so something must make it first (a build or a setup step)` : `${ref.require ? "requires" : "imports"} "${ref.spec}" at line ${ref.line}, which does not exist in the project`);
 			continue;
 		}
@@ -7951,11 +7987,19 @@ function isUnusedIssue(issue) {
 */
 const UNTYPED = / \(through "[^"]+", which is not installed\)$/;
 const UNGENERATED = / \(through "[^"]+", whose generated types are not there: [^)]*\)$/;
+/** A file a build or a setup step makes, imported and not there (`src/generated/prisma`). */
+const UNBUILT = / \(through "[^"]+", which a build or a setup step makes: [^)]*\)$/;
+/** Why an untyped issue is untyped, as the amber row opens with it. */
+function untypedBecause(detail) {
+	if (/ \(through "[^"]+", whose generated types are not there: /.test(detail)) return "Untyped only because a package's generated types are not there";
+	if (/ \(through "[^"]+", which a build or a setup step makes: /.test(detail)) return "Untyped only because a file a build makes is not there";
+	return "Untyped only because a package is not installed";
+}
 function isUntypedIssue(issue) {
-	return UNTYPED.test(issue) || UNGENERATED.test(issue);
+	return UNTYPED.test(issue) || UNGENERATED.test(issue) || UNBUILT.test(issue);
 }
 /**
-* An import of a file the project's `.gitignore` leaves out (module-graph's `gitignoredBy`): a
+* An import of a file the project's `.gitignore` leaves out (made-files' `gitignoredImport`): a
 * build or a setup step makes it, so a fresh checkout not having it proves nothing. Worth a look,
 * not red.
 */
@@ -8033,7 +8077,7 @@ function tscRow(tsc, typed, files) {
 			id: "types",
 			label: "Types",
 			status: "warn",
-			detail: `${/ \(through "[^"]+", whose generated types are not there: /.test(first.detail) ? "Untyped only because a package's generated types are not there" : "Untyped only because a package is not installed"}, worth a look: ${first.detail}`,
+			detail: `${untypedBecause(first.detail)}, worth a look: ${first.detail}`,
 			path: first.path
 		};
 	}
@@ -8753,6 +8797,12 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 	}
 	const diagnostics = {};
 	const ungenerated = installed ? ungeneratedPackages(ts, program, roots.map((path) => `/${path}`), options, host) : /* @__PURE__ */ new Set();
+	const unbuiltByFile = unbuiltImports(ts, program, roots, options, host, files);
+	const isUnbuilt = (fileName, spec) => unbuiltByFile.get(fileName)?.has(spec) ?? false;
+	const unbuiltWhy = (spec) => {
+		for (const imports of unbuiltByFile.values()) if (imports.has(spec)) return imports.get(spec);
+		return null;
+	};
 	for (const path of paths) {
 		const file = program.getSourceFile(`/${path}`);
 		if (!file) continue;
@@ -8760,6 +8810,7 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 		const found = [...syntactic, ...program.getSemanticDiagnostics(file)];
 		const rows = [];
 		const missing = missingPackages(ts, found);
+		const unbuilt = unbuiltByFile.get(`/${path}`) ?? /* @__PURE__ */ new Map();
 		const untyped = /* @__PURE__ */ new Set([...missing, ...ungenerated]);
 		for (const diagnostic of found) {
 			const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, " ");
@@ -8767,11 +8818,14 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 			const line = diagnostic.start === void 0 ? 1 : file.getLineAndCharacterOfPosition(diagnostic.start).line + 1;
 			const syntax = syntactic.includes(diagnostic) ? { syntax: true } : {};
 			const named = noExportOf(message);
-			const through = named !== null && ungenerated.has(named) ? named : untyped.size > 0 && isAboutUntyped(diagnostic.code, message) && diagnostic.start !== void 0 ? untypedSource(ts, program.getTypeChecker(), file, diagnostic.start, untyped) : null;
+			const unfound = cannotFind(diagnostic.code, message);
+			const through = named !== null && ungenerated.has(named) ? named : unfound !== null && unbuilt.has(unfound) ? unfound : (untyped.size > 0 || unbuiltByFile.size > 0) && isAboutUntyped(diagnostic.code, message) && diagnostic.start !== void 0 ? untypedSource(ts, program.getTypeChecker(), file, diagnostic.start, untyped, isUnbuilt) : null;
+			const why = through && !untyped.has(through) ? unbuilt.get(through) ?? unbuiltWhy(through) : null;
+			const note = !through ? "" : why ? unbuiltNote(through, why) : ungenerated.has(through) ? ungeneratedNote(through) : untypedNote(through);
 			rows.push({
 				line,
 				code: diagnostic.code,
-				message: message.slice(0, 300) + (through ? ungenerated.has(through) ? ungeneratedNote(through) : untypedNote(through) : ""),
+				message: message.slice(0, 300) + note,
 				...syntax
 			});
 		}
@@ -8825,6 +8879,48 @@ function ungeneratedPackages(ts, program, fileNames, options, host) {
 	}
 	return names;
 }
+/** The module a "cannot find module" error names, or null for any other error. */
+function cannotFind(code, message) {
+	return code === 2307 || code === 2792 ? /module '([^']+)'/.exec(message)?.[1] ?? null : null;
+}
+/**
+* For each project file, the files it imports that are not there and that a build or a setup step
+* makes: what a `.gitignore` leaves out (Prisma 7's `src/generated/prisma`), or what is in a build's
+* or a code generator's output folder. Imports does not count them red (module-graph), so Types does
+* not either: each is a look, with why, and so is every value taken from one, in any file
+* (`prisma`, made in db.ts from the generated client). Keyed by file name, then the import as written.
+*/
+function unbuiltImports(ts, program, roots, options, host, files) {
+	const out = /* @__PURE__ */ new Map();
+	for (const path of roots) {
+		const file = program.getSourceFile(`/${path}`);
+		if (!file) continue;
+		const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+		for (const statement of file.statements) {
+			if (!(ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement))) continue;
+			const spec = statement.moduleSpecifier;
+			if (!spec || !ts.isStringLiteral(spec) || !spec.text.startsWith(".") || climbsOut(path, spec.text)) continue;
+			if (ts.resolveModuleName(spec.text, file.fileName, options, host).resolvedModule) continue;
+			const parts = [];
+			for (const part of `${dir}/${spec.text}`.split("/")) {
+				if (part === "" || part === ".") continue;
+				if (part === "..") parts.pop();
+				else parts.push(part);
+			}
+			const target = parts.join("/");
+			const entry = gitignoredImport(target, files);
+			const why = entry ? `.gitignore leaves out "${entry}"` : builtOutput(target) ? "it is in a folder a build or a code generator makes" : null;
+			if (!why) continue;
+			if (!out.has(file.fileName)) out.set(file.fileName, /* @__PURE__ */ new Map());
+			out.get(file.fileName).set(spec.text, why);
+		}
+	}
+	return out;
+}
+/** Added to an error from such a file; `isUntypedIssue` (checks.ts) reads it. */
+function unbuiltNote(spec, why) {
+	return ` (through "${spec}", which a build or a setup step makes: ${why})`;
+}
 /** The module a "has no exported member" error names, or null for any other error. */
 function noExportOf(message) {
 	return /^Module '"([^"]+)"' has no exported member/.exec(message)?.[1] ?? null;
@@ -8852,7 +8948,7 @@ function ungeneratedNote(name) {
 * package's types is red without them. Null when nothing in the statement comes from such a
 * package, so `catch (e) { e.message }` stays an error.
 */
-function untypedSource(ts, checker, file, start, missing) {
+function untypedSource(ts, checker, file, start, missing, unbuilt = () => false) {
 	let node = file;
 	for (;;) {
 		const next = ts.forEachChild(node, (child) => child.getStart(file) <= start && start < child.getEnd() ? child : void 0);
@@ -8883,7 +8979,7 @@ function untypedSource(ts, checker, file, start, missing) {
 			while (at && !ts.isImportDeclaration(at) && !ts.isVariableDeclaration(at) && !ts.isStatement(at)) at = at.parent;
 			if (at && ts.isImportDeclaration(at) && ts.isStringLiteral(at.moduleSpecifier)) {
 				const name = at.moduleSpecifier.text;
-				if (missing.has(name)) return name;
+				if (missing.has(name) || unbuilt(at.getSourceFile().fileName, name)) return name;
 				for (const pkg of missing) if (name.startsWith(`${pkg}/`)) return pkg;
 			} else if (at && ts.isVariableDeclaration(at) && depth < 3) for (const part of [at.type, at.initializer]) {
 				if (!part || seen.has(part)) continue;
@@ -165684,7 +165780,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-BhxqIAwq.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-DcUbH6Ph.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
