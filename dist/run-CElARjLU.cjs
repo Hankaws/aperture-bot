@@ -4919,6 +4919,7 @@ function joinPath(base, rel) {
 }
 const NO_RESOLVE = {
 	aliases: [],
+	exact: [],
 	baseDir: null
 };
 const tsconfigMemo = /* @__PURE__ */ new Map();
@@ -4930,32 +4931,72 @@ function nearestTsconfig(files, fromPath) {
 		if (!dir) return null;
 	}
 }
-function readTsconfig(path, raw) {
-	let parsed;
+function parseTsconfig(raw) {
 	try {
-		parsed = JSON.parse(stripJsonc(raw));
+		return JSON.parse(stripJsonc(raw));
 	} catch {
-		return NO_RESOLVE;
+		return null;
 	}
-	const options = parsed.compilerOptions ?? {};
-	const here = dirOf$1(path);
-	const base = typeof options.baseUrl === "string" ? joinPath(here, options.baseUrl) : here;
+}
+/**
+* The tsconfig at `path` and those it `extends` in the project, nearest first: an Nx app's
+* `tsconfig.json` extends `../../tsconfig.base.json`, where its `paths` are. A shared config
+* from a package (`@tsconfig/node20`) is not in the project and is skipped.
+*/
+function tsconfigChain(files, path) {
+	const chain = [];
+	const visit = (at, depth) => {
+		if (depth > 5 || chain.some((entry) => entry.path === at)) return;
+		const raw = files[at];
+		const json = raw === void 0 ? null : parseTsconfig(raw);
+		if (!json) return;
+		chain.push({
+			path: at,
+			json
+		});
+		const parents = typeof json.extends === "string" ? [json.extends] : Array.isArray(json.extends) ? json.extends : [];
+		for (const parent of [...parents].reverse()) {
+			if (typeof parent !== "string" || !parent.startsWith(".")) continue;
+			const target = joinPath(dirOf$1(at), parent);
+			visit(target.endsWith(".json") ? target : `${target}.json`, depth + 1);
+		}
+	};
+	visit(path, 0);
+	return chain;
+}
+function readTsconfig(files, path) {
+	const chain = tsconfigChain(files, path);
+	if (chain.length === 0) return NO_RESOLVE;
+	const withPaths = chain.find((entry) => entry.json.compilerOptions?.paths !== void 0);
+	const withBase = chain.find((entry) => typeof entry.json.compilerOptions?.baseUrl === "string");
+	const baseDir = withBase ? joinPath(dirOf$1(withBase.path), withBase.json.compilerOptions.baseUrl) : null;
+	const base = baseDir ?? (withPaths ? dirOf$1(withPaths.path) : "");
 	const aliases = [];
-	for (const [pattern, targets] of Object.entries(options.paths ?? {})) {
+	const exact = [];
+	for (const [pattern, targets] of Object.entries(withPaths?.json.compilerOptions?.paths ?? {})) {
 		const target = targets?.[0];
-		if (!pattern.endsWith("/*") || !(target === "*" || target?.endsWith("/*"))) continue;
+		if (typeof target !== "string") continue;
+		if (!pattern.includes("*") && !target.includes("*")) {
+			exact.push([pattern, joinPath(base, target)]);
+			continue;
+		}
+		if (!pattern.endsWith("/*") || !(target === "*" || target.endsWith("/*"))) continue;
 		const folder = joinPath(base, target.slice(0, -1));
 		aliases.push([pattern.slice(0, -1), folder ? `${folder}/` : ""]);
 	}
+	aliases.sort((a, b) => b[0].length - a[0].length);
 	return {
 		aliases,
-		baseDir: typeof options.baseUrl === "string" ? base : null
+		exact,
+		baseDir
 	};
 }
 /** How the tsconfig nearest `fromPath` resolves non-relative imports. */
 function tsResolveFor(files, fromPath) {
 	const path = nearestTsconfig(files, fromPath);
-	return path ? memoByText(tsconfigMemo, path, files[path], () => readTsconfig(path, files[path])) : NO_RESOLVE;
+	if (!path) return NO_RESOLVE;
+	const text = tsconfigChain(files, path).map((entry) => files[entry.path]).join("\0");
+	return memoByText(tsconfigMemo, path, text, () => readTsconfig(files, path));
 }
 /**
 * tsconfig `paths` in their common single-wildcard form, e.g. `{"@/*": ["./src/*"]}`,
@@ -5000,6 +5041,17 @@ function resolveSpecifier(fromPath, rawSpec, files) {
 		} : builtOutput(target) ? { kind: "unknown" } : {
 			kind: "missing",
 			path: target
+		};
+	}
+	const exact = tsResolveFor(files, fromPath).exact.find(([pattern]) => pattern === spec);
+	if (exact) {
+		const hit = resolveInWorkspace(exact[1], files);
+		return hit ? {
+			kind: "file",
+			path: hit
+		} : builtOutput(exact[1]) ? { kind: "unknown" } : {
+			kind: "missing",
+			path: exact[1]
 		};
 	}
 	for (const [prefix, target] of readAliases(files, fromPath)) {
@@ -159564,10 +159616,15 @@ function compilerAt(cwd) {
 * a key in a `.pem` or `.py`) is still read, before and after, for Safety
 * alone: what it guards against is mostly in files like these.
 */
+/**
+* What a check reads at most. Reading is cheap next to the compiler, which has limits of its own
+* (RUNNER_TSC_LIMITS): /proof's biggest repository, grafana at 11,740 files and 117 MB, read in
+* about 50 seconds and 500 MB on a runner, so these leave room above it.
+*/
 const LOAD_LIMITS = {
-	files: 5e3,
+	files: 2e4,
 	fileBytes: 1e6,
-	totalBytes: 5e7
+	totalBytes: 2e8
 };
 const RELEVANT = /\.(?:[cm]?[jt]sx?|json|html?|css)$/i;
 const SKIPPED_DIR$1 = /(^|\/)(node_modules|\.git)\//;
@@ -159583,7 +159640,7 @@ function isRelevant(path) {
 function isText(bytes) {
 	return !bytes.subarray(0, 8e3).includes(0);
 }
-function loadProject(cwd, rev) {
+function loadProject(cwd, rev, limits = LOAD_LIMITS) {
 	const changes = {};
 	const deleted = [];
 	const safetyOnly = [];
@@ -159592,14 +159649,14 @@ function loadProject(cwd, rev) {
 	const tracked = filesAt(rev, cwd);
 	const listed = tracked.filter((file) => isRelevant(file.path) && file.bytes <= LOAD_LIMITS.fileBytes);
 	const total = listed.reduce((n, file) => n + file.bytes, 0);
-	if (listed.length > LOAD_LIMITS.files || total > LOAD_LIMITS.totalBytes) return {
+	if (listed.length > limits.files || total > limits.totalBytes) return {
 		before: {},
 		changes,
 		deleted,
 		safetyOnly,
 		notChecked: changed.map((change) => change.path),
 		outsidePackages: [],
-		tooLarge: `The project has ${listed.length.toLocaleString("en-US")} files to read (${Math.round(total / 1e6)} MB); the limit is ${LOAD_LIMITS.files.toLocaleString("en-US")} files and ${LOAD_LIMITS.totalBytes / 1e6} MB.`
+		tooLarge: `The project has ${listed.length.toLocaleString("en-US")} files to read (${Math.round(total / 1e6)} MB); the limit is ${limits.files.toLocaleString("en-US")} files and ${limits.totalBytes / 1e6} MB.`
 	};
 	const before = readAt(rev, listed.map((file) => file.path), cwd);
 	for (const file of tracked) if (!isRelevant(file.path) && !SKIPPED_DIR$1.test(file.path)) before[file.path] = "";
@@ -160362,11 +160419,11 @@ function testsFor(options, rev, planned) {
 function check(given) {
 	const rev = mergeBase(given.base, given.cwd);
 	let options = given;
-	let project = loadProject(given.cwd, rev);
+	let project = loadProject(given.cwd, rev, given.loadLimits);
 	let scope = null;
 	if (project.tooLarge) {
 		const dir = packageScope(given.cwd, rev);
-		const inner = dir ? loadProject((0, node_path.join)(given.cwd, dir), rev) : null;
+		const inner = dir ? loadProject((0, node_path.join)(given.cwd, dir), rev, given.loadLimits) : null;
 		if (dir && inner && !inner.tooLarge) {
 			scope = {
 				dir,
@@ -165872,7 +165929,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CGozYU--.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CfheaykV.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
