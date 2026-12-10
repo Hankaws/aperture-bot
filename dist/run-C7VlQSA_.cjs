@@ -8086,14 +8086,17 @@ const UNTYPED = / \(through "[^"]+", which is not installed\)$/;
 const UNGENERATED = / \(through "[^"]+", whose generated types are not there: [^)]*\)$/;
 /** A file a build or a setup step makes, imported and not there (`src/generated/prisma`). */
 const UNBUILT = / \(through "[^"]+", which a build or a setup step makes: [^)]*\)$/;
+/** A tsconfig path alias that leads to no file here: Imports says why, red or amber. */
+const ALIASED = / \(through "[^"]+", a path alias in the tsconfig that does not resolve to a file here\)$/;
 /** Why an untyped issue is untyped, as the amber row opens with it. */
 function untypedBecause(detail) {
 	if (/ \(through "[^"]+", whose generated types are not there: /.test(detail)) return "Untyped only because a package's generated types are not there";
 	if (/ \(through "[^"]+", which a build or a setup step makes: /.test(detail)) return "Untyped only because a file a build makes is not there";
+	if (/ \(through "[^"]+", a path alias in the tsconfig that does not resolve to a file here\)/.test(detail)) return "Untyped only because a path alias does not resolve here";
 	return "Untyped only because a package is not installed";
 }
 function isUntypedIssue(issue) {
-	return UNTYPED.test(issue) || UNGENERATED.test(issue) || UNBUILT.test(issue);
+	return UNTYPED.test(issue) || UNGENERATED.test(issue) || UNBUILT.test(issue) || ALIASED.test(issue);
 }
 /**
 * An import of a file the project's `.gitignore` leaves out (made-files' `gitignoredImport`): a
@@ -8777,11 +8780,13 @@ function compilerOptions(ts, files, opts = {}) {
 		};
 		if (config?.extends !== void 0) extended = followExtends(ts, files, raw, typeof opts.installed === "object" ? opts.installed : void 0, configPath);
 	}
+	const options = extended ? {
+		...ts.convertCompilerOptionsFromJson(DEFAULTS, dir).options,
+		...extended
+	} : ts.convertCompilerOptionsFromJson(json, dir).options;
+	if (options.paths && options.baseUrl === void 0 && options.pathsBasePath === void 0) options.pathsBasePath = dir;
 	return {
-		...extended ? {
-			...ts.convertCompilerOptionsFromJson(DEFAULTS, dir).options,
-			...extended
-		} : ts.convertCompilerOptionsFromJson(json, dir).options,
+		...options,
 		noEmit: true,
 		skipLibCheck: true,
 		...opts.installed ? {} : {
@@ -8918,7 +8923,7 @@ function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ n
 			const unfound = cannotFind(diagnostic.code, message);
 			const through = named !== null && ungenerated.has(named) ? named : unfound !== null && unbuilt.has(unfound) ? unfound : (untyped.size > 0 || unbuiltByFile.size > 0) && isAboutUntyped(diagnostic.code, message) && diagnostic.start !== void 0 ? untypedSource(ts, program.getTypeChecker(), file, diagnostic.start, untyped, isUnbuilt) : null;
 			const why = through && !untyped.has(through) ? unbuilt.get(through) ?? unbuiltWhy(through) : null;
-			const note = !through ? "" : why ? unbuiltNote(through, why) : ungenerated.has(through) ? ungeneratedNote(through) : untypedNote(through);
+			const note = !through ? "" : why ? unbuiltNote(through, why) : ungenerated.has(through) ? ungeneratedNote(through) : isPathAlias(through, options.paths) ? aliasNote(through) : untypedNote(through);
 			rows.push({
 				line,
 				code: diagnostic.code,
@@ -9033,6 +9038,18 @@ function isAboutUntyped(code, message) {
 /** Added to such an error's message; `isUntypedIssue` (checks.ts) reads it. */
 function untypedNote(name) {
 	return ` (through "${name}", which is not installed)`;
+}
+/** Added to an error from a tsconfig path alias that does not resolve to a file; `isUntypedIssue` reads it too. */
+function aliasNote(name) {
+	return ` (through "${name}", a path alias in the tsconfig that does not resolve to a file here)`;
+}
+/** Whether `spec` is one of the tsconfig's `paths`: `"@/*"` matches "@/lib/x", `"~env"` only itself. */
+function isPathAlias(spec, paths) {
+	for (const key of Object.keys(paths ?? {})) {
+		const star = key.indexOf("*");
+		if (star < 0 ? spec === key : spec.length >= key.length - 1 && spec.startsWith(key.slice(0, star)) && spec.endsWith(key.slice(star + 1))) return true;
+	}
+	return false;
 }
 /** Added to an error from a package whose generated types are not there; `isUntypedIssue` reads it too. */
 function ungeneratedNote(name) {
@@ -165929,7 +165946,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CfheaykV.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-XSIIOL4b.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
