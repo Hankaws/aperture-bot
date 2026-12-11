@@ -7162,7 +7162,7 @@ function addedLines$1(before, after) {
 function count$1(re, text) {
 	return (text.match(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`)) ?? []).length;
 }
-function names(list, max = 4) {
+function names$1(list, max = 4) {
 	const shown = list.slice(0, max).join(", ");
 	return list.length > max ? `${shown} and ${list.length - max} more` : shown;
 }
@@ -7170,7 +7170,7 @@ function names(list, max = 4) {
 function alsoIn(paths) {
 	const rest = paths.slice(1);
 	if (rest.length === 0) return "";
-	return `, and so ${rest.length === 1 ? "does" : "do"} ${names(rest)}`;
+	return `, and so ${rest.length === 1 ? "does" : "do"} ${names$1(rest)}`;
 }
 function keysIn(path, before, after) {
 	const out = [];
@@ -7276,12 +7276,12 @@ function packageChanges(path, before, after) {
 	if (added.size > 0) findings.push({
 		level: "look",
 		path,
-		what: `adds ${added.size === 1 ? "a dependency" : `${added.size} dependencies`}: ${names([...added])} (check ${added.size === 1 ? "it is" : "they are"} the package${added.size === 1 ? "" : "s"} you meant)`
+		what: `adds ${added.size === 1 ? "a dependency" : `${added.size} dependencies`}: ${names$1([...added])} (check ${added.size === 1 ? "it is" : "they are"} the package${added.size === 1 ? "" : "s"} you meant)`
 	});
 	if (fromUrl.size > 0) findings.push({
 		level: "look",
 		path,
-		what: `installs ${names([...fromUrl])} from a URL or repository, not the registry`
+		what: `installs ${names$1([...fromUrl])} from a URL or repository, not the registry`
 	});
 	const scriptsWas = record(was?.scripts);
 	const scriptsNow = record(now.scripts);
@@ -7295,7 +7295,7 @@ function packageChanges(path, before, after) {
 	if (emptied.length > 0) findings.push({
 		level: "red",
 		path,
-		what: `stops the ${names(emptied)} script${emptied.length === 1 ? "" : "s"} from checking anything`
+		what: `stops the ${names$1(emptied)} script${emptied.length === 1 ? "" : "s"} from checking anything`
 	});
 	return {
 		findings,
@@ -7325,12 +7325,12 @@ function projectChecksEdited(before, after) {
 	if (removed.length > 0) out.push({
 		level: "look",
 		path: PROJECT_CHECKS,
-		what: `removes the project ${removed.length === 1 ? "check" : "checks"} ${names(removed.map((n) => `"${n}"`))}`
+		what: `removes the project ${removed.length === 1 ? "check" : "checks"} ${names$1(removed.map((n) => `"${n}"`))}`
 	});
 	if (changed.length > 0) out.push({
 		level: "look",
 		path: PROJECT_CHECKS,
-		what: `changes the project ${changed.length === 1 ? "check" : "checks"} ${names(changed.map((n) => `"${n}"`))}`
+		what: `changes the project ${changed.length === 1 ? "check" : "checks"} ${names$1(changed.map((n) => `"${n}"`))}`
 	});
 	return out;
 }
@@ -159789,6 +159789,99 @@ function packageScope(cwd, rev) {
 	}
 	return null;
 }
+// src/lib/github/change-map.ts
+const RANK = {
+	pass: 0,
+	warn: 1,
+	fail: 2
+};
+const worse = (a, b) => RANK[b] > RANK[a] ? b : a;
+/** Whether `text` names `path` as a path: not inside a longer one ("a.ts" in "data.ts"). */
+function names(text, path) {
+	const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return new RegExp(`(?:^|[\\s"'\`(,])${escaped}(?=$|[\\s"'\`):,])`, "m").test(text);
+}
+function changeMap(diff, rows) {
+	const flagged = rows.filter((row) => row.status === "fail" || row.status === "warn");
+	const folders = /* @__PURE__ */ new Map();
+	for (const file of diff) {
+		let status = "pass";
+		const checks = [];
+		for (const row of flagged) {
+			const text = `${row.detail}\n${row.path ?? ""}\n${row.evidence ?? ""}`;
+			if (row.path !== file.path && !names(text, file.path)) continue;
+			status = worse(status, row.status === "fail" ? "fail" : "warn");
+			checks.push(row.label);
+		}
+		let added = file.added ?? 0;
+		let removed = file.removed ?? 0;
+		for (const hunk of file.hunks ?? []) for (const line of hunk.lines) if (line.startsWith("+")) added++;
+		else if (line.startsWith("-")) removed++;
+		const cut = file.path.lastIndexOf("/");
+		const dir = cut < 0 ? "" : file.path.slice(0, cut);
+		const mapped = {
+			path: file.path,
+			name: file.path.slice(cut + 1),
+			change: file.status,
+			status,
+			checks,
+			added,
+			removed
+		};
+		folders.set(dir, [...folders.get(dir) ?? [], mapped]);
+	}
+	return [...folders.entries()].sort(([a], [b]) => a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)).map(([dir, files]) => ({
+		dir,
+		status: files.reduce((s, f) => worse(s, f.status), "pass"),
+		files: files.sort((a, b) => a.name.localeCompare(b.name))
+	}));
+}
+const MARK$1 = {
+	fail: "🔴 ",
+	warn: "🟡 ",
+	pass: ""
+};
+const CHANGE = {
+	added: "new",
+	removed: "deleted",
+	renamed: "renamed"
+};
+/** A name or folder in a Markdown cell or list, with what Markdown would read as markup escaped. */
+const md = (text) => text.replace(/([\\`*_[\]<>|])/g, "\\$1");
+/**
+* The picture as Markdown, for Agent Check's comment: a folded section, open when a file is red or
+* worth a look, one line per folder, each file with a mark and what it gained and lost.
+*/
+function changeMapMarkdown(map, max = 40) {
+	const files = map.flatMap((folder) => folder.files);
+	if (files.length === 0) return "";
+	const red = files.filter((f) => f.status === "fail").length;
+	const look = files.filter((f) => f.status === "warn").length;
+	const summary = [
+		`${files.length} ${files.length === 1 ? "file" : "files"}`,
+		...red > 0 ? [`${red} red`] : [],
+		...look > 0 ? [`${look} to look at`] : []
+	].join(", ");
+	const lines = [`<details${red + look > 0 ? " open" : ""}><summary>What changed: ${summary}</summary>`, ""];
+	let left = max;
+	for (const folder of map) {
+		if (left <= 0) break;
+		const shown = folder.files.slice(0, left);
+		left -= shown.length;
+		const items = shown.map((file) => {
+			const counts = [
+				...CHANGE[file.change] ? [CHANGE[file.change]] : [],
+				...file.added > 0 ? [`+${file.added}`] : [],
+				...file.removed > 0 ? [`−${file.removed}`] : []
+			];
+			return `${MARK$1[file.status]}${md(file.name)}${counts.length > 0 ? ` (${counts.join(" ")})` : ""}`;
+		});
+		lines.push(`- **${folder.dir ? md(`${folder.dir}/`) : "./"}** ${items.join(" · ")}`);
+	}
+	if (files.length > max) lines.push(`- and ${files.length - max} more`);
+	lines.push("", "🔴 named by a red check · 🟡 by one worth a look", "", "</details>");
+	return lines.join("\n");
+}
 // packages/agent-check/src/report.ts
 /** What a check run from one package says about it. */
 function scopeNote(meta) {
@@ -159857,6 +159950,8 @@ function summaryMarkdown(rows, meta, pull = null) {
 	for (const row of shownRows(rows)) lines.push(`| ${MARK[row.status] ?? "?"} | ${cell(row.label)} | ${cell(row.detail)} |`);
 	const red = shownRows(rows).filter((row) => row.status === "fail" && row.evidence);
 	for (const row of red) lines.push("", `<details><summary>${cell(row.label)}: everything it found</summary>`, "", "```", row.evidence.slice(0, 2e4), "```", "", "</details>");
+	const picture = changeMapMarkdown(changeMap(meta.files ?? [], shownRows(rows)));
+	if (picture) lines.push("", picture);
 	const scoped = scopeNote(meta);
 	if (scoped) lines.push("", scoped);
 	const safetyOnly = meta.safetyOnly ?? [];
@@ -160323,6 +160418,16 @@ function changedForMaintainer(cwd, rev, extra) {
 	}
 	return files;
 }
+/** Each changed file, how it changed and its lines added and removed, for the comment's picture. */
+function changeList(cwd, rev) {
+	const counts = new Map(diffNumstat(rev, cwd).map((row) => [row.path, row]));
+	return changedFiles(rev, cwd).map((change) => ({
+		path: change.path,
+		status: change.status === "A" ? "added" : change.status === "D" ? "removed" : "modified",
+		added: counts.get(change.path)?.added ?? 0,
+		removed: counts.get(change.path)?.removed ?? 0
+	}));
+}
 /** Changed files besides JS and TS that a project's own test command is there for. */
 const OTHER_CODE = /\.(py|rs|go|rb|java|kt|swift|c|cc|cpp|h|hpp|cs|php)$/;
 /**
@@ -160462,7 +160567,8 @@ function check(given) {
 		...scope ? {
 			scope: scope.dir,
 			overLimit: scope.whole
-		} : {}
+		} : {},
+		files: changeList(options.cwd, rev)
 	};
 	if (project.tooLarge) return {
 		rows: [],
@@ -165946,7 +166052,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-XSIIOL4b.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CC71etgk.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
