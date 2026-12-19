@@ -1,0 +1,29 @@
+name: Aperture Bot
+on:
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  bot:
+    # Starts a runner only when the bot is asked: a comment or a ticked suggestion.
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.action == 'created' && startsWith(github.event.comment.body, '/aperture'))
+      || (github.event_name == 'issue_comment' && github.event.action == 'edited' && github.event.sender.type != 'Bot'
+          && contains(github.event.comment.body, '<!-- aperture-bot ') && contains(github.event.comment.body, '- [x] '))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: aperture-bot-${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: hankaws/aperture-bot@v1
+        with:
+          model-key: ${{ secrets.XAI_API_KEY }}
