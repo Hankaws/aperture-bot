@@ -4825,7 +4825,8 @@ function readImports(path, text) {
 			if (node.name !== "ImportDeclaration" && node.name !== "DynamicImport" && node.name !== "ExportDeclaration") return;
 			const decl = text.slice(node.from, node.to);
 			if (node.name === "ExportDeclaration") {
-				const reexport = /^export\s+(?:type\s+)?(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*(['"])([^'"]+)\1/.exec(decl);
+				const typeStar = /^export\s+type\s*\*/.test(decl);
+				const reexport = /^export\s+(?:type\s*(?=[*{]))?(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*(['"])([^'"]+)\1/.exec(typeStar ? text.slice(node.from, node.from + 500) : decl);
 				if (!reexport?.[2]) return;
 				const group = /^export\s+(?:type\s+)?(\{[^}]*\})/.exec(decl);
 				refs.push({
@@ -4862,7 +4863,7 @@ function readExports(path, text) {
 		names,
 		unknown: true
 	};
-	const unknownShape = /export\s+\*/.test(text) || /export\s+(?:const|let|var)\s*\{/.test(text);
+	const unknownShape = /export\s+(?:type\s*)?\*/.test(text) || /export\s+(?:const|let|var)\s*\{/.test(text);
 	let tree;
 	try {
 		tree = jsParserFor(path).parse(text);
@@ -161475,6 +161476,66 @@ function pickLoopFiles(files, first, maxChars = MAX_AGENT_TOTAL_CHARS) {
 	}
 	return map;
 }
+/** Past this many line pairs the table is too large. */
+const MAX_CELLS = 4e6;
+/** Past this many lines added and removed `shortest` gives up. */
+const MAX_STEPS = 1e3;
+/** The most lines both have in order, by comparing every line with every other. */
+function table(a, b) {
+	const cols = b.length + 1;
+	const lcs = new Uint32Array((a.length + 1) * cols);
+	for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) lcs[i * cols + j] = a[i] === b[j] ? lcs[(i + 1) * cols + j + 1] + 1 : Math.max(lcs[(i + 1) * cols + j], lcs[i * cols + j + 1]);
+	const pairs = [];
+	let i = 0;
+	let j = 0;
+	while (i < a.length && j < b.length) if (a[i] === b[j]) pairs.push([i++, j++]);
+	else if (lcs[i * cols + j + 1] >= lcs[(i + 1) * cols + j]) j += 1;
+	else i += 1;
+	return pairs;
+}
+/**
+* The same for a long file whose changes lie far apart, by the shortest list of
+* changes (Myers): its cost grows with what changed, not with the file. Null
+* past MAX_STEPS of them.
+*/
+function shortest(a, b) {
+	const most = Math.min(a.length + b.length, MAX_STEPS);
+	const mid = most + 1;
+	/** How far into `a` each diagonal got. */
+	const far = new Int32Array(2 * mid + 1);
+	const steps = [];
+	for (let d = 0; d <= most; d++) {
+		steps.push(far.slice(mid - d - 1, mid + d + 2));
+		for (let k = -d; k <= d; k += 2) {
+			let x = k === -d || k !== d && far[mid + k - 1] < far[mid + k + 1] ? far[mid + k + 1] : far[mid + k - 1] + 1;
+			while (x < a.length && x - k < b.length && a[x] === b[x - k]) x += 1;
+			far[mid + k] = x;
+			if (x >= a.length && x - k >= b.length) return walkBack(steps, a.length, b.length);
+		}
+	}
+	return null;
+}
+/** The lines `shortest` matched, from the end: `steps` holds how far each diagonal got before every step. */
+function walkBack(steps, n, m) {
+	const pairs = [];
+	let x = n;
+	let y = m;
+	for (let d = steps.length - 1; d >= 0; d--) {
+		const far = (k) => steps[d][k + d + 1];
+		const k = x - y;
+		const from = k === -d || k !== d && far(k - 1) < far(k + 1) ? k + 1 : k - 1;
+		const before = far(from);
+		while (x > before && y > before - from) pairs.push([--x, --y]);
+		x = before;
+		y = before - from;
+	}
+	return pairs.reverse();
+}
+/** Which lines of `a` are which of `b`, in order. Null for long texts with too little in common to say. */
+function sameLines(a, b) {
+	const cells = (a.length + 1) * (b.length + 1);
+	return (cells > 4e4 ? shortest(a, b) : null) ?? (cells > MAX_CELLS ? null : table(a, b));
+}
 // src/lib/agent/apply-edit.ts
 function applySearchReplace(content, search, replace) {
 	if (!search) return {
@@ -161495,8 +161556,6 @@ function applySearchReplace(content, search, replace) {
 		next: content.slice(0, first) + replace + content.slice(first + search.length)
 	};
 }
-/** Past this many line pairs the changed middle is shown removed then added, not matched line by line. */
-const MAX_DIFF_CELLS = 4e6;
 function lineDiff(oldText, newText) {
 	const a = oldText.split("\n");
 	const b = newText.split("\n");
@@ -161510,15 +161569,25 @@ function lineDiff(oldText, newText) {
 	}));
 	const midA = a.slice(head, a.length - tail);
 	const midB = b.slice(head, b.length - tail);
-	if (midA.length * midB.length > MAX_DIFF_CELLS) {
-		for (const text of midA) out.push({
-			type: "del",
-			text
-		});
-		for (const text of midB) out.push({
-			type: "add",
-			text
-		});
+	if (midA.length * midB.length > 4e4) {
+		const same = sameLines(midA, midB) ?? [];
+		let i = 0;
+		let j = 0;
+		for (const [x, y] of [...same, [midA.length, midB.length]]) {
+			while (i < x) out.push({
+				type: "del",
+				text: midA[i++]
+			});
+			while (j < y) out.push({
+				type: "add",
+				text: midB[j++]
+			});
+			if (i < midA.length) out.push({
+				type: "eq",
+				text: midA[i++]
+			});
+			j += 1;
+		}
 	} else out.push(...middleDiff(midA, midB));
 	for (const text of a.slice(a.length - tail)) out.push({
 		type: "eq",
@@ -165083,7 +165152,7 @@ const EDIT_TOOLS = /* @__PURE__ */ new Set([
 async function runLoop(input, cfg, emit, signal, host) {
 	const flavor = flavorOf(input);
 	const reviewing = input.role === "review";
-	const fileMap = applyStackMemory(sanitizeFileMap(mergeEdits$1(Object.fromEntries(input.files.map((f) => [f.path, f.content])), (input.pendingEdits ?? []).filter((e) => e.status === "pending" && e.newText.length < 2e4))));
+	const fileMap = applyStackMemory(sanitizeFileMap(mergeEdits$1(Object.fromEntries(input.files.map((f) => [f.path, f.content])), (input.pendingEdits ?? []).filter((e) => e.status === "pending"))));
 	const mentioned = parseMentions(input.instruction, fileMap);
 	const auto = input.focusPaths?.length ? input.focusPaths : autoContextPaths({
 		activePath: input.activePath ?? null,
@@ -165751,10 +165820,11 @@ async function runInline(cfg, input, files, signal, host) {
 			ok: false,
 			error: applied.error
 		};
+		const waiting = input.pendingEdits?.find((e) => e.status === "pending" && e.path === sel.path);
 		const edit = {
 			id: `inline_${sel.path}`,
 			path: sel.path,
-			oldText: file,
+			oldText: waiting?.oldText ?? file,
 			newText: applied.next,
 			description: input.instruction,
 			status: "pending"
@@ -166342,7 +166412,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-LG3MInBM.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-LTyFpsVt.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
