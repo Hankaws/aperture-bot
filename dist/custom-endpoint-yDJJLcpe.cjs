@@ -118,9 +118,25 @@ function endpointKeyHint(status, keySent) {
 	if (status !== 401 && status !== 403) return "";
 	return keySent ? " Check the endpoint's key in Settings, on the Models tab." : " It needs an API key: add the endpoint's key in Settings, on the Models tab.";
 }
+/**
+* A 400 from OpenRouter whose model id has no vendor. `llama3.1` is an Ollama
+* name; OpenRouter's ids look like `google/gemma-4-31b-it:free`.
+*/
+function endpointModelHint(status, base, model) {
+	if (status !== 400 || !base || !model || model.includes("/")) return "";
+	let host = "";
+	try {
+		host = new URL(base).hostname.toLowerCase();
+	} catch {
+		return "";
+	}
+	if (host !== "openrouter.ai") return "";
+	return ` "${model}" is an Ollama name. OpenRouter ids look like google/gemma-4-31b-it:free.`;
+}
 exports.LOCAL_ENDPOINTS_OFF = LOCAL_ENDPOINTS_OFF;
 exports.customAddressAllowed = customAddressAllowed;
 exports.endpointKeyHint = endpointKeyHint;
+exports.endpointModelHint = endpointModelHint;
 exports.isPrivateAddress = isPrivateAddress;
 exports.localEndpointsAllowed = localEndpointsAllowed;
 exports.normalizeCustomBase = normalizeCustomBase;
