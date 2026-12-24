@@ -1,5 +1,5 @@
-const require_run = require("./run-BACknF8B.cjs");
-const require_custom_endpoint = require("./custom-endpoint-yDJJLcpe.cjs");
+const require_run = require("./run-Dov4drwd.cjs");
+const require_custom_endpoint = require("./custom-endpoint-DTXWaL6Z.cjs");
 let node_dns_promises = require("node:dns/promises");
 // node_modules/undici/lib/core/symbols.js
 var require_symbols = /* @__PURE__ */ require_run.__commonJSMin(((exports, module) => {
@@ -23132,6 +23132,30 @@ var import_undici = (/* @__PURE__ */ require_run.__commonJSMin(((exports, module
 })))();
 /** The name leads nowhere this server may connect to. */
 var AddressRefused = class extends Error {};
+/**
+* The most that is read of one reply, once unpacked. No honest one comes near it, but the
+* other side is a server that someone else runs, and all of it is held in memory here. A
+* caller can have a lower limit of its own.
+*/
+const MAX_REPLY_BYTES = 16e6;
+function limited(response) {
+	if (!response.body) return response;
+	let read = 0;
+	const limit = new TransformStream({ transform(part, controller) {
+		read += part.byteLength;
+		if (read <= MAX_REPLY_BYTES) return controller.enqueue(part);
+		controller.error(/* @__PURE__ */ new Error("The server sent more than 16 MB. The rest was not read."));
+	} });
+	const reply = new Response(response.body.pipeThrough(limit));
+	for (const name of [
+		"status",
+		"statusText",
+		"ok",
+		"headers",
+		"url"
+	]) Object.defineProperty(reply, name, { value: response[name] });
+	return reply;
+}
 /** Every address a name resolves to right now. */
 async function resolveAll(host) {
 	try {
@@ -23172,11 +23196,11 @@ async function pinnedFetch(url, init, allowed, resolve = resolveAll) {
 	});
 	try {
 		return {
-			response: await fetch(target, {
+			response: limited(await fetch(target, {
 				...init,
 				redirect: "manual",
 				dispatcher
-			}),
+			})),
 			close: () => dispatcher.close()
 		};
 	} catch (err) {

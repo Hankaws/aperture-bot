@@ -1,4 +1,6 @@
+const require_run = require("./run-Dov4drwd.cjs");
 // src/lib/agent/custom-endpoint.ts
+/** OpenAI-compatible endpoints. Local ones are http on loopback; everything else is https. */
 /** IPv4 embedded in an IPv4-mapped IPv6 address, including the hex form `::ffff:a9fe:a9fe`. */
 function mappedV4(host) {
 	const name = host.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
@@ -91,7 +93,7 @@ function normalizeCustomBase(raw) {
 		if (!loopback) return null;
 	} else if (url.protocol !== "https:") return null;
 	else if (isPrivateAddress(host)) return null;
-	let path = url.pathname.replace(/\/+$/, "");
+	let path = require_run.withoutEndSlash(url.pathname);
 	if (path.endsWith("/chat/completions")) path = path.slice(0, -17);
 	return `${url.protocol}//${url.host}${path}`;
 }
