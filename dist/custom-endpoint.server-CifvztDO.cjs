@@ -1,4 +1,4 @@
-const require_run = require("./run-SfNWM420.cjs");
+const require_run = require("./run-BACknF8B.cjs");
 const require_custom_endpoint = require("./custom-endpoint-yDJJLcpe.cjs");
 let node_dns_promises = require("node:dns/promises");
 // node_modules/undici/lib/core/symbols.js
@@ -23130,12 +23130,14 @@ var import_undici = (/* @__PURE__ */ require_run.__commonJSMin(((exports, module
 	}
 	module.exports.install = install;
 })))();
+/** The name leads nowhere this server may connect to. */
+var AddressRefused = class extends Error {};
 /** Every address a name resolves to right now. */
 async function resolveAll(host) {
 	try {
 		return (await (0, node_dns_promises.lookup)(host, { all: true })).map((rec) => rec.address);
 	} catch {
-		throw new Error("Could not resolve that address.");
+		throw new AddressRefused("Could not resolve that address.");
 	}
 }
 /**
@@ -23154,7 +23156,7 @@ async function pinnedFetch(url, init, allowed, resolve = resolveAll) {
 	const target = new URL(url);
 	const host = bare(target.hostname);
 	const addresses = await resolve(host);
-	if (addresses.length === 0 || addresses.some((address) => !allowed(address))) throw new Error("That address is not allowed.");
+	if (addresses.length === 0 || addresses.some((address) => !allowed(address))) throw new AddressRefused("That address is not allowed.");
 	const dispatcher = new import_undici.Agent({
 		keepAliveTimeout: 1e3,
 		connect: { lookup(hostname, _options, callback) {
