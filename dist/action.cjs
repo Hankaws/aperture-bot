@@ -1,4 +1,4 @@
-const require_run = require("./run-Dov4drwd.cjs");
+const require_run = require("./run-DhjIzISR.cjs");
 let node_fs = require("node:fs");
 let node_path = require("node:path");
 let node_crypto = require("node:crypto");
@@ -58,6 +58,7 @@ async function answerQuestion(options, deps = {}) {
 		standing: askRules(options.maxNext),
 		instruction: require_run.instructionFor(options.question, options.context),
 		files: working.files,
+		leftOut: working.leftOut,
 		unattended: true
 	}, { ...options.model }, () => void 0, void 0, host);
 	if (!out.ok) return {
@@ -78,7 +79,168 @@ async function answerQuestion(options, deps = {}) {
 		skills: out.skills ?? []
 	};
 }
+// src/lib/bot/shown-text.ts
+/**
+* What people see of a Markdown text on GitHub, for a model that reads the same thread: an HTML
+* comment, a link definition used as one, and characters with no look of their own are left out.
+* Someone who asks the bot to work on an issue has read what is shown there, not those.
+*/
+/** Where a hidden part may begin: at the start of a line a code block, a comment or a definition, elsewhere code or a comment. */
+const START = /(?<=^|\n) {0,3}(?:(`{3,}(?![^\n]*`)|~{3,})|<!--|(?=\[[^\]\n]+\]:))|`+|<!--/g;
+/** `[//]: # (a comment)`: a link that nothing uses, and so is not shown. */
+const DEFINITION = /\[[^\]\n]+\]:[ \t]*(?:#|<#?>)[ \t]*(?:\((?:[^()\\]|\\.)*\)|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')[ \t]*(?=\n|$)/y;
+/** Those with a place in some scripts' words, or that make an emoji, stay: joiners, direction marks and U+FE0F. */
+const UNSEEN = /(?![\n\t\u200C-\u200F]|\uFE0F)[\p{Cc}\p{Cf}\p{DI}]/gu;
+/** Words need no more than two of them in a row. */
+const MANY_JOINERS = /((?:[\u200C-\u200F]|\uFE0F){2})(?:[\u200C-\u200F]|\uFE0F)+/g;
+/** A text without the characters nobody sees: a title is no Markdown, so they are all it can hide. */
+const withoutUnseen = (text) => text.replace(UNSEEN, "").replace(MANY_JOINERS, "$1");
+/** The end of the code that starts at `from` with `marks`: a block's closing line, or the same number of backticks. */
+function codeEnd(text, from, marks, block) {
+	const close = block ? new RegExp(`\\n {0,3}${marks[0]}{${marks.length},}[ \\t]*(?=\\n|$)`, "g") : new RegExp(`(?<!\`)\`{${marks.length}}(?!\`)`, "g");
+	close.lastIndex = from;
+	const found = close.exec(text);
+	if (found) return found.index + found[0].length;
+	return block ? text.length : from;
+}
+function shownText(markdown) {
+	const text = markdown.replace(/\r\n?/g, "\n");
+	let out = "";
+	let at = 0;
+	const start = new RegExp(START);
+	for (let found = start.exec(text); found; found = start.exec(text)) {
+		const [token, fence] = found;
+		const from = found.index + token.length;
+		out += text.slice(at, found.index);
+		if (token.endsWith("<!--")) {
+			const close = text.indexOf("-->", from - 2);
+			const opens = found.index === 0 || text[found.index - 1] === "\n";
+			at = close !== -1 ? close + 3 : opens ? text.length : from;
+			if (close === -1 && !opens) out += token;
+		} else if (fence || token.includes("`")) {
+			at = codeEnd(text, from, fence ?? token, Boolean(fence));
+			out += text.slice(found.index, at);
+		} else {
+			DEFINITION.lastIndex = from;
+			const hidden = DEFINITION.exec(text);
+			at = hidden ? from + hidden[0].length : from + 1;
+			if (!hidden) out += text.slice(found.index, at);
+		}
+		start.lastIndex = at;
+	}
+	return withoutUnseen(out + text.slice(at));
+}
+// src/lib/github/pull-diff.ts
+function unquote(path) {
+	if (!path.startsWith("\"")) return path;
+	return path.slice(1, -1).replace(/\\(["\\])/g, "$1").replace(/\\t/g, "	").replace(/\\n/g, "\n");
+}
+function side(raw, prefix) {
+	const path = unquote(raw.trim());
+	if (path === "/dev/null") return null;
+	return path.startsWith(prefix) ? path.slice(2) : path;
+}
+const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
+function parseDiff(text) {
+	const files = [];
+	let file = null;
+	let hunk = null;
+	let from = null;
+	for (const line of text.split("\n")) {
+		if (line.startsWith("diff --git ")) {
+			const names = /^diff --git (?:"?a\/)(.+?)"? (?:"?b\/)(.+?)"?$/.exec(line);
+			file = {
+				path: names?.[2] ?? "",
+				status: "modified",
+				binary: false,
+				hunks: []
+			};
+			files.push(file);
+			hunk = null;
+			from = names?.[1] ?? null;
+			continue;
+		}
+		if (!file) continue;
+		if (hunk) {
+			const mark = line[0];
+			if (mark === " " || mark === "+" || mark === "-" || mark === "\\") {
+				hunk.lines.push(line);
+				continue;
+			}
+			hunk = null;
+		}
+		const header = HUNK.exec(line);
+		if (header) {
+			hunk = {
+				newStart: Number(header[1]),
+				newCount: header[2] === void 0 ? 1 : Number(header[2]),
+				lines: []
+			};
+			file.hunks.push(hunk);
+		} else if (line.startsWith("new file mode")) file.status = "added";
+		else if (line.startsWith("deleted file mode")) file.status = "removed";
+		else if (line.startsWith("rename from ")) {
+			file.status = "renamed";
+			file.previousPath = unquote(line.slice(12));
+		} else if (line.startsWith("rename to ")) file.path = unquote(line.slice(10));
+		else if (line.startsWith("Binary files ") || line === "GIT binary patch") file.binary = true;
+		else if (line.startsWith("--- ")) from = side(line.slice(4), "a/") ?? from;
+		else if (line.startsWith("+++ ")) {
+			const to = side(line.slice(4), "b/");
+			if (to) file.path = to;
+			else if (from) file.path = from;
+		}
+	}
+	return files.filter((f) => f.path !== "");
+}
+// src/lib/security/redact-diff.ts
+/**
+* A diff without the keys and passwords in it, for a model. Each side of a change is read as the
+* text it is, by its file's kind, as the files an agent gets are. A file that holds secrets keeps
+* only its name. Every line stays on its number.
+*/
+/** A hunk's lines, each with its mark. */
+function hunkWithout(lines, path) {
+	const out = [...lines];
+	for (const side of [" -", " +"]) {
+		const own = lines.flatMap((line, i) => line && side.includes(line[0]) ? [i] : []);
+		const text = own.map((i) => lines[i].slice(1)).join("\n");
+		const shown = require_run.redactSecrets(text, path, { keepLines: true });
+		if (shown === text) continue;
+		for (const [at, line] of shown.split("\n").entries()) {
+			const i = own[at];
+			if (line !== lines[i].slice(1)) out[i] = lines[i][0] + line;
+		}
+	}
+	return out;
+}
+function fileWithout(part) {
+	const lines = part.split("\n");
+	const starts = lines.flatMap((line, i) => line.startsWith("@@ ") ? [i] : []);
+	const [file] = starts.length > 0 ? parseDiff(part) : [];
+	if (!file) return part;
+	const head = lines.slice(0, starts[0]);
+	const { path, previousPath = path } = file;
+	if (require_run.isSecretPath(path) || require_run.isSecretPath(previousPath)) return [
+		...head,
+		"(It holds secrets, so its changes are not here.)",
+		""
+	].join("\n");
+	const hunks = starts.flatMap((start, i) => {
+		const [, place = "", above = ""] = /^(@@ .*? @@)(.*)$/.exec(lines[start]) ?? [];
+		return [place + require_run.redactSecrets(above, path), ...hunkWithout(lines.slice(start + 1, starts[i + 1]), path)];
+	});
+	return [...head, ...hunks].join("\n");
+}
+const redactDiff = (diff) => diff.split(/^(?=diff --git )/m).map(fileWithout).join("");
 // packages/aperture-bot/src/context.ts
+/**
+* The thread the task came from, as the agent reads it: the issue or pull
+* request, its recent comments and, on a pull request, its diff. People wrote
+* all of it, so the run passes it as context, never as rules (see BOT_RULES),
+* and only what the maintainer who asked can see of it (`shownText`), without
+* a key or a password someone put there.
+*/
 const CONTEXT_LIMITS = {
 	comments: 20,
 	commentChars: 2e3,
@@ -86,15 +248,16 @@ const CONTEXT_LIMITS = {
 	diff: 2e4
 };
 const clip$3 = (text, max) => text.length <= max ? text : `${text.slice(0, max)}\n… (cut at ${max} characters)`;
+const shown = (text, max) => clip$3(require_run.redactSecrets(shownText(text)).trim(), max);
 function threadContext(command, comments, diff) {
-	const parts = [`${command.isPull ? "Pull request" : "Issue"} #${command.number}: ${command.title}`, clip$3(command.body.trim(), 4e3)];
-	const shown = comments.filter((c) => (c.authorType !== "Bot" || c.id === command.follows) && c.id !== command.commentId).slice(-CONTEXT_LIMITS.comments);
-	if (shown.length > 0) {
+	const parts = [`${command.isPull ? "Pull request" : "Issue"} #${command.number}: ${require_run.redactSecrets(withoutUnseen(command.title))}`, shown(command.body, 4e3)];
+	const recent = comments.filter((c) => (c.authorType !== "Bot" || c.id === command.follows) && c.id !== command.commentId).slice(-CONTEXT_LIMITS.comments);
+	if (recent.length > 0) {
 		parts.push("Comments, oldest first:");
-		for (const c of shown) parts.push(c.id === command.follows ? `Aperture Bot (the reply this follows): ${clip$3(c.body.replace(/<!-- aperture-bot [\s\S]*?-->/g, "").trim(), CONTEXT_LIMITS.commentChars)}` : `@${c.author}: ${clip$3(c.body.trim(), CONTEXT_LIMITS.commentChars)}`);
+		for (const c of recent) parts.push(`${c.id === command.follows ? "Aperture Bot (the reply this follows)" : `@${c.author}`}: ${shown(c.body, CONTEXT_LIMITS.commentChars)}`);
 	}
 	let text = clip$3(parts.filter(Boolean).join("\n\n"), CONTEXT_LIMITS.total);
-	if (diff) text += `\n\nThe pull request's diff:\n${clip$3(diff, CONTEXT_LIMITS.diff)}`;
+	if (diff) text += `\n\nThe pull request's diff:\n${clip$3(redactDiff(diff), CONTEXT_LIMITS.diff)}`;
 	return text;
 }
 // packages/aperture-bot/src/quiet.ts
@@ -138,9 +301,9 @@ function notesFrom(pull, reviews, lines) {
 	});
 	return [...reviews.map((r) => note(r, "review")), ...lines.map((r) => note(r, "line"))];
 }
-/** The words of a note, on one line: no quotes of others, no HTML comments. */
+/** The words of a note, on one line: no quotes of others, nothing that GitHub does not show. */
 function cleaned(body) {
-	return body.replace(/<!--[\s\S]*?-->/g, "").split("\n").filter((line) => !line.trimStart().startsWith(">")).join(" ").replace(/\s+/g, " ").trim();
+	return shownText(body).split("\n").filter((line) => !line.trimStart().startsWith(">")).join(" ").replace(/\s+/g, " ").trim();
 }
 /**
 * The notes worth keeping in mind, newest first, each once: at most
@@ -801,6 +964,19 @@ function askerOf(summary, comments) {
 	if (summary.via === "label" || summary.via === "pull" || summary.via === "tick") return summary.by ?? null;
 	return null;
 }
+/**
+* Someone wrote on the thread after the comment that woke the bot, and it was
+* not another request. The bot stays quiet: the thread is already answered.
+*/
+function someoneAnswered(comments, askedId) {
+	const at = comments.findIndex((c) => c.id === askedId);
+	if (at < 0) return false;
+	return comments.slice(at + 1).some((c) => {
+		if (c.authorType === "Bot") return false;
+		const text = c.body.trim();
+		return text.length > 0 && !text.startsWith("/aperture");
+	});
+}
 // packages/aperture-bot/src/github.ts
 /**
 * The few GitHub REST calls the bot makes, over plain fetch with the
@@ -885,7 +1061,8 @@ var GitHub = class {
 			id: c.id,
 			author: c.user?.login ?? "someone",
 			authorType: c.user?.type ?? "User",
-			body: c.body ?? ""
+			body: c.body ?? "",
+			...c.created_at ? { createdAt: c.created_at } : {}
 		}));
 	}
 	async pull(number) {
@@ -1134,7 +1311,7 @@ function ideaToDo(next) {
 }
 const dayWord = (n) => n === 1 ? "1 day" : `${n} days`;
 /** An issue's title as the brief shows it: anyone wrote it, so its @mentions stay quiet. */
-const title = (t) => quiet(t.title.replace(/\s+/g, " ").trim().slice(0, 120));
+const title = (t) => quiet(withoutUnseen(t.title).replace(/\s+/g, " ").trim().slice(0, 120));
 /** Oldest first: what has waited longest comes first. */
 function byAge(list, now) {
 	return [...list].sort((a, b) => (days(b.updatedAt, now) ?? 0) - (days(a.updatedAt, now) ?? 0));
@@ -1545,7 +1722,7 @@ async function reviewChanges(options, deps = {}) {
 		description: file.oldText === "" ? "New file" : file.newText === "" ? "Deleted" : "Changed",
 		status: "pending"
 	}));
-	const intent = [options.title.trim(), options.body.trim().slice(0, 2e3)].filter(Boolean).join("\n\n");
+	const intent = [require_run.redactSecrets(withoutUnseen(options.title)).trim(), require_run.redactSecrets(shownText(options.body)).trim().slice(0, 2e3)].filter(Boolean).join("\n\n");
 	const out = await require_run.runLoop({
 		mode: "composer",
 		role: "review",
@@ -1980,6 +2157,10 @@ function checksTable(result) {
 		...rows.map((row) => `| ${MARK[row.status] ?? "?"} | ${cell(row.label)} | ${cell(row.detail)} |`)
 	];
 }
+/** The edits the bot does not make: whoever merges the rest has to know they are missing. */
+function notWritten(result) {
+	return result.refused.map((r) => `Refused to write \`${r.path}\`: ${r.reason}.`);
+}
 function plan(result) {
 	return result.plan.length > 0 ? ["**Plan**", ...result.plan.map((s) => `- ${quiet(s.content)}`)] : [];
 }
@@ -2058,7 +2239,7 @@ function pullBody(command, result, runUrl, where, lessons = 0) {
 		`**Aperture Agent Check**: ${result.check?.verdict === "clear" ? "nothing red" : "red"}.`,
 		"",
 		...checksTable(result)
-	], agentSaid(result), skillsLine(result.skills), lessons > 0 ? [`Kept in mind ${lessons === 1 ? "1 note" : `${lessons} notes`} from your reviews of its earlier pull requests.`] : [], [footer(result, runUrl, where)]);
+	], notWritten(result), agentSaid(result), skillsLine(result.skills), lessons > 0 ? [`Kept in mind ${lessons === 1 ? "1 note" : `${lessons} notes`} from your reviews of its earlier pull requests.`] : [], [footer(result, runUrl, where)]);
 }
 /** While the bot works: the comment it edits as it goes, and at the end into its reply. */
 function workingReply(progress, ctx) {
@@ -2075,7 +2256,7 @@ function workingReply(progress, ctx) {
 function doneReply(result, link, ctx) {
 	const files = result.written.map((p) => `\`${p}\``).join(", ");
 	const text = link.what === "pull" ? `Opened ${link.url}, changing ${files}. Aperture Agent Check found nothing red.` : `Pushed ${link.url} to this pull request, changing ${files}. Aperture Agent Check found nothing red.`;
-	return join$2([text], plan(result), skillsLine(result.skills), nextList(result.next), [footer(result, ctx.run, ctx.tests)], [summaryMarker(resultSummary(result, ctx, link))]);
+	return join$2([text], plan(result), notWritten(result), skillsLine(result.skills), nextList(result.next), [footer(result, ctx.run, ctx.tests)], [summaryMarker(resultSummary(result, ctx, link))]);
 }
 const OUTCOME = {
 	red: "I made a change, but Aperture Agent Check is still red after my fixes, so I did not push it.",
@@ -2085,7 +2266,7 @@ const OUTCOME = {
 /** On the thread, when nothing was published. */
 function notDoneReply(result, diff, ctx) {
 	const outcome = result.outcome === "clear" ? "no-change" : result.outcome;
-	return join$2([OUTCOME[outcome]], result.error ? [`> ${quiet(result.error)}`] : [], checksTable(result), result.refused.map((r) => `Refused to write \`${r.path}\`: ${r.reason}.`), diff ? [
+	return join$2([OUTCOME[outcome]], result.error ? [`> ${quiet(result.error)}`] : [], checksTable(result), notWritten(result), diff ? [
 		"<details><summary>The change I did not push</summary>",
 		"",
 		"```diff",
@@ -2298,6 +2479,18 @@ function jobFrom(scheduled) {
 }
 /** The task a look-over's summary carries, as the Bot page shows it. */
 const LOOK_TASK = "Look the repository over and suggest what to do next.";
+/**
+* The look-over's task. When the last one was posted within fifteen minutes,
+* this run continues from it instead of starting over.
+*/
+function continueLook(task, last, now) {
+	if (!last) return task;
+	const at = Date.parse(last.at);
+	if (!Number.isFinite(at) || now - at > 9e5 || now < at) return task;
+	const said = shownText(last.body).replace(/\s+/g, " ").trim().slice(0, 800);
+	if (!said) return task;
+	return `${task}\n\nContinue from the last look-over, posted moments ago. Do not start over.\n\n${said}`;
+}
 function jobTitle(job, branch) {
 	if (job.kind === "fix-ci") return `Aperture Bot: fix what is red on ${branch}`;
 	if (job.kind === "look-over") return "Aperture Bot: looking things over";
@@ -2348,8 +2541,16 @@ async function planJob(gh, job, repo) {
 		const waiting = (await gh.openPulls()).find((p) => p.headRef.startsWith(`aperture/${existing.number}-`));
 		if (waiting) return { skip: `a pull request for #${existing.number} is waiting for review: ${waiting.url}` };
 	}
+	const number = existing?.number ?? await gh.createIssue(title, body);
+	if (existing && job.kind === "look-over") {
+		const last = (await gh.comments(existing.number)).filter((c) => c.authorType === "Bot" && c.createdAt).at(-1);
+		if (last?.createdAt) task = continueLook(task, {
+			body: last.body,
+			at: last.createdAt
+		}, Date.now());
+	}
 	return { command: {
-		number: existing?.number ?? await gh.createIssue(title, body),
+		number,
 		isPull: false,
 		title,
 		body,
@@ -2981,6 +3182,7 @@ function install(cwd, mode, log) {
 		"--no-fund"
 	], {
 		cwd,
+		env: require_run.stepEnv(process.env),
 		encoding: "utf8",
 		stdio: [
 			"ignore",
@@ -3135,6 +3337,9 @@ async function runAction(env, deps = {}) {
 			log(`Aperture Bot: the ticked suggestion is in a comment by @${postedBy}, who cannot write; it is not a task.`);
 			setOutput(env, { outcome: "ignored" });
 			return 0;
+		}
+		if (command.commentId !== null && !command.check && !command.review && !command.ticked) {
+			if (someoneAnswered(await gh.comments(command.number), command.commentId)) return ignore(`someone already answered on #${command.number}.`);
 		}
 		if (command.commentId !== null) await gh.react(command.commentId, "eyes").catch(() => void 0);
 	} else {
