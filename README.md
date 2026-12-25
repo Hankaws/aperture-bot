@@ -257,5 +257,3 @@ Outputs: `outcome` (`clear`, `red`, `stopped`, `no-change`, `declined`, `ignored
 ## Source
 
 Built from [`packages/aperture-bot`](https://github.com/Hankaws/aperture/tree/main/packages/aperture-bot) in Hankaws/aperture. MIT.
-
-A line to be replaced by the build.
