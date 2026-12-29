@@ -1,6 +1,7 @@
-const require_pinned_fetch_server = require("./pinned-fetch.server-C7VNhsWX.cjs");
-const require_run = require("./run-DhjIzISR.cjs");
+Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 let node_dns_promises = require("node:dns/promises");
+const require_pinned_fetch_server = require("./pinned-fetch.server-CzeqFNKp.cjs");
+const require_run = require("./run-Bmej7WZ7.cjs");
 // src/lib/agent/custom-endpoint.server.ts
 /**
 * Resolves the host and refuses a public name that points at a private address.

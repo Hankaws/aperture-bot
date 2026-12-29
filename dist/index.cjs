@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-const require_run = require("./run-DhjIzISR.cjs");
 let node_fs = require("node:fs");
 let node_path = require("node:path");
+const require_run = require("./run-Bmej7WZ7.cjs");
 // packages/aperture-bot/src/main.ts
 /**
 * Aperture Bot from a terminal: `aperture-bot run --task "…"`: one task on the checkout in the current

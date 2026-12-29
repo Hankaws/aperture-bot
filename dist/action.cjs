@@ -1,8 +1,8 @@
-const require_run = require("./run-DhjIzISR.cjs");
+let node_child_process = require("node:child_process");
 let node_fs = require("node:fs");
 let node_path = require("node:path");
+const require_run = require("./run-Bmej7WZ7.cjs");
 let node_crypto = require("node:crypto");
-let node_child_process = require("node:child_process");
 // packages/aperture-bot/src/answer.ts
 const MAX_ANSWER = 6e3;
 /** "Next:" on a line of its own (bold or a heading too), or "Next: none" when there is nothing. */
@@ -673,8 +673,8 @@ function phaseLine(summary) {
 }
 /** The diff a reply shows in its "The change I did not push" block, if it has one. */
 function unpushedDiff(body) {
-	const match = /<summary>The change I did not push<\/summary>\s*```diff\n([\s\S]*?)\n```/.exec(body);
-	return match ? match[1] : null;
+	const match = /<summary>The change I did not push<\/summary>\s*(`{3,})diff\n([\s\S]*?)\n\1(?:\s|$)/.exec(body);
+	return match ? match[2] : null;
 }
 // packages/aperture-bot/src/event.ts
 /**
@@ -721,7 +721,9 @@ function isCheck$1(task) {
 function isReview(task) {
 	return /^review[.!]?$/i.test(task.trim().split("\n")[0].trim());
 }
-function parseEvent(name, payload, trigger = DEFAULT_TRIGGER, label = DEFAULT_LABEL, follow = false) {
+function parseEvent(name, payload, trigger = DEFAULT_TRIGGER, label = DEFAULT_LABEL, 
+/** `follow-threads`: a comment without the trigger may follow one of the bot's replies. */
+follow = false) {
 	if (name === "schedule" || name === "workflow_dispatch") return { scheduled: true };
 	if (name === "issues") return payload?.action === "opened" ? opened(payload) : labelled(payload, label);
 	if (name === "pull_request") return pushed(payload);
@@ -1350,7 +1352,11 @@ function threads(list, now) {
 * things stand, and up to five ideas from the code itself. The repository's
 * state and its TODO lines go in as data.
 */
-function briefQuestion(view, todos, declined = [], lately = {
+function briefQuestion(view, todos, 
+/** What the maintainer turned down lately (`declinedIdeas`): never offered again. */
+declined = [], 
+/** What the maintainer took lately (`taste.ts`): ideas like those are offered first. */
+lately = {
 	taste: [],
 	liked: []
 }) {
@@ -1943,7 +1949,7 @@ function pullFiles(cwd, number, baseRef) {
 * `path:line: text`, for the daily brief to weigh. None, or no git: empty.
 */
 function todoLines(cwd, max = 20) {
-	let out = "";
+	let out;
 	try {
 		out = require_run.git([
 			"grep",
@@ -1960,6 +1966,12 @@ function todoLines(cwd, max = 20) {
 		return [];
 	}
 	return out.split("\n").filter(Boolean).slice(0, max).map((line) => line.length > 200 ? `${line.slice(0, 199)}…` : line.trim());
+}
+// src/lib/bot/attachments.ts
+/** A fence longer than any run of backticks in the text, so the file cannot close it early. */
+function fenceFor(text) {
+	const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+	return "`".repeat(longest + 1);
 }
 // src/lib/workspace/skill-draft.ts
 /** Steps and example files a draft lists at most. */
@@ -2116,7 +2128,6 @@ const MARK = {
 	warn: "!",
 	skip: "–"
 };
-const cell = (text) => quiet(text).replace(/\|/g, "\\|").replace(/\n/g, " ");
 const firstLine = (text) => text.split("\n")[0].trim();
 const SITE = "https://aperturesais.grok.me";
 /** How the asking reads in a commit or a pull request: who asked, and how. */
@@ -2154,7 +2165,7 @@ function checksTable(result) {
 	return [
 		"| | Check | Result |",
 		"|---|---|---|",
-		...rows.map((row) => `| ${MARK[row.status] ?? "?"} | ${cell(row.label)} | ${cell(row.detail)} |`)
+		...rows.map((row) => `| ${MARK[row.status] ?? "?"} | ${require_run.asCell(row.label)} | ${require_run.asCell(row.detail)} |`)
 	];
 }
 /** The edits the bot does not make: whoever merges the rest has to know they are missing. */
@@ -2230,7 +2241,9 @@ const join$2 = (...blocks) => blocks.filter((b) => b.length > 0).map((b) => b.jo
 function commitMessage(command, result) {
 	return join$2([titleFor(command)], [`${askedBy(command)}. Checked by Aperture Agent Check.`], result.plan.length > 0 ? result.plan.map((s) => `- ${s.content}`) : []);
 }
-function pullBody(command, result, runUrl, where, lessons = 0) {
+function pullBody(command, result, runUrl, where, 
+/** Notes from reviews of its earlier pull requests it kept in mind (`lessons.ts`). */
+lessons = 0) {
 	return join$2([
 		`${askedBy(command)}:`,
 		"",
@@ -2269,9 +2282,9 @@ function notDoneReply(result, diff, ctx) {
 	return join$2([OUTCOME[outcome]], result.error ? [`> ${quiet(result.error)}`] : [], checksTable(result), notWritten(result), diff ? [
 		"<details><summary>The change I did not push</summary>",
 		"",
-		"```diff",
+		`${fenceFor(diff)}diff`,
 		diff,
-		"```",
+		fenceFor(diff),
 		"",
 		"</details>"
 	] : [], agentSaid(result), nextList(result.next), [footer(result, ctx.run, ctx.tests)], [summaryMarker(resultSummary(result, ctx))]);
@@ -2838,7 +2851,7 @@ function skillOffer(repo, done, earlier, skills, now = /* @__PURE__ */ new Date(
 		replyUrl: null,
 		updatedAt: done.at,
 		diff: null
-	}, ...earlier.filter((t) => (t.summary?.link?.url ?? t.replyUrl ?? t.askedUrl) !== done.url)], now, Infinity).find((s) => s.tasks.some((t) => t.url === done.url)) ?? null;
+	}, ...earlier.filter((t) => (t.summary?.link?.url ?? t.replyUrl ?? t.askedUrl) !== done.url)], now, 1e400).find((s) => s.tasks.some((t) => t.url === done.url)) ?? null;
 }
 /**
 * The draft for a skill a reply offered, rebuilt from the recent tasks when
@@ -2846,7 +2859,7 @@ function skillOffer(repo, done, earlier, skills, now = /* @__PURE__ */ new Date(
 * name, or they are older than the bot looks back).
 */
 function draftFor(repo, path, earlier, skills, now = /* @__PURE__ */ new Date()) {
-	return skillSuggestions(repo, skills, earlier, now, Infinity).find((s) => s.path === path) ?? null;
+	return skillSuggestions(repo, skills, earlier, now, 1e400).find((s) => s.path === path) ?? null;
 }
 /**
 * The run a ticked "save as skill" box starts: the instruction, and the draft

@@ -1,4 +1,36 @@
-const require_guards = require("./guards-BeRrOZE-.cjs");
+// \0rolldown/runtime.js
+var __create = Object.create;
+var __defProp$1 = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
+var __exportAll = (all, flags) => {
+	let target = Object.setPrototypeOf({}, null);
+	for (var name in all) __defProp$1(target, name, {
+		get: all[name],
+		enumerable: true
+	});
+	if (!(flags & 1)) __defProp$1(target, Symbol.toStringTag, { value: "Module" });
+	return flags & 2 ? target : Object.preventExtensions(target);
+};
+var __copyProps = (to, from, except, desc) => {
+	if (from && typeof from === "object" || typeof from === "function") {
+		for (let key of __getOwnPropNames(from)) if (!__hasOwnProp.call(to, key) && key !== except) {
+			desc = __getOwnPropDesc(from, key);
+			__defProp$1(to, key, {
+				get: desc && desc.get && !desc.configurable ? desc.get : () => from[key],
+				enumerable: !desc || desc.enumerable
+			});
+		}
+	}
+	return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(isNodeMode || !mod || !mod.__esModule || !__hasOwnProp.call(mod, "default") ? __defProp$1(target, "default", {
+	value: mod,
+	enumerable: true
+}) : target, mod));
 let node_fs = require("node:fs");
 let node_path = require("node:path");
 let node_crypto = require("node:crypto");
@@ -112,7 +144,31 @@ a tree node to indicate that parts of its content are
 represented by another tree.
 */
 var MountedTree = class {
-	constructor(tree, overlay, parser, bracketed = false) {
+	constructor(
+	/**
+	The inner tree.
+	*/
+	tree, 
+	/**
+	If this is null, this tree replaces the entire node (it will
+	be included in the regular iteration instead of its host
+	node). If not, only the given ranges are considered to be
+	covered by this tree. This is used for trees that are mixed in
+	a way that isn't strictly hierarchical. Such mounted trees are
+	only entered by [`resolveInner`](#common.Tree.resolveInner)
+	and [`enter`](#common.SyntaxNode.enter).
+	*/
+	overlay, 
+	/**
+	The parser used to create this subtree.
+	*/
+	parser, 
+	/**
+	[Indicates](#common.IterMode.EnterBracketed) that the nested
+	content is delineated with some kind
+	of bracket token.
+	*/
+	bracketed = false) {
 		this.tree = tree;
 		this.overlay = overlay;
 		this.parser = parser;
@@ -133,7 +189,27 @@ var NodeType = class NodeType {
 	/**
 	@internal
 	*/
-	constructor(name, props, id, flags = 0) {
+	constructor(
+	/**
+	The name of the node type. Not necessarily unique, but if the
+	grammar was written properly, different node types with the
+	same name within a node set should play the same semantic
+	role.
+	*/
+	name, 
+	/**
+	@internal
+	*/
+	props, 
+	/**
+	The id of this node in its set. Corresponds to the term ids
+	used in the parser.
+	*/
+	id, 
+	/**
+	@internal
+	*/
+	flags = 0) {
 		this.name = name;
 		this.props = props;
 		this.id = id;
@@ -236,7 +312,11 @@ var NodeSet = class NodeSet {
 	Create a set with the given types. The `id` property of each
 	type should correspond to its position within the array.
 	*/
-	constructor(types) {
+	constructor(
+	/**
+	The node types in this set, by id.
+	*/
+	types) {
 		this.types = types;
 		for (let i = 0; i < types.length; i++) if (types[i].id != i) throw new RangeError("Node type ids should correspond to array positions when creating a node set");
 	}
@@ -263,8 +343,7 @@ var NodeSet = class NodeSet {
 		return new NodeSet(newTypes);
 	}
 };
-const CachedNode = /* @__PURE__ */ new WeakMap();
-const CachedInnerNode = /* @__PURE__ */ new WeakMap();
+const CachedNode = /* @__PURE__ */ new WeakMap(), CachedInnerNode = /* @__PURE__ */ new WeakMap();
 /**
 Options that control iteration. Can be combined with the `|`
 operator to enable multiple ones.
@@ -324,7 +403,28 @@ var Tree = class Tree {
 	/**
 	Construct a new tree. See also [`Tree.build`](#common.Tree^build).
 	*/
-	constructor(type, children, positions, length, props) {
+	constructor(
+	/**
+	The type of the top node.
+	*/
+	type, 
+	/**
+	This node's child nodes.
+	*/
+	children, 
+	/**
+	The positions (offsets relative to the start of this tree) of
+	the children.
+	*/
+	positions, 
+	/**
+	The total length of this tree
+	*/
+	length, 
+	/**
+	Per-node [node props](#common.NodeProp) to associate with this node.
+	*/
+	props) {
 		this.type = type;
 		this.children = children;
 		this.positions = positions;
@@ -516,7 +616,19 @@ var TreeBuffer = class TreeBuffer {
 	/**
 	Create a tree buffer.
 	*/
-	constructor(buffer, length, set) {
+	constructor(
+	/**
+	The buffer's content.
+	*/
+	buffer, 
+	/**
+	The total length of the group of nodes in the buffer.
+	*/
+	length, 
+	/**
+	The node set used in this buffer.
+	*/
+	set) {
 		this.buffer = buffer;
 		this.length = length;
 		this.set = set;
@@ -1177,7 +1289,6 @@ function buildTree(data) {
 	let contextHash = 0, lookAhead = 0;
 	function takeNode(parentStart, minPos, children, positions, inRepeat, depth) {
 		let { id, start, end, size } = cursor;
-		let lookAheadAtStart = lookAhead, contextAtStart = contextHash;
 		if (size < 0) {
 			cursor.next();
 			if (size == -1) {
@@ -1202,25 +1313,35 @@ function buildTree(data) {
 			node = new TreeBuffer(data, end - buffer.start, nodeSet);
 			startPos = buffer.start - parentStart;
 		} else {
+			let lookAheadAtStart = lookAhead, contextAtStart = contextHash;
 			let endPos = cursor.pos - size;
 			cursor.next();
 			let localChildren = [], localPositions = [];
 			let localInRepeat = id >= minRepeatType ? id : -1;
-			let lastGroup = 0, lastEnd = end;
+			let lastGroup = 0, lastEnd = end, groupLookAhead = lookAheadAtStart;
 			while (cursor.pos > endPos) if (localInRepeat >= 0 && cursor.id == localInRepeat && cursor.size >= 0) {
 				if (cursor.end <= lastEnd - maxBufferLength) {
-					makeRepeatLeaf(localChildren, localPositions, start, lastGroup, cursor.end, lastEnd, localInRepeat, lookAheadAtStart, contextAtStart);
+					makeRepeatLeaf(localChildren, localPositions, start, lastGroup, cursor.end, lastEnd, localInRepeat, groupLookAhead, contextHash);
 					lastGroup = localChildren.length;
 					lastEnd = cursor.end;
+					groupLookAhead = lookAhead;
 				}
 				cursor.next();
 			} else if (depth > 2500) takeFlatNode(start, endPos, localChildren, localPositions);
-			else takeNode(start, endPos, localChildren, localPositions, localInRepeat, depth + 1);
-			if (localInRepeat >= 0 && lastGroup > 0 && lastGroup < localChildren.length) makeRepeatLeaf(localChildren, localPositions, start, lastGroup, start, lastEnd, localInRepeat, lookAheadAtStart, contextAtStart);
+			else {
+				if (localInRepeat >= 0 && cursor.size == -1 && reused[cursor.id].type == nodeSet.types[localInRepeat]) {
+					if (lastGroup < localChildren.length) makeRepeatLeaf(localChildren, localPositions, start, lastGroup, cursor.end, lastEnd, localInRepeat, groupLookAhead, contextHash);
+					lastGroup = localChildren.length + 1;
+					lastEnd = cursor.start;
+					groupLookAhead = lookAhead;
+				}
+				takeNode(start, endPos, localChildren, localPositions, localInRepeat, depth + 1);
+			}
+			if (localInRepeat >= 0 && lastGroup > 0 && lastGroup < localChildren.length) makeRepeatLeaf(localChildren, localPositions, start, lastGroup, start, lastEnd, localInRepeat, groupLookAhead, contextHash);
 			localChildren.reverse();
 			localPositions.reverse();
 			if (localInRepeat > -1 && lastGroup > 0) {
-				let make = makeBalanced(type, contextAtStart);
+				let make = makeBalanced(type);
 				node = balanceRange(type, localChildren, localPositions, 0, localChildren.length, 0, end - start, make, make);
 			} else node = makeTree(type, localChildren, localPositions, end - start, lookAheadAtStart - end, contextAtStart);
 		}
@@ -1254,12 +1375,18 @@ function buildTree(data) {
 			positions.push(start - parentStart);
 		}
 	}
-	function makeBalanced(type, contextHash) {
+	function makeBalanced(type) {
 		return (children, positions, length) => {
+			var _a;
 			let lookAhead = 0, lastI = children.length - 1, last, lookAheadProp;
 			if (lastI >= 0 && (last = children[lastI]) instanceof Tree) {
 				if (!lastI && last.type == type && last.length == length) return last;
-				if (lookAheadProp = last.prop(NodeProp.lookAhead)) lookAhead = positions[lastI] + last.length + lookAheadProp;
+				if (lookAheadProp = last.prop(NodeProp.lookAhead)) lookAhead = positions[lastI] + last.length + lookAheadProp - length;
+			}
+			let contextHash = 0;
+			for (let i = 0; i < children.length; i++) if (children[i] instanceof Tree) {
+				contextHash = (_a = children[i].prop(NodeProp.contextHash)) !== null && _a !== void 0 ? _a : 0;
+				break;
 			}
 			return makeTree(type, children, positions, length, lookAhead, contextHash);
 		};
@@ -1455,7 +1582,54 @@ var Stack = class Stack {
 	/**
 	@internal
 	*/
-	constructor(p, stack, state, reducePos, pos, score, buffer, bufferBase, curContext, lookAhead = 0, parent) {
+	constructor(
+	/**
+	The parse that this stack is part of @internal
+	*/
+	p, 
+	/**
+	Holds state, input pos, buffer index triplets for all but the
+	top state @internal
+	*/
+	stack, 
+	/**
+	The current parse state @internal
+	*/
+	state, 
+	/**
+	@internal
+	*/
+	reducePos, 
+	/**
+	The input position up to which this stack has parsed.
+	*/
+	pos, 
+	/**
+	The dynamic score of the stack, including dynamic precedence
+	and error-recovery penalties
+	@internal
+	*/
+	score, 
+	/**
+	@internal
+	*/
+	buffer, 
+	/**
+	@internal
+	*/
+	bufferBase, 
+	/**
+	@internal
+	*/
+	curContext, 
+	/**
+	@internal
+	*/
+	lookAhead = 0, 
+	/**
+	@internal
+	*/
+	parent) {
 		this.p = p;
 		this.stack = stack;
 		this.state = state;
@@ -1942,7 +2116,15 @@ var InputStream = class {
 	/**
 	@internal
 	*/
-	constructor(input, ranges) {
+	constructor(
+	/**
+	@internal
+	*/
+	input, 
+	/**
+	@internal
+	*/
+	ranges) {
 		this.input = input;
 		this.ranges = ranges;
 		/**
@@ -2193,7 +2375,11 @@ var ExternalTokenizer = class {
 	[`acceptToken`](#lr.InputStream.acceptToken) when it finds
 	one.
 	*/
-	constructor(token, options = {}) {
+	constructor(
+	/**
+	@internal
+	*/
+	token, options = {}) {
 		this.token = token;
 		this.contextual = !!options.contextual;
 		this.fallback = !!options.fallback;
@@ -2959,7 +3145,25 @@ var Tag = class Tag {
 	/**
 	@internal
 	*/
-	constructor(name, set, base, modified) {
+	constructor(
+	/**
+	The optional name of the base tag @internal
+	*/
+	name, 
+	/**
+	The set of this tag and all its parent tags, starting with
+	this one itself and sorted in order of decreasing specificity.
+	*/
+	set, 
+	/**
+	The base unmodified tag that this one is based on, if it's
+	modified @internal
+	*/
+	base, 
+	/**
+	The modifiers applied to this.base @internal
+	*/
+	modified) {
 		this.name = name;
 		this.set = set;
 		this.base = base;
@@ -3115,7 +3319,7 @@ function styleTags(spec) {
 const ruleNodeProp = new NodeProp({ combine(a, b) {
 	let cur, root, take;
 	while (a || b) {
-		if (!a || b && a.depth >= b.depth) {
+		if (!a || b && a.depth <= b.depth) {
 			take = b;
 			b = b.next;
 		} else {
@@ -3182,20 +3386,7 @@ function tagHighlighter(tags, options) {
 	};
 }
 const t = Tag.define;
-const comment = t();
-const name = t();
-const typeName = t(name);
-const propertyName = t(name);
-const literal = t();
-const string$1 = t(literal);
-const number$2 = t(literal);
-const content = t();
-const heading = t(content);
-const keyword = t();
-const operator = t();
-const punctuation = t();
-const bracket = t(punctuation);
-const meta = t();
+const comment = t(), name = t(), typeName = t(name), propertyName = t(name), literal = t(), string$1 = t(literal), number$2 = t(literal), content = t(), heading = t(content), keyword = t(), operator = t(), punctuation = t(), bracket = t(punctuation), meta = t();
 /**
 The default set of highlighting [tags](#highlight.Tag).
 
@@ -3204,7 +3395,7 @@ and necessarily incomplete. A full ontology of syntactic
 constructs would fill a stack of books, and be impractical to
 write themes for. So try to make do with this set. If all else
 fails, [open an
-issue](https://github.com/codemirror/codemirror.next) to propose a
+issue](https://code.haverbeke.berlin/codemirror/dev/issues) to propose a
 new tag, or [define](#highlight.Tag^define) a local custom tag for
 your use case.
 
@@ -3713,18 +3904,7 @@ tagHighlighter([
 	}
 ]);
 // node_modules/@lezer/javascript/dist/index.js
-const noSemi = 316;
-const noSemiType = 317;
-const incdec = 1;
-const incdecPrefix = 2;
-const questionDot = 3;
-const JSXStartTag = 4;
-const insertSemi = 318;
-const spaces = 320;
-const newline = 321;
-const LineComment = 5;
-const BlockComment = 6;
-const Dialect_jsx = 0;
+const noSemi = 317, noSemiType = 318, incdec = 1, incdecPrefix = 2, questionDot = 3, JSXStartTag = 4, insertSemi = 319, spaces = 321, newline = 322, LineComment = 5, BlockComment = 6, Dialect_jsx = 0;
 const space = [
 	9,
 	10,
@@ -3752,17 +3932,7 @@ const space = [
 	8287,
 	12288
 ];
-const braceR = 125;
-const semicolon = 59;
-const slash = 47;
-const star = 42;
-const plus = 43;
-const minus = 45;
-const lt = 60;
-const comma = 44;
-const question = 63;
-const dot = 46;
-const bracketL = 91;
+const braceR = 125, semicolon = 59, slash = 47, star = 42, plus = 43, minus = 45, lt = 60, comma = 44, question = 63, dot = 46, bracketL = 91;
 const trackNewline = new ContextTracker({
 	start: false,
 	shift(context, term) {
@@ -3919,48 +4089,48 @@ const spec_identifier = {
 	yield: 163,
 	await: 167,
 	class: 172,
-	public: 235,
-	private: 235,
-	protected: 235,
-	readonly: 237,
-	instanceof: 256,
-	satisfies: 259,
-	import: 292,
-	keyof: 349,
-	unique: 353,
-	infer: 359,
-	asserts: 395,
-	is: 397,
-	abstract: 417,
-	implements: 419,
-	type: 421,
-	let: 424,
-	var: 426,
-	using: 429,
-	interface: 435,
-	enum: 439,
-	namespace: 445,
-	module: 447,
-	declare: 451,
-	global: 455,
-	defer: 471,
-	for: 476,
-	of: 485,
-	while: 488,
-	with: 492,
-	do: 496,
-	if: 500,
-	else: 502,
-	switch: 506,
-	case: 512,
-	try: 518,
-	catch: 522,
-	finally: 526,
-	return: 530,
-	throw: 534,
-	break: 538,
-	continue: 542,
-	debugger: 546
+	public: 237,
+	private: 237,
+	protected: 237,
+	readonly: 239,
+	instanceof: 258,
+	satisfies: 261,
+	import: 294,
+	keyof: 351,
+	unique: 355,
+	infer: 361,
+	asserts: 397,
+	is: 399,
+	abstract: 419,
+	implements: 421,
+	type: 423,
+	let: 426,
+	var: 428,
+	using: 431,
+	interface: 437,
+	enum: 441,
+	namespace: 447,
+	module: 449,
+	declare: 453,
+	global: 457,
+	defer: 473,
+	for: 478,
+	of: 487,
+	while: 490,
+	with: 494,
+	do: 498,
+	if: 502,
+	else: 504,
+	switch: 508,
+	case: 514,
+	try: 520,
+	catch: 524,
+	finally: 528,
+	return: 532,
+	throw: 536,
+	break: 540,
+	continue: 544,
+	debugger: 548
 };
 const spec_word = {
 	__proto__: null,
@@ -3976,7 +4146,7 @@ const spec_word = {
 	override: 203,
 	readonly: 209,
 	accessor: 211,
-	new: 401
+	new: 403
 };
 const spec_LessThan = {
 	__proto__: null,
@@ -3984,11 +4154,11 @@ const spec_LessThan = {
 };
 const parser = LRParser.deserialize({
 	version: 14,
-	states: "$F|Q%TQlOOO%[QlOOO'_QpOOP(lO`OOO*zQ!0MxO'#CiO+RO#tO'#CjO+aO&jO'#CjO+oO#@ItO'#DaO.QQlO'#DgO.bQlO'#DrO%[QlO'#DzO0fQlO'#ESOOQ!0Lf'#E['#E[O1PQ`O'#EXOOQO'#Ep'#EpOOQO'#Il'#IlO1XQ`O'#GsO1dQ`O'#EoO1iQ`O'#EoO3hQ!0MxO'#JrO6[Q!0MxO'#JsO6uQ`O'#F]O6zQ,UO'#FtOOQ!0Lf'#Ff'#FfO7VO7dO'#FfO9XQMhO'#F|O9`Q`O'#F{OOQ!0Lf'#Js'#JsOOQ!0Lb'#Jr'#JrO9eQ`O'#GwOOQ['#K_'#K_O9pQ`O'#IYO9uQ!0LrO'#IZOOQ['#J`'#J`OOQ['#I_'#I_Q`QlOOQ`QlOOO9}Q!L^O'#DvO:UQlO'#EOO:]QlO'#EQO9kQ`O'#GsO:dQMhO'#CoO:rQ`O'#EnO:}Q`O'#EyO;hQMhO'#FeO;xQ`O'#GsOOQO'#K`'#K`O;}Q`O'#K`O<]Q`O'#G{O<]Q`O'#G|O<]Q`O'#HOO9kQ`O'#HRO=SQ`O'#HUO>kQ`O'#CeO>{Q`O'#HcO?TQ`O'#HiO?TQ`O'#HkO`QlO'#HmO?TQ`O'#HoO?TQ`O'#HrO?YQ`O'#HxO?_Q!0LsO'#IOO%[QlO'#IQO?jQ!0LsO'#ISO?uQ!0LsO'#IUO9uQ!0LrO'#IWO@QQ!0MxO'#CiOASQpO'#DlQOQ`OOO%[QlO'#EQOAjQ`O'#ETO:dQMhO'#EnOAuQ`O'#EnOBQQ!bO'#FeOOQ['#Cg'#CgOOQ!0Lb'#Dq'#DqOOQ!0Lb'#Jv'#JvO%[QlO'#JvOOQO'#Jy'#JyOOQO'#Ih'#IhOCQQpO'#EgOOQ!0Lb'#Ef'#EfOOQ!0Lb'#J}'#J}OC|Q!0MSO'#EgODWQpO'#EWOOQO'#Jx'#JxODlQpO'#JyOEyQpO'#EWODWQpO'#EgPFWO&2DjO'#CbPOOO)CD})CD}OOOO'#I`'#I`OFcO#tO,59UOOQ!0Lh,59U,59UOOOO'#Ia'#IaOFqO&jO,59UOGPQ!L^O'#DcOOOO'#Ic'#IcOGWO#@ItO,59{OOQ!0Lf,59{,59{OGfQlO'#IdOGyQ`O'#JtOIxQ!fO'#JtO+}QlO'#JtOJPQ`O,5:ROJgQ`O'#EpOJtQ`O'#KTOKPQ`O'#KSOKPQ`O'#KSOKXQ`O,5;^OK^Q`O'#KROOQ!0Ln,5:^,5:^OKeQlO,5:^OMcQ!0MxO,5:fONSQ`O,5:nONmQ!0LrO'#KQONtQ`O'#KPO9eQ`O'#KPO! YQ`O'#KPO! bQ`O,5;]O! gQ`O'#KPO!#lQ!fO'#JsOOQ!0Lh'#Ci'#CiO%[QlO'#ESO!$[Q!fO,5:sOOQS'#Jz'#JzOOQO-E<j-E<jO9kQ`O,5=_O!$rQ`O,5=_O!$wQlO,5;ZO!&zQMhO'#EkO!(eQ`O,5;ZO!(jQlO'#DyO!(tQpO,5;dO!(|QpO,5;dO%[QlO,5;dOOQ['#FT'#FTOOQ['#FV'#FVO%[QlO,5;eO%[QlO,5;eO%[QlO,5;eO%[QlO,5;eO%[QlO,5;eO%[QlO,5;eO%[QlO,5;eO%[QlO,5;eO%[QlO,5;eO%[QlO,5;eOOQ['#FZ'#FZO!)[QlO,5;tOOQ!0Lf,5;y,5;yOOQ!0Lf,5;z,5;zOOQ!0Lf,5;|,5;|O%[QlO'#IpO!+_Q!0LrO,5<iO%[QlO,5;eO!&zQMhO,5;eO!+|QMhO,5;eO!-nQMhO'#E^O%[QlO,5;wOOQ!0Lf,5;{,5;{O!-uQ,UO'#FjO!.rQ,UO'#KXO!.^Q,UO'#KXO!.yQ,UO'#KXOOQO'#KX'#KXO!/_Q,UO,5<SOOOW,5<`,5<`O!/pQlO'#FvOOOW'#Io'#IoO7VO7dO,5<QO!/wQ,UO'#FxOOQ!0Lf,5<Q,5<QO!0hQ$IUO'#CyOOQ!0Lh'#C}'#C}O!0{O#@ItO'#DRO!1iQMjO,5<eO!1pQ`O,5<hO!3YQ(CWO'#GXO!3jQ`O'#GYO!3oQ`O'#GYO!5_Q(CWO'#G^O!6dQpO'#GbOOQO'#Gn'#GnO!,TQMhO'#GmOOQO'#Gp'#GpO!,TQMhO'#GoO!7VQ$IUO'#JlOOQ!0Lh'#Jl'#JlO!7aQ`O'#JkO!7oQ`O'#JjO!7wQ`O'#CuOOQ!0Lh'#C{'#C{O!8YQ`O'#C}OOQ!0Lh'#DV'#DVOOQ!0Lh'#DX'#DXO!8_Q`O,5<eO1SQ`O'#DZO!,TQMhO'#GPO!,TQMhO'#GRO!8gQ`O'#GTO!8lQ`O'#GUO!3oQ`O'#G[O!,TQMhO'#GaO<]Q`O'#JkO!8qQ`O'#EqO!9`Q`O,5<gOOQ!0Lb'#Cr'#CrO!9hQ`O'#ErO!:bQpO'#EsOOQ!0Lb'#KR'#KRO!:iQ!0LrO'#KaO9uQ!0LrO,5=cO`QlO,5>tOOQ['#Jh'#JhOOQ[,5>u,5>uOOQ[-E<]-E<]O!<hQ!0MxO,5:bO!:]QpO,5:`O!?RQ!0MxO,5:jO%[QlO,5:jO!AiQ!0MxO,5:lOOQO,5@z,5@zO!BYQMhO,5=_O!BhQ!0LrO'#JiO9`Q`O'#JiO!ByQ!0LrO,59ZO!CUQpO,59ZO!C^QMhO,59ZO:dQMhO,59ZO!CiQ`O,5;ZO!CqQ`O'#HbO!DVQ`O'#KdO%[QlO,5;}O!:]QpO,5<PO!D_Q`O,5=zO!DdQ`O,5=zO!DiQ`O,5=zO!DwQ`O,5=zO9uQ!0LrO,5=zO<]Q`O,5=jOOQO'#Cy'#CyO!EOQpO,5=gO!EWQMhO,5=hO!EcQ`O,5=jO!EhQ!bO,5=mO!EpQ`O'#K`O?YQ`O'#HWO9kQ`O'#HYO!EuQ`O'#HYO:dQMhO'#H[O!EzQ`O'#H[OOQ[,5=p,5=pO!FPQ`O'#H]O!FbQ`O'#CoO!FgQ`O,59PO!FqQ`O,59PO!HvQlO,59POOQ[,59P,59PO!IWQ!0LrO,59PO%[QlO,59PO!KcQlO'#HeOOQ['#Hf'#HfOOQ['#Hg'#HgO`QlO,5=}O!KyQ`O,5=}O`QlO,5>TO`QlO,5>VO!LOQ`O,5>XO`QlO,5>ZO!LTQ`O,5>^O!LYQlO,5>dOOQ[,5>j,5>jO%[QlO,5>jO9uQ!0LrO,5>lOOQ[,5>n,5>nO#!dQ`O,5>nOOQ[,5>p,5>pO#!dQ`O,5>pOOQ[,5>r,5>rO##QQpO'#D_O%[QlO'#JvO##sQpO'#JvO##}QpO'#DmO#$`QpO'#DmO#&qQlO'#DmO#&xQ`O'#JuO#'QQ`O,5:WO#'VQ`O'#EtO#'eQ`O'#KUO#'mQ`O,5;_O#'rQpO'#DmO#(PQpO'#EVOOQ!0Lf,5:o,5:oO%[QlO,5:oO#(WQ`O,5:oO?YQ`O,5;YO!CUQpO,5;YO!C^QMhO,5;YO:dQMhO,5;YO#(`Q`O,5@bO#(eQ07dO,5:sOOQO-E<f-E<fO#)kQ!0MSO,5;RODWQpO,5:rO#)uQpO,5:rODWQpO,5;RO!ByQ!0LrO,5:rOOQ!0Lb'#Ej'#EjOOQO,5;R,5;RO%[QlO,5;RO#*SQ!0LrO,5;RO#*_Q!0LrO,5;RO!CUQpO,5:rOOQO,5;X,5;XO#*mQ!0LrO,5;RPOOO'#I^'#I^P#+RO&2DjO,58|POOO,58|,58|OOOO-E<^-E<^OOQ!0Lh1G.p1G.pOOOO-E<_-E<_OOOO,59},59}O#+^Q!bO,59}OOOO-E<a-E<aOOQ!0Lf1G/g1G/gO#+cQ!fO,5?OO+}QlO,5?OOOQO,5?U,5?UO#+mQlO'#IdOOQO-E<b-E<bO#+zQ`O,5@`O#,SQ!fO,5@`O#,ZQ`O,5@nOOQ!0Lf1G/m1G/mO%[QlO,5@oO#,cQ`O'#IjOOQO-E<h-E<hO#,ZQ`O,5@nOOQ!0Lb1G0x1G0xOOQ!0Ln1G/x1G/xOOQ!0Ln1G0Y1G0YO%[QlO,5@lO#,wQ!0LrO,5@lO#-YQ!0LrO,5@lO#-aQ`O,5@kO9eQ`O,5@kO#-iQ`O,5@kO#-wQ`O'#ImO#-aQ`O,5@kOOQ!0Lb1G0w1G0wO!(tQpO,5:uO!)PQpO,5:uOOQS,5:w,5:wO#.iQdO,5:wO#.qQMhO1G2yO9kQ`O1G2yOOQ!0Lf1G0u1G0uO#/PQ!0MxO1G0uO#0UQ!0MvO,5;VOOQ!0Lh'#GW'#GWO#0rQ!0MzO'#JlO!$wQlO1G0uO#2}Q!fO'#JwO%[QlO'#JwO#3XQ`O,5:eOOQ!0Lh'#D_'#D_OOQ!0Lf1G1O1G1OO%[QlO1G1OOOQ!0Lf1G1f1G1fO#3^Q`O1G1OO#5rQ!0MxO1G1PO#5yQ!0MxO1G1PO#8aQ!0MxO1G1PO#8hQ!0MxO1G1PO#;OQ!0MxO1G1PO#=fQ!0MxO1G1PO#=mQ!0MxO1G1PO#=tQ!0MxO1G1PO#@[Q!0MxO1G1PO#@cQ!0MxO1G1PO#BpQ?MtO'#CiO#DkQ?MtO1G1`O#DrQ?MtO'#JsO#EVQ!0MxO,5?[OOQ!0Lb-E<n-E<nO#GdQ!0MxO1G1PO#HaQ!0MzO1G1POOQ!0Lf1G1P1G1PO#IdQMjO'#J|O#InQ`O,5:xO#IsQ!0MxO1G1cO#JgQ,UO,5<WO#JoQ,UO,5<XO#JwQ,UO'#FoO#K`Q`O'#FnOOQO'#KY'#KYOOQO'#In'#InO#KeQ,UO1G1nOOQ!0Lf1G1n1G1nOOOW1G1y1G1yO#KvQ?MtO'#JrO#LQQ`O,5<bO!)[QlO,5<bOOOW-E<m-E<mOOQ!0Lf1G1l1G1lO#LVQpO'#KXOOQ!0Lf,5<d,5<dO#L_QpO,5<dO#LdQMhO'#DTOOOO'#Ib'#IbO#LkO#@ItO,59mOOQ!0Lh,59m,59mO%[QlO1G2PO!8lQ`O'#IrO#LvQ`O,5<zOOQ!0Lh,5<w,5<wO!,TQMhO'#IuO#MdQMjO,5=XO!,TQMhO'#IwO#NVQMjO,5=ZO!&zQMhO,5=]OOQO1G2S1G2SO#NaQ!dO'#CrO#NtQ(CWO'#ErO$ |QpO'#GbO$!dQ!dO,5<sO$!kQ`O'#K[O9eQ`O'#K[O$!yQ`O,5<uO$#aQ!dO'#C{O!,TQMhO,5<tO$#kQ`O'#GZO$$PQ`O,5<tO$$UQ!dO'#GWO$$cQ!dO'#K]O$$mQ`O'#K]O!&zQMhO'#K]O$$rQ`O,5<xO$$wQlO'#JvO$%RQpO'#GcO#$`QpO'#GcO$%dQ`O'#GgO!3oQ`O'#GkO$%iQ!0LrO'#ItO$%tQpO,5<|OOQ!0Lp,5<|,5<|O$%{QpO'#GcO$&YQpO'#GdO$&kQpO'#GdO$&pQMjO,5=XO$'QQMjO,5=ZOOQ!0Lh,5=^,5=^O!,TQMhO,5@VO!,TQMhO,5@VO$'bQ`O'#IyO$'vQ`O,5@UO$(OQ`O,59aOOQ!0Lh,59i,59iO$(TQ`O,5@VO$)TQ$IYO,59uOOQ!0Lh'#Jp'#JpO$)vQMjO,5<kO$*iQMjO,5<mO@zQ`O,5<oOOQ!0Lh,5<p,5<pO$*sQ`O,5<vO$*xQMjO,5<{O$+YQ`O'#KPO!$wQlO1G2RO$+_Q`O1G2RO9eQ`O'#KSO9eQ`O'#EtO%[QlO'#EtO9eQ`O'#I{O$+dQ!0LrO,5@{OOQ[1G2}1G2}OOQ[1G4`1G4`OOQ!0Lf1G/|1G/|OOQ!0Lf1G/z1G/zO$-fQ!0MxO1G0UOOQ[1G2y1G2yO!&zQMhO1G2yO%[QlO1G2yO#.tQ`O1G2yO$/jQMhO'#EkOOQ!0Lb,5@T,5@TO$/wQ!0LrO,5@TOOQ[1G.u1G.uO!ByQ!0LrO1G.uO!CUQpO1G.uO!C^QMhO1G.uO$0YQ`O1G0uO$0_Q`O'#CiO$0jQ`O'#KeO$0rQ`O,5=|O$0wQ`O'#KeO$0|Q`O'#KeO$1[Q`O'#JRO$1jQ`O,5AOO$1rQ!fO1G1iOOQ!0Lf1G1k1G1kO9kQ`O1G3fO@zQ`O1G3fO$1yQ`O1G3fO$2OQ`O1G3fO!DiQ`O1G3fO9uQ!0LrO1G3fOOQ[1G3f1G3fO!EcQ`O1G3UO!&zQMhO1G3RO$2TQ`O1G3ROOQ[1G3S1G3SO!&zQMhO1G3SO$2YQ`O1G3SO$2bQpO'#HQOOQ[1G3U1G3UO!6_QpO'#I}O!EhQ!bO1G3XOOQ[1G3X1G3XOOQ[,5=r,5=rO$2jQMhO,5=tO9kQ`O,5=tO$%dQ`O,5=vO9`Q`O,5=vO!CUQpO,5=vO!C^QMhO,5=vO:dQMhO,5=vO$2xQ`O'#KcO$3TQ`O,5=wOOQ[1G.k1G.kO$3YQ!0LrO1G.kO@zQ`O1G.kO$3eQ`O1G.kO9uQ!0LrO1G.kO$5mQ!fO,5AQO$5zQ`O,5AQO9eQ`O,5AQO$6VQlO,5>PO$6^Q`O,5>POOQ[1G3i1G3iO`QlO1G3iOOQ[1G3o1G3oOOQ[1G3q1G3qO?TQ`O1G3sO$6cQlO1G3uO$:gQlO'#HtOOQ[1G3x1G3xO$:tQ`O'#HzO?YQ`O'#H|OOQ[1G4O1G4OO$:|QlO1G4OO9uQ!0LrO1G4UOOQ[1G4W1G4WOOQ!0Lb'#G_'#G_O9uQ!0LrO1G4YO9uQ!0LrO1G4[O$?TQ`O,5@bO!)[QlO,5;`O9eQ`O,5;`O?YQ`O,5:XO!)[QlO,5:XO!CUQpO,5:XO$?YQ?MtO,5:XOOQO,5;`,5;`O$?dQpO'#IeO$?zQ`O,5@aOOQ!0Lf1G/r1G/rO$@SQpO'#IkO$@^Q`O,5@pOOQ!0Lb1G0y1G0yO#$`QpO,5:XOOQO'#Ig'#IgO$@fQpO,5:qOOQ!0Ln,5:q,5:qO#(ZQ`O1G0ZOOQ!0Lf1G0Z1G0ZO%[QlO1G0ZOOQ!0Lf1G0t1G0tO?YQ`O1G0tO!CUQpO1G0tO!C^QMhO1G0tOOQ!0Lb1G5|1G5|O!ByQ!0LrO1G0^OOQO1G0m1G0mO%[QlO1G0mO$@mQ!0LrO1G0mO$@xQ!0LrO1G0mO!CUQpO1G0^ODWQpO1G0^O$AWQ!0LrO1G0mOOQO1G0^1G0^O$AlQ!0MxO1G0mPOOO-E<[-E<[POOO1G.h1G.hOOOO1G/i1G/iO$AvQ!bO,5<iO$BOQ!fO1G4jOOQO1G4p1G4pO%[QlO,5?OO$BYQ`O1G5zO$BbQ`O1G6YO$BjQ!fO1G6ZO9eQ`O,5?UO$BtQ!0MxO1G6WO%[QlO1G6WO$CUQ!0LrO1G6WO$CgQ`O1G6VO$CgQ`O1G6VO9eQ`O1G6VO$CoQ`O,5?XO9eQ`O,5?XOOQO,5?X,5?XO$DTQ`O,5?XO$+YQ`O,5?XOOQO-E<k-E<kOOQS1G0a1G0aOOQS1G0c1G0cO#.lQ`O1G0cOOQ[7+(e7+(eO!&zQMhO7+(eO%[QlO7+(eO$DcQ`O7+(eO$DnQMhO7+(eO$D|Q!0MzO,5=XO$GXQ!0MzO,5=ZO$IdQ!0MzO,5=XO$KuQ!0MzO,5=ZO$NWQ!0MzO,59uO%!]Q!0MzO,5<kO%$hQ!0MzO,5<mO%&sQ!0MzO,5<{OOQ!0Lf7+&a7+&aO%)UQ!0MxO7+&aO%)xQlO'#IfO%*VQ`O,5@cO%*_Q!fO,5@cOOQ!0Lf1G0P1G0PO%*iQ`O7+&jOOQ!0Lf7+&j7+&jO%*nQ?MtO,5:fO%[QlO7+&zO%*xQ?MtO,5:bO%+VQ?MtO,5:jO%+aQ?MtO,5:lO%+kQMhO'#IiO%+uQ`O,5@hOOQ!0Lh1G0d1G0dOOQO1G1r1G1rOOQO1G1s1G1sO%+}Q!jO,5<ZO!)[QlO,5<YOOQO-E<l-E<lOOQ!0Lf7+'Y7+'YOOOW7+'e7+'eOOOW1G1|1G1|O%,YQ`O1G1|OOQ!0Lf1G2O1G2OOOOO,59o,59oO%,_Q!dO,59oOOOO-E<`-E<`OOQ!0Lh1G/X1G/XO%,fQ!0MxO7+'kOOQ!0Lh,5?^,5?^O%-YQMhO1G2fP%-aQ`O'#IrPOQ!0Lh-E<p-E<pO%-}QMjO,5?aOOQ!0Lh-E<s-E<sO%.pQMjO,5?cOOQ!0Lh-E<u-E<uO%.zQ!dO1G2wO%/RQ!dO'#CrO%/iQMhO'#KSO$$wQlO'#JvOOQ!0Lh1G2_1G2_O%/sQ`O'#IqO%0[Q`O,5@vO%0[Q`O,5@vO%0dQ`O,5@vO%0oQ`O,5@vOOQO1G2a1G2aO%0}QMjO1G2`O$+YQ`O'#K[O!,TQMhO1G2`O%1_Q(CWO'#IsO%1lQ`O,5@wO!&zQMhO,5@wO%1tQ!dO,5@wOOQ!0Lh1G2d1G2dO%4UQ!fO'#CiO%4`Q`O,5=POOQ!0Lb,5<},5<}O%4hQpO,5<}OOQ!0Lb,5=O,5=OOCwQ`O,5<}O%4sQpO,5<}OOQ!0Lb,5=R,5=RO$+YQ`O,5=VOOQO,5?`,5?`OOQO-E<r-E<rOOQ!0Lp1G2h1G2hO#$`QpO,5<}O$$wQlO,5=PO%5RQ`O,5=OO%5^QpO,5=OO!,TQMhO'#IuO%6WQMjO1G2sO!,TQMhO'#IwO%6yQMjO1G2uO%7TQMjO1G5qO%7_QMjO1G5qOOQO,5?e,5?eOOQO-E<w-E<wOOQO1G.{1G.{O!,TQMhO1G5qO!,TQMhO1G5qO!:]QpO,59wO%[QlO,59wOOQ!0Lh,5<j,5<jO%7lQ`O1G2ZO!,TQMhO1G2bO%7qQ!0MxO7+'mOOQ!0Lf7+'m7+'mO!$wQlO7+'mO%8eQ`O,5;`OOQ!0Lb,5?g,5?gOOQ!0Lb-E<y-E<yO%8jQ!dO'#K^O#(ZQ`O7+(eO4UQ!fO7+(eO$DfQ`O7+(eO%8tQ!0MvO'#CiO%9XQ!0MvO,5=SO%9lQ`O,5=SO%9tQ`O,5=SOOQ!0Lb1G5o1G5oOOQ[7+$a7+$aO!ByQ!0LrO7+$aO!CUQpO7+$aO!$wQlO7+&aO%9yQ`O'#JQO%:bQ`O,5APOOQO1G3h1G3hO9kQ`O,5APO%:bQ`O,5APO%:jQ`O,5APOOQO,5?m,5?mOOQO-E=P-E=POOQ!0Lf7+'T7+'TO%:oQ`O7+)QO9uQ!0LrO7+)QO9kQ`O7+)QO@zQ`O7+)QO%:tQ`O7+)QOOQ[7+)Q7+)QOOQ[7+(p7+(pO%:yQ!0MvO7+(mO!&zQMhO7+(mO!E^Q`O7+(nOOQ[7+(n7+(nO!&zQMhO7+(nO%;TQ`O'#KbO%;`Q`O,5=lOOQO,5?i,5?iOOQO-E<{-E<{OOQ[7+(s7+(sO%<rQpO'#HZOOQ[1G3`1G3`O!&zQMhO1G3`O%[QlO1G3`O%<yQ`O1G3`O%=UQMhO1G3`O9uQ!0LrO1G3bO$%dQ`O1G3bO9`Q`O1G3bO!CUQpO1G3bO!C^QMhO1G3bO%=dQ`O'#JPO%=xQ`O,5@}O%>QQpO,5@}OOQ!0Lb1G3c1G3cOOQ[7+$V7+$VO@zQ`O7+$VO9uQ!0LrO7+$VO%>]Q`O7+$VO%[QlO1G6lO%[QlO1G6mO%>bQ!0LrO1G6lO%>lQlO1G3kO%>sQ`O1G3kO%>xQlO1G3kOOQ[7+)T7+)TO9uQ!0LrO7+)_O`QlO7+)aOOQ['#Kh'#KhOOQ['#JS'#JSO%?PQlO,5>`OOQ[,5>`,5>`O%[QlO'#HuO%?^Q`O'#HwOOQ[,5>f,5>fO9eQ`O,5>fOOQ[,5>h,5>hOOQ[7+)j7+)jOOQ[7+)p7+)pOOQ[7+)t7+)tOOQ[7+)v7+)vO%?cQpO1G5|O%?}Q?MtO1G0zO%@XQ`O1G0zOOQO1G/s1G/sO%@dQ?MtO1G/sO?YQ`O1G/sO!)[QlO'#DmOOQO,5?P,5?POOQO-E<c-E<cOOQO,5?V,5?VOOQO-E<i-E<iO!CUQpO1G/sOOQO-E<e-E<eOOQ!0Ln1G0]1G0]OOQ!0Lf7+%u7+%uO#(ZQ`O7+%uOOQ!0Lf7+&`7+&`O?YQ`O7+&`O!CUQpO7+&`OOQO7+%x7+%xO$AlQ!0MxO7+&XOOQO7+&X7+&XO%[QlO7+&XO%@nQ!0LrO7+&XO!ByQ!0LrO7+%xO!CUQpO7+%xO%@yQ!0LrO7+&XO%AXQ!0MxO7++rO%[QlO7++rO%AiQ`O7++qO%AiQ`O7++qOOQO1G4s1G4sO9eQ`O1G4sO%AqQ`O1G4sOOQS7+%}7+%}O#(ZQ`O<<LPO4UQ!fO<<LPO%BPQ`O<<LPOOQ[<<LP<<LPO!&zQMhO<<LPO%[QlO<<LPO%BXQ`O<<LPO%BdQ!0MzO,5?aO%DoQ!0MzO,5?cO%FzQ!0MzO1G2`O%I]Q!0MzO1G2sO%KhQ!0MzO1G2uO%MsQ!fO,5?QO%[QlO,5?QOOQO-E<d-E<dO%M}Q`O1G5}OOQ!0Lf<<JU<<JUO%NVQ?MtO1G0uO&!^Q?MtO1G1PO&!eQ?MtO1G1PO&$fQ?MtO1G1PO&$mQ?MtO1G1PO&&nQ?MtO1G1PO&(oQ?MtO1G1PO&(vQ?MtO1G1PO&(}Q?MtO1G1PO&+OQ?MtO1G1PO&+VQ?MtO1G1PO&+^Q!0MxO<<JfO&-UQ?MtO1G1PO&.RQ?MvO1G1PO&/UQ?MvO'#JlO&1[Q?MtO1G1cO&1iQ?MtO1G0UO&1sQMjO,5?TOOQO-E<g-E<gO!)[QlO'#FqOOQO'#KZ'#KZOOQO1G1u1G1uO&1}Q`O1G1tO&2SQ?MtO,5?[OOOW7+'h7+'hOOOO1G/Z1G/ZO&2^Q!dO1G4xOOQ!0Lh7+(Q7+(QP!&zQMhO,5?^O!,TQMhO7+(cO&2eQ`O,5?]O9eQ`O,5?]O$+YQ`O,5?]OOQO-E<o-E<oO&2sQ`O1G6bO&2sQ`O1G6bO&2{Q`O1G6bO&3WQMjO7+'zO&3hQ!dO,5?_O&3rQ`O,5?_O!&zQMhO,5?_OOQO-E<q-E<qO&3wQ!dO1G6cO&4RQ`O1G6cO&4ZQ`O1G2kO!&zQMhO1G2kOOQ!0Lb1G2i1G2iOOQ!0Lb1G2j1G2jO%4hQpO1G2iO!CUQpO1G2iOCwQ`O1G2iOOQ!0Lb1G2q1G2qO&4`QpO1G2iO&4nQ`O1G2kO$+YQ`O1G2jOCwQ`O1G2jO$$wQlO1G2kO&4vQ`O1G2jO&5jQMjO,5?aOOQ!0Lh-E<t-E<tO&6]QMjO,5?cOOQ!0Lh-E<v-E<vO!,TQMhO7++]O&6gQMjO7++]O&6qQMjO7++]OOQ!0Lh1G/c1G/cO&7OQ`O1G/cOOQ!0Lh7+'u7+'uO&7TQMjO7+'|O&7eQ!0MxO<<KXOOQ!0Lf<<KX<<KXO&8XQ`O1G0zO!&zQMhO'#IzO&8^Q`O,5@xO&:`Q!fO<<LPO!&zQMhO1G2nO&:gQ!0LrO1G2nOOQ[<<G{<<G{O!ByQ!0LrO<<G{O&:xQ!0MxO<<I{OOQ!0Lf<<I{<<I{OOQO,5?l,5?lO&;lQ`O,5?lO&;qQ`O,5?lOOQO-E=O-E=OO&<PQ`O1G6kO&<PQ`O1G6kO9kQ`O1G6kO@zQ`O<<LlOOQ[<<Ll<<LlO&<XQ`O<<LlO9uQ!0LrO<<LlO9kQ`O<<LlOOQ[<<LX<<LXO%:yQ!0MvO<<LXOOQ[<<LY<<LYO!E^Q`O<<LYO&<^QpO'#I|O&<iQ`O,5@|O!)[QlO,5@|OOQ[1G3W1G3WOOQO'#JO'#JOO9uQ!0LrO'#JOO&<qQpO,5=uOOQ[,5=u,5=uO&<xQpO'#EgO&=PQpO'#GeO&=UQ`O7+(zO&=ZQ`O7+(zOOQ[7+(z7+(zO!&zQMhO7+(zO%[QlO7+(zO&=cQ`O7+(zOOQ[7+(|7+(|O9uQ!0LrO7+(|O$%dQ`O7+(|O9`Q`O7+(|O!CUQpO7+(|O&=nQ`O,5?kOOQO-E<}-E<}OOQO'#H^'#H^O&=yQ`O1G6iO9uQ!0LrO<<GqOOQ[<<Gq<<GqO@zQ`O<<GqO&>RQ`O7+,WO&>WQ`O7+,XO%[QlO7+,WO%[QlO7+,XOOQ[7+)V7+)VO&>]Q`O7+)VO&>bQlO7+)VO&>iQ`O7+)VOOQ[<<Ly<<LyOOQ[<<L{<<L{OOQ[-E=Q-E=QOOQ[1G3z1G3zO&>nQ`O,5>aOOQ[,5>c,5>cO&>sQ`O1G4QO9eQ`O7+&fO!)[QlO7+&fOOQO7+%_7+%_O&>xQ?MtO1G6ZO?YQ`O7+%_OOQ!0Lf<<Ia<<IaOOQ!0Lf<<Iz<<IzO?YQ`O<<IzOOQO<<Is<<IsO$AlQ!0MxO<<IsO%[QlO<<IsOOQO<<Id<<IdO!ByQ!0LrO<<IdO&?SQ!0LrO<<IsO&?_Q!0MxO<= ^O&?oQ`O<= ]OOQO7+*_7+*_O9eQ`O7+*_OOQ[ANAkANAkO&?wQ!fOANAkO!&zQMhOANAkO#(ZQ`OANAkO4UQ!fOANAkO&@OQ`OANAkO%[QlOANAkO&@WQ!0MzO7+'zO&BiQ!0MzO,5?aO&DtQ!0MzO,5?cO&GPQ!0MzO7+'|O&IbQ!fO1G4lO&IlQ?MtO7+&aO&KpQ?MvO,5=XO&MwQ?MvO,5=ZO&NXQ?MvO,5=XO&NiQ?MvO,5=ZO&NyQ?MvO,59uO'#PQ?MvO,5<kO'%SQ?MvO,5<mO''hQ?MvO,5<{O')^Q?MtO7+'kO')kQ?MtO7+'mO')xQ`O,5<]OOQO7+'`7+'`OOQ!0Lh7+*d7+*dO')}QMjO<<K}OOQO1G4w1G4wO'*UQ`O1G4wO'*aQ`O1G4wO'*oQ`O7++|O'*oQ`O7++|O!&zQMhO1G4yO'*wQ!dO1G4yO'+RQ`O7++}O'+ZQ`O7+(VO'+fQ!dO7+(VOOQ!0Lb7+(T7+(TOOQ!0Lb7+(U7+(UO!CUQpO7+(TOCwQ`O7+(TO'+pQ`O7+(VO!&zQMhO7+(VO$+YQ`O7+(UO'+uQ`O7+(VOCwQ`O7+(UO'+}QMjO<<NwO!,TQMhO<<NwOOQ!0Lh7+$}7+$}O',XQ!dO,5?fOOQO-E<x-E<xO',cQ!0MvO7+(YO!&zQMhO7+(YOOQ[AN=gAN=gO9kQ`O1G5WOOQO1G5W1G5WO',sQ`O1G5WO',xQ`O7+,VO',xQ`O7+,VO9uQ!0LrOANBWO@zQ`OANBWOOQ[ANBWANBWO'-QQ`OANBWOOQ[ANAsANAsOOQ[ANAtANAtO'-VQ`O,5?hOOQO-E<z-E<zO'-bQ?MtO1G6hOOQO,5?j,5?jOOQO-E<|-E<|OOQ[1G3a1G3aO'-lQ`O,5=POOQ[<<Lf<<LfO!&zQMhO<<LfO&=UQ`O<<LfO'-qQ`O<<LfO%[QlO<<LfOOQ[<<Lh<<LhO9uQ!0LrO<<LhO$%dQ`O<<LhO9`Q`O<<LhO'-yQpO1G5VO'.UQ`O7+,TOOQ[AN=]AN=]O9uQ!0LrOAN=]OOQ[<= r<= rOOQ[<= s<= sO'.^Q`O<= rO'.cQ`O<= sOOQ[<<Lq<<LqO'.hQ`O<<LqO'.mQlO<<LqOOQ[1G3{1G3{O?YQ`O7+)lO'.tQ`O<<JQO'/PQ?MtO<<JQOOQO<<Hy<<HyOOQ!0LfAN?fAN?fOOQOAN?_AN?_O$AlQ!0MxOAN?_OOQOAN?OAN?OO%[QlOAN?_OOQO<<My<<MyOOQ[G27VG27VO!&zQMhOG27VO#(ZQ`OG27VO'/ZQ!fOG27VO4UQ!fOG27VO'/bQ`OG27VO'/jQ?MtO<<JfO'/wQ?MvO1G2`O'1mQ?MvO,5?aO'3pQ?MvO,5?cO'5sQ?MvO1G2sO'7vQ?MvO1G2uO'9yQ?MtO<<KXO':WQ?MtO<<I{OOQO1G1w1G1wO!,TQMhOANAiOOQO7+*c7+*cO':eQ`O7+*cO':pQ`O<= hO':xQ!dO7+*eOOQ!0Lb<<Kq<<KqO$+YQ`O<<KqOCwQ`O<<KqO';SQ`O<<KqO!&zQMhO<<KqOOQ!0Lb<<Ko<<KoO!CUQpO<<KoO';_Q!dO<<KqOOQ!0Lb<<Kp<<KpO';iQ`O<<KqO!&zQMhO<<KqO$+YQ`O<<KpO';nQMjOANDcO';xQ!0MvO<<KtOOQO7+*r7+*rO9kQ`O7+*rO'<YQ`O<= qOOQ[G27rG27rO9uQ!0LrOG27rO@zQ`OG27rO!)[QlO1G5SO'<bQ`O7+,SO'<jQ`O1G2kO&=UQ`OANBQOOQ[ANBQANBQO!&zQMhOANBQO'<oQ`OANBQOOQ[ANBSANBSO9uQ!0LrOANBSO$%dQ`OANBSOOQO'#H_'#H_OOQO7+*q7+*qOOQ[G22wG22wOOQ[ANE^ANE^OOQ[ANE_ANE_OOQ[ANB]ANB]O'<wQ`OANB]OOQ[<<MW<<MWO!)[QlOAN?lOOQOG24yG24yO$AlQ!0MxOG24yO#(ZQ`OLD,qOOQ[LD,qLD,qO!&zQMhOLD,qO'<|Q!fOLD,qO'=TQ?MvO7+'zO'>yQ?MvO,5?aO'@|Q?MvO,5?cO'CPQ?MvO7+'|O'DuQMjOG27TOOQO<<M}<<M}OOQ!0LbANA]ANA]O$+YQ`OANA]OCwQ`OANA]O'EVQ!dOANA]OOQ!0LbANAZANAZO'E^Q`OANA]O!&zQMhOANA]O'EiQ!dOANA]OOQ!0LbANA[ANA[OOQO<<N^<<N^OOQ[LD-^LD-^O9uQ!0LrOLD-^O'EsQ?MtO7+*nOOQO'#Gf'#GfOOQ[G27lG27lO&=UQ`OG27lO!&zQMhOG27lOOQ[G27nG27nO9uQ!0LrOG27nOOQ[G27wG27wO'E}Q?MtOG25WOOQOLD*eLD*eOOQ[!$(!]!$(!]O#(ZQ`O!$(!]O!&zQMhO!$(!]O'FXQ!0MzOG27TOOQ!0LbG26wG26wO$+YQ`OG26wO'HjQ`OG26wOCwQ`OG26wO'HuQ!dOG26wO!&zQMhOG26wOOQ[!$(!x!$(!xOOQ[LD-WLD-WO&=UQ`OLD-WOOQ[LD-YLD-YOOQ[!)9Ew!)9EwO#(ZQ`O!)9EwOOQ!0LbLD,cLD,cO$+YQ`OLD,cOCwQ`OLD,cO'H|Q`OLD,cO'IXQ!dOLD,cOOQ[!$(!r!$(!rOOQ[!.K;c!.K;cO'I`Q?MvOG27TOOQ!0Lb!$( }!$( }O$+YQ`O!$( }OCwQ`O!$( }O'KUQ`O!$( }OOQ!0Lb!)9Ei!)9EiO$+YQ`O!)9EiOCwQ`O!)9EiOOQ!0Lb!.K;T!.K;TO$+YQ`O!.K;TOOQ!0Lb!4/0o!4/0oO!)[QlO'#DzO1PQ`O'#EXO'KaQ!fO'#JrO'KhQ!L^O'#DvO'KoQlO'#EOO'KvQ!fO'#CiO'N^Q!fO'#CiO!)[QlO'#EQO'NnQlO,5;ZO!)[QlO,5;eO!)[QlO,5;eO!)[QlO,5;eO!)[QlO,5;eO!)[QlO,5;eO!)[QlO,5;eO!)[QlO,5;eO!)[QlO,5;eO!)[QlO,5;eO!)[QlO,5;eO!)[QlO'#IpO(!qQ`O,5<iO!)[QlO,5;eO(!yQMhO,5;eO($dQMhO,5;eO!)[QlO,5;wO!&zQMhO'#GmO(!yQMhO'#GmO!&zQMhO'#GoO(!yQMhO'#GoO1SQ`O'#DZO1SQ`O'#DZO!&zQMhO'#GPO(!yQMhO'#GPO!&zQMhO'#GRO(!yQMhO'#GRO!&zQMhO'#GaO(!yQMhO'#GaO!)[QlO,5:jO($kQpO'#D_O($uQpO'#JvO!)[QlO,5@oO'NnQlO1G0uO(%PQ?MtO'#CiO!)[QlO1G2PO!&zQMhO'#IuO(!yQMhO'#IuO!&zQMhO'#IwO(!yQMhO'#IwO(%ZQ!dO'#CrO!&zQMhO,5<tO(!yQMhO,5<tO'NnQlO1G2RO!)[QlO7+&zO!&zQMhO1G2`O(!yQMhO1G2`O!&zQMhO'#IuO(!yQMhO'#IuO!&zQMhO'#IwO(!yQMhO'#IwO!&zQMhO1G2bO(!yQMhO1G2bO'NnQlO7+'mO'NnQlO7+&aO!&zQMhOANAiO(!yQMhOANAiO(%nQ`O'#EoO(%sQ`O'#EoO(%{Q`O'#F]O(&QQ`O'#EyO(&VQ`O'#KTO(&bQ`O'#KRO(&mQ`O,5;ZO(&rQMjO,5<eO(&yQ`O'#GYO('OQ`O'#GYO('TQ`O,5<eO(']Q`O,5<gO('eQ`O,5;ZO('mQ?MtO1G1`O('tQ`O,5<tO('yQ`O,5<tO((OQ`O,5<vO((TQ`O,5<vO((YQ`O1G2RO((_Q`O1G0uO((dQMjO<<K}O((kQMjO<<K}O((rQMhO'#F|O9`Q`O'#F{OAuQ`O'#EnO!)[QlO,5;tO!3oQ`O'#GYO!3oQ`O'#GYO!3oQ`O'#G[O!3oQ`O'#G[O!,TQMhO7+(cO!,TQMhO7+(cO%.zQ!dO1G2wO%.zQ!dO1G2wO!&zQMhO,5=]O!&zQMhO,5=]",
-	stateData: "()x~O'|OS'}OSTOS(ORQ~OPYOQYOSfOY!VOaqOdzOeyOl!POpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_XO!iuO!lZO!oYO!pYO!qYO!svO!uwO!xxO!|]O$W|O$niO%h}O%j!QO%l!OO%m!OO%n!OO%q!RO%s!SO%v!TO%w!TO%y!UO&W!WO&^!XO&`!YO&b!ZO&d![O&g!]O&m!^O&s!_O&u!`O&w!aO&y!bO&{!cO(TSO(VTO(YUO(aVO(o[O~OWtO~P`OPYOQYOSfOd!jOe!iOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_!eO!iuO!lZO!oYO!pYO!qYO!svO!u!gO!x!hO$W!kO$niO(T!dO(VTO(YUO(aVO(o[O~Oa!wOs!nO!S!oO!b!yO!c!vO!d!vO!|<VO#T!pO#U!pO#V!xO#W!pO#X!pO#[!zO#]!zO(U!lO(VTO(YUO(e!mO(o!sO~O(O!{O~OP]XR]X[]Xa]Xj]Xr]X!Q]X!S]X!]]X!l]X!p]X#R]X#S]X#`]X#kfX#n]X#o]X#p]X#q]X#r]X#s]X#t]X#u]X#v]X#x]X#z]X#{]X$Q]X'z]X(a]X(r]X(y]X(z]X~O!g%RX~P(qO_!}O(V#PO(W!}O(X#PO~O_#QO(X#PO(Y#PO(Z#QO~Ox#SO!U#TO(b#TO(c#VO~OPYOQYOSfOd!jOe!iOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_!eO!iuO!lZO!oYO!pYO!qYO!svO!u!gO!x!hO$W!kO$niO(T<ZO(VTO(YUO(aVO(o[O~O![#ZO!]#WO!Y(hP!Y(vP~P+}O!^#cO~P`OPYOQYOSfOd!jOe!iOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_!eO!iuO!lZO!oYO!pYO!qYO!svO!u!gO!x!hO$W!kO$niO(VTO(YUO(aVO(o[O~Op#mO![#iO!|]O#i#lO#j#iO(T<[O!k(sP~P.iO!l#oO(T#nO~O!x#sO!|]O%h#tO~O#k#uO~O!g#vO#k#uO~OP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!]$_O!l#xO!p$[O#R$RO#n$OO#o$PO#p$PO#q$PO#r$QO#s$RO#t$RO#u$bO#v$SO#x$UO#z$WO#{$XO(aVO(r$YO(y#|O(z#}O~Oa(fX'z(fX'w(fX!k(fX!Y(fX!_(fX%i(fX!g(fX~P1qO#S$dO#`$eO$Q$eOP(gXR(gX[(gXj(gXr(gX!Q(gX!S(gX!](gX!l(gX!p(gX#R(gX#n(gX#o(gX#p(gX#q(gX#r(gX#s(gX#t(gX#u(gX#v(gX#x(gX#z(gX#{(gX(a(gX(r(gX(y(gX(z(gX!_(gX%i(gX~Oa(gX'z(gX'w(gX!Y(gX!k(gXv(gX!g(gX~P4UO#`$eO~O$]$hO$_$gO$f$mO~OSfO!_$nO$i$oO$k$qO~Oh%VOj%dOk%dOp%WOr%XOs$tOt$tOz%YO|%ZO!O%]O!S${O!_$|O!i%bO!l$xO#j%cO$W%`O$t%^O$v%_O$y%aO(T$sO(VTO(YUO(a$uO(y$}O(z%POg(^P~Ol%[O~P7eO!l%eO~O!S%hO!_%iO(T%gO~O!g%mO~Oa%nO'z%nO~O!Q%rO~P%[O(U!lO~P%[O%n%vO~P%[Oh%VO!l%eO(T%gO(U!lO~Oe%}O!l%eO(T%gO~Oj$RO~O!_&PO(T%gO(U!lO(VTO(YUO`)WP~O!Q&SO!l&RO%j&VO&T&WO~P;SO!x#sO~O%s&YO!S)SX!_)SX(T)SX~O(T&ZO~Ol!PO!u&`O%j!QO%l!OO%m!OO%n!OO%q!RO%s!SO%v!TO%w!TO~Od&eOe&dO!x&bO%h&cO%{&aO~P<bOd&hOeyOl!PO!_&gO!u&`O!xxO!|]O%h}O%l!OO%m!OO%n!OO%q!RO%s!SO%v!TO%w!TO%y!UO~Ob&kO#`&nO%j&iO(U!lO~P=gO!l&oO!u&sO~O!l#oO~O!_XO~Oa%nO'x&{O'z%nO~Oa%nO'x'OO'z%nO~Oa%nO'x'QO'z%nO~O'w]X!Y]Xv]X!k]X&[]X!_]X%i]X!g]X~P(qO!b'_O!c'WO!d'WO(U!lO(VTO(YUO~Os'UO!S'TO!['XO(e'SO!^(iP!^(xP~P@nOn'bO!_'`O(T%gO~Oe'gO!l%eO(T%gO~O!Q&SO!l&RO~Os!nO!S!oO!|<VO#T!pO#U!pO#W!pO#X!pO(U!lO(VTO(YUO(e!mO(o!sO~O!b'mO!c'lO!d'lO#V!pO#['nO#]'nO~PBYOa%nOh%VO!g#vO!l%eO'z%nO(r'pO~O!p'tO#`'rO~PChOs!nO!S!oO(VTO(YUO(e!mO(o!sO~O!_XOs(mX!S(mX!b(mX!c(mX!d(mX!|(mX#T(mX#U(mX#V(mX#W(mX#X(mX#[(mX#](mX(U(mX(V(mX(Y(mX(e(mX(o(mX~O!c'lO!d'lO(U!lO~PDWO(P'xO(Q'xO(R'zO~O_!}O(V'|O(W!}O(X'|O~O_#QO(X'|O(Y'|O(Z#QO~Ov(OO~P%[Ox#SO!U#TO(b#TO(c(RO~O![(TO!Y'WX!Y'^X!]'WX!]'^X~P+}O!](VO!Y(hX~OP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!](VO!l#xO!p$[O#R$RO#n$OO#o$PO#p$PO#q$PO#r$QO#s$RO#t$RO#u$bO#v$SO#x$UO#z$WO#{$XO(aVO(r$YO(y#|O(z#}O~O!Y(hX~PHRO!Y([O~O!Y(uX!](uX!g(uX!k(uX(r(uX~O#`(uX#k#dX!^(uX~PJUO#`(]O!Y(wX!](wX~O!](^O!Y(vX~O!Y(aO~O#`$eO~PJUO!^(bO~P`OR#zO!Q#yO!S#{O!l#xO(aVOP!na[!naj!nar!na!]!na!p!na#R!na#n!na#o!na#p!na#q!na#r!na#s!na#t!na#u!na#v!na#x!na#z!na#{!na(r!na(y!na(z!na~Oa!na'z!na'w!na!Y!na!k!nav!na!_!na%i!na!g!na~PKlO!k(cO~O!g#vO#`(dO(r'pO!](tXa(tX'z(tX~O!k(tX~PNXO!S%hO!_%iO!|]O#i(iO#j(hO(T%gO~O!](jO!k(sX~O!k(lO~O!S%hO!_%iO#j(hO(T%gO~OP(gXR(gX[(gXj(gXr(gX!Q(gX!S(gX!](gX!l(gX!p(gX#R(gX#n(gX#o(gX#p(gX#q(gX#r(gX#s(gX#t(gX#u(gX#v(gX#x(gX#z(gX#{(gX(a(gX(r(gX(y(gX(z(gX~O!g#vO!k(gX~P! uOR(nO!Q(mO!l#xO#S$dO!|!{a!S!{a~O!x!{a%h!{a!_!{a#i!{a#j!{a(T!{a~P!#vO!x(rO~OPYOQYOSfOd!jOe!iOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_XO!iuO!lZO!oYO!pYO!qYO!svO!u!gO!x!hO$W!kO$niO(T!dO(VTO(YUO(aVO(o[O~Oh%VOp%WOr%XOs$tOt$tOz%YO|%ZO!O<sO!S${O!_$|O!i>VO!l$xO#j<yO$W%`O$t<uO$v<wO$y%aO(T(vO(VTO(YUO(a$uO(y$}O(z%PO~O#k(xO~O![(zO!k(kP~P%[O(e(|O(o[O~O!S)OO!l#xO(e(|O(o[O~OP<UOQ<UOSfOd>ROe!iOpkOr<UOskOtkOzkO|<UO!O<UO!SWO!WkO!XkO!_!eO!i<XO!lZO!o<UO!p<UO!q<UO!s<YO!u<]O!x!hO$W!kO$n>PO(T)]O(VTO(YUO(aVO(o[O~O!]$_Oa$qa'z$qa'w$qa!k$qa!Y$qa!_$qa%i$qa!g$qa~Ol)dO~P!&zOh%VOp%WOr%XOs$tOt$tOz%YO|%ZO!O%]O!S${O!_$|O!i%bO!l$xO#j%cO$W%`O$t%^O$v%_O$y%aO(T(vO(VTO(YUO(a$uO(y$}O(z%PO~Og(pP~P!,TO!Q)iO!g)hO!_$^X$Z$^X$]$^X$_$^X$f$^X~O!g)hO!_({X$Z({X$]({X$_({X$f({X~O!Q)iO~P!.^O!Q)iO!_({X$Z({X$]({X$_({X$f({X~O!_)kO$Z)oO$])jO$_)jO$f)pO~O![)sO~P!)[O$]$hO$_$gO$f)wO~On$zX!Q$zX#S$zX'y$zX(y$zX(z$zX~OgmXg$zXnmX!]mX#`mX~P!0SOx)yO(b)zO(c)|O~On*VO!Q*OO'y*PO(y$}O(z%PO~Og)}O~P!1WOg*WO~Oh%VOr%XOs$tOt$tOz%YO|%ZO!O<sO!S*YO!_*ZO!i>VO!l$xO#j<yO$W%`O$t<uO$v<wO$y%aO(VTO(YUO(a$uO(y$}O(z%PO~Op*`O![*^O(T*XO!k)OP~P!1uO#k*aO~O!l*bO~Oh%VOp%WOr%XOs$tOt$tOz%YO|%ZO!O<sO!S${O!_$|O!i>VO!l$xO#j<yO$W%`O$t<uO$v<wO$y%aO(T*dO(VTO(YUO(a$uO(y$}O(z%PO~O![*gO!Y)PP~P!3tOr*sOs!nO!S*iO!b*qO!c*kO!d*kO!l*bO#[*rO%`*mO(U!lO(VTO(YUO(e!mO~O!^*pO~P!5iO#S$dOn(`X!Q(`X'y(`X(y(`X(z(`X!](`X#`(`X~Og(`X$O(`X~P!6kOn*xO#`*wOg(_X!](_X~O!]*yOg(^X~Oj%dOk%dOl%dO(T&ZOg(^P~Os*|O~Og)}O(T&ZO~O!l+SO~O(T(vO~Op+WO!S%hO![#iO!_%iO!|]O#i#lO#j#iO(T%gO!k(sP~O!g#vO#k+XO~O!S%hO![+ZO!](^O!_%iO(T%gO!Y(vP~Os'[O!S+]O![+[O(VTO(YUO(e(|O~O!^(xP~P!9|O!]+^Oa)TX'z)TX~OP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!l#xO!p$[O#R$RO#n$OO#o$PO#p$PO#q$PO#r$QO#s$RO#t$RO#u$bO#v$SO#x$UO#z$WO#{$XO(aVO(r$YO(y#|O(z#}O~Oa!ja!]!ja'z!ja'w!ja!Y!ja!k!jav!ja!_!ja%i!ja!g!ja~P!:tOR#zO!Q#yO!S#{O!l#xO(aVOP!ra[!raj!rar!ra!]!ra!p!ra#R!ra#n!ra#o!ra#p!ra#q!ra#r!ra#s!ra#t!ra#u!ra#v!ra#x!ra#z!ra#{!ra(r!ra(y!ra(z!ra~Oa!ra'z!ra'w!ra!Y!ra!k!rav!ra!_!ra%i!ra!g!ra~P!=[OR#zO!Q#yO!S#{O!l#xO(aVOP!ta[!taj!tar!ta!]!ta!p!ta#R!ta#n!ta#o!ta#p!ta#q!ta#r!ta#s!ta#t!ta#u!ta#v!ta#x!ta#z!ta#{!ta(r!ta(y!ta(z!ta~Oa!ta'z!ta'w!ta!Y!ta!k!tav!ta!_!ta%i!ta!g!ta~P!?rOh%VOn+gO!_'`O%i+fO~O!g+iOa(]X!_(]X'z(]X!](]X~Oa%nO!_XO'z%nO~Oh%VO!l%eO~Oh%VO!l%eO(T%gO~O!g#vO#k(xO~Ob+tO%j+uO(T+qO(VTO(YUO!^)XP~O!]+vO`)WX~O[+zO~O`+{O~O!_&PO(T%gO(U!lO`)WP~O%j,OO~P;SOh%VO#`,SO~Oh%VOn,VO!_$|O~O!_,XO~O!Q,ZO!_XO~O%n%vO~O!x,`O~Oe,eO~Ob,fO(T#nO(VTO(YUO!^)VP~Oe%}O~O%j!QO(T&ZO~P=gO[,kO`,jO~OPYOQYOSfOdzOeyOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!iuO!lZO!oYO!pYO!qYO!svO!xxO!|]O$niO%h}O(VTO(YUO(aVO(o[O~O!_!eO!u!gO$W!kO(T!dO~P!FyO`,jOa%nO'z%nO~OPYOQYOSfOd!jOe!iOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_!eO!iuO!lZO!oYO!pYO!qYO!svO!x!hO$W!kO$niO(T!dO(VTO(YUO(aVO(o[O~Oa,pOl!OO!uwO%l!OO%m!OO%n!OO~P!IcO!l&oO~O&^,vO~O!_,xO~O&o,zO&q,{OP&laQ&laS&laY&laa&lad&lae&lal&lap&lar&las&lat&laz&la|&la!O&la!S&la!W&la!X&la!_&la!i&la!l&la!o&la!p&la!q&la!s&la!u&la!x&la!|&la$W&la$n&la%h&la%j&la%l&la%m&la%n&la%q&la%s&la%v&la%w&la%y&la&W&la&^&la&`&la&b&la&d&la&g&la&m&la&s&la&u&la&w&la&y&la&{&la'w&la(T&la(V&la(Y&la(a&la(o&la!^&la&e&lab&la&j&la~O(T-QO~Oh!eX!]!RX!^!RX!g!RX!g!eX!l!eX#`!RX~O!]!eX!^!eX~P#!iO!g-VO#`-UOh(jX!]#hX!^#hX!g(jX!l(jX~O!](jX!^(jX~P##[Oh%VO!g-XO!l%eO!]!aX!^!aX~Os!nO!S!oO(VTO(YUO(e!mO~OP<UOQ<UOSfOd>ROe!iOpkOr<UOskOtkOzkO|<UO!O<UO!SWO!WkO!XkO!_!eO!i<XO!lZO!o<UO!p<UO!q<UO!s<YO!u<]O!x!hO$W!kO$n>PO(VTO(YUO(aVO(o[O~O(T=QO~P#$qO!]-]O!^(iX~O!^-_O~O!g-VO#`-UO!]#hX!^#hX~O!]-`O!^(xX~O!^-bO~O!c-cO!d-cO(U!lO~P#$`O!^-fO~P'_On-iO!_'`O~O!Y-nO~Os!{a!b!{a!c!{a!d!{a#T!{a#U!{a#V!{a#W!{a#X!{a#[!{a#]!{a(U!{a(V!{a(Y!{a(e!{a(o!{a~P!#vO!p-sO#`-qO~PChO!c-uO!d-uO(U!lO~PDWOa%nO#`-qO'z%nO~Oa%nO!g#vO#`-qO'z%nO~Oa%nO!g#vO!p-sO#`-qO'z%nO(r'pO~O(P'xO(Q'xO(R-zO~Ov-{O~O!Y'Wa!]'Wa~P!:tO![.PO!Y'WX!]'WX~P%[O!](VO!Y(ha~O!Y(ha~PHRO!](^O!Y(va~O!S%hO![.TO!_%iO(T%gO!Y'^X!]'^X~O#`.VO!](ta!k(taa(ta'z(ta~O!g#vO~P#,wO!](jO!k(sa~O!S%hO!_%iO#j.ZO(T%gO~Op.`O!S%hO![.]O!_%iO!|]O#i._O#j.]O(T%gO!]'aX!k'aX~OR.dO!l#xO~Oh%VOn.gO!_'`O%i.fO~Oa#ci!]#ci'z#ci'w#ci!Y#ci!k#civ#ci!_#ci%i#ci!g#ci~P!:tOn>]O!Q*OO'y*PO(y$}O(z%PO~O#k#_aa#_a#`#_a'z#_a!]#_a!k#_a!_#_a!Y#_a~P#/sO#k(`XP(`XR(`X[(`Xa(`Xj(`Xr(`X!S(`X!l(`X!p(`X#R(`X#n(`X#o(`X#p(`X#q(`X#r(`X#s(`X#t(`X#u(`X#v(`X#x(`X#z(`X#{(`X'z(`X(a(`X(r(`X!k(`X!Y(`X'w(`Xv(`X!_(`X%i(`X!g(`X~P!6kO!].tO!k(kX~P!:tO!k.wO~O!Y.yO~OP$[OR#zO!Q#yO!S#{O!l#xO!p$[O(aVO[#mia#mij#mir#mi!]#mi#R#mi#o#mi#p#mi#q#mi#r#mi#s#mi#t#mi#u#mi#v#mi#x#mi#z#mi#{#mi'z#mi(r#mi(y#mi(z#mi'w#mi!Y#mi!k#miv#mi!_#mi%i#mi!g#mi~O#n#mi~P#3cO#n$OO~P#3cOP$[OR#zOr$aO!Q#yO!S#{O!l#xO!p$[O#n$OO#o$PO#p$PO#q$PO(aVO[#mia#mij#mi!]#mi#R#mi#s#mi#t#mi#u#mi#v#mi#x#mi#z#mi#{#mi'z#mi(r#mi(y#mi(z#mi'w#mi!Y#mi!k#miv#mi!_#mi%i#mi!g#mi~O#r#mi~P#6QO#r$QO~P#6QOP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!l#xO!p$[O#R$RO#n$OO#o$PO#p$PO#q$PO#r$QO#s$RO#t$RO#u$bO(aVOa#mi!]#mi#x#mi#z#mi#{#mi'z#mi(r#mi(y#mi(z#mi'w#mi!Y#mi!k#miv#mi!_#mi%i#mi!g#mi~O#v#mi~P#8oOP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!l#xO!p$[O#R$RO#n$OO#o$PO#p$PO#q$PO#r$QO#s$RO#t$RO#u$bO#v$SO(aVO(z#}Oa#mi!]#mi#z#mi#{#mi'z#mi(r#mi(y#mi'w#mi!Y#mi!k#miv#mi!_#mi%i#mi!g#mi~O#x$UO~P#;VO#x#mi~P#;VO#v$SO~P#8oOP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!l#xO!p$[O#R$RO#n$OO#o$PO#p$PO#q$PO#r$QO#s$RO#t$RO#u$bO#v$SO#x$UO(aVO(y#|O(z#}Oa#mi!]#mi#{#mi'z#mi(r#mi'w#mi!Y#mi!k#miv#mi!_#mi%i#mi!g#mi~O#z#mi~P#={O#z$WO~P#={OP]XR]X[]Xj]Xr]X!Q]X!S]X!l]X!p]X#R]X#S]X#`]X#kfX#n]X#o]X#p]X#q]X#r]X#s]X#t]X#u]X#v]X#x]X#z]X#{]X$Q]X(a]X(r]X(y]X(z]X!]]X!^]X~O$O]X~P#@jOP$[OR#zO[<mOj<bOr<kO!Q#yO!S#{O!l#xO!p$[O#R<bO#n<_O#o<`O#p<`O#q<`O#r<aO#s<bO#t<bO#u<lO#v<cO#x<eO#z<gO#{<hO(aVO(r$YO(y#|O(z#}O~O$O.{O~P#BwO#S$dO#`<nO$Q<nO$O(gX!^(gX~P! uOa'da!]'da'z'da'w'da!k'da!Y'dav'da!_'da%i'da!g'da~P!:tO[#mia#mij#mir#mi!]#mi#R#mi#r#mi#s#mi#t#mi#u#mi#v#mi#x#mi#z#mi#{#mi'z#mi(r#mi'w#mi!Y#mi!k#miv#mi!_#mi%i#mi!g#mi~OP$[OR#zO!Q#yO!S#{O!l#xO!p$[O#n$OO#o$PO#p$PO#q$PO(aVO(y#mi(z#mi~P#EyOn>]O!Q*OO'y*PO(y$}O(z%POP#miR#mi!S#mi!l#mi!p#mi#n#mi#o#mi#p#mi#q#mi(a#mi~P#EyO!]/POg(pX~P!1WOg/RO~Oa$Pi!]$Pi'z$Pi'w$Pi!Y$Pi!k$Piv$Pi!_$Pi%i$Pi!g$Pi~P!:tO$]/SO$_/SO~O$]/TO$_/TO~O!g)hO#`/UO!_$cX$Z$cX$]$cX$_$cX$f$cX~O![/VO~O!_)kO$Z/XO$])jO$_)jO$f/YO~O!]<iO!^(fX~P#BwO!^/ZO~O!g)hO$f({X~O$f/]O~Ov/^O~P!&zOx)yO(b)zO(c/aO~O!S/dO~O(y$}On%aa!Q%aa'y%aa(z%aa!]%aa#`%aa~Og%aa$O%aa~P#L{O(z%POn%ca!Q%ca'y%ca(y%ca!]%ca#`%ca~Og%ca$O%ca~P#MnO!]fX!gfX!kfX!k$zX(rfX~P!0SOp%WO![/mO!](^O(T/lO!Y(vP!Y)PP~P!1uOr*sO!b*qO!c*kO!d*kO!l*bO#[*rO%`*mO(U!lO(VTO(YUO~Os<}O!S/nO![+[O!^*pO(e<|O!^(xP~P$ [O!k/oO~P#/sO!]/pO!g#vO(r'pO!k)OX~O!k/uO~OnoX!QoX'yoX(yoX(zoX~O!g#vO!koX~P$#OOp/wO!S%hO![*^O!_%iO(T%gO!k)OP~O#k/xO~O!Y$zX!]$zX!g%RX~P!0SO!]/yO!Y)PX~P#/sO!g/{O~O!Y/}O~OpkO(T0OO~P.iOh%VOr0TO!g#vO!l%eO(r'pO~O!g+iO~Oa%nO!]0XO'z%nO~O!^0ZO~P!5iO!c0[O!d0[O(U!lO~P#$`Os!nO!S0]O(VTO(YUO(e!mO~O#[0_O~Og%aa!]%aa#`%aa$O%aa~P!1WOg%ca!]%ca#`%ca$O%ca~P!1WOj%dOk%dOl%dO(T&ZOg'mX!]'mX~O!]*yOg(^a~Og0hO~On0jO#`0iOg(_a!](_a~OR0kO!Q0kO!S0lO#S$dOn}a'y}a(y}a(z}a!]}a#`}a~Og}a$O}a~P$(cO!Q*OO'y*POn$sa(y$sa(z$sa!]$sa#`$sa~Og$sa$O$sa~P$)_O!Q*OO'y*POn$ua(y$ua(z$ua!]$ua#`$ua~Og$ua$O$ua~P$*QO#k0oO~Og%Ta!]%Ta#`%Ta$O%Ta~P!1WO!g#vO~O#k0rO~O!]+^Oa)Ta'z)Ta~OR#zO!Q#yO!S#{O!l#xO(aVOP!ri[!rij!rir!ri!]!ri!p!ri#R!ri#n!ri#o!ri#p!ri#q!ri#r!ri#s!ri#t!ri#u!ri#v!ri#x!ri#z!ri#{!ri(r!ri(y!ri(z!ri~Oa!ri'z!ri'w!ri!Y!ri!k!riv!ri!_!ri%i!ri!g!ri~P$+oOh%VOr%XOs$tOt$tOz%YO|%ZO!O<sO!S${O!_$|O!i>VO!l$xO#j<yO$W%`O$t<uO$v<wO$y%aO(VTO(YUO(a$uO(y$}O(z%PO~Op0{O%]0|O(T0zO~P$.VO!g+iOa(]a!_(]a'z(]a!](]a~O#k1SO~O[]X!]fX!^fX~O!]1TO!^)XX~O!^1VO~O[1WO~Ob1YO(T+qO(VTO(YUO~O!_&PO(T%gO`'uX!]'uX~O!]+vO`)Wa~O!k1]O~P!:tO[1`O~O`1aO~O#`1fO~On1iO!_$|O~O(e(|O!^)UP~Oh%VOn1rO!_1oO%i1qO~O[1|O!]1zO!^)VX~O!^1}O~O`2POa%nO'z%nO~O(T#nO(VTO(YUO~O#S$dO#`$eO$Q$eOP(gXR(gX[(gXr(gX!Q(gX!S(gX!](gX!l(gX!p(gX#R(gX#n(gX#o(gX#p(gX#q(gX#r(gX#s(gX#t(gX#u(gX#v(gX#x(gX#z(gX#{(gX(a(gX(r(gX(y(gX(z(gX~Oj2SO&[2TOa(gX~P$3pOj2SO#`$eO&[2TO~Oa2VO~P%[Oa2XO~O&e2[OP&ciQ&ciS&ciY&cia&cid&cie&cil&cip&cir&cis&cit&ciz&ci|&ci!O&ci!S&ci!W&ci!X&ci!_&ci!i&ci!l&ci!o&ci!p&ci!q&ci!s&ci!u&ci!x&ci!|&ci$W&ci$n&ci%h&ci%j&ci%l&ci%m&ci%n&ci%q&ci%s&ci%v&ci%w&ci%y&ci&W&ci&^&ci&`&ci&b&ci&d&ci&g&ci&m&ci&s&ci&u&ci&w&ci&y&ci&{&ci'w&ci(T&ci(V&ci(Y&ci(a&ci(o&ci!^&cib&ci&j&ci~Ob2bO!^2`O&j2aO~P`O!_XO!l2dO~O&q,{OP&liQ&liS&liY&lia&lid&lie&lil&lip&lir&lis&lit&liz&li|&li!O&li!S&li!W&li!X&li!_&li!i&li!l&li!o&li!p&li!q&li!s&li!u&li!x&li!|&li$W&li$n&li%h&li%j&li%l&li%m&li%n&li%q&li%s&li%v&li%w&li%y&li&W&li&^&li&`&li&b&li&d&li&g&li&m&li&s&li&u&li&w&li&y&li&{&li'w&li(T&li(V&li(Y&li(a&li(o&li!^&li&e&lib&li&j&li~O!Y2jO~O!]!aa!^!aa~P#BwOs!nO!S!oO![2pO(e!mO!]'XX!^'XX~P@nO!]-]O!^(ia~O!]'_X!^'_X~P!9|O!]-`O!^(xa~O!^2wO~P'_Oa%nO#`3QO'z%nO~Oa%nO!g#vO#`3QO'z%nO~Oa%nO!g#vO!p3UO#`3QO'z%nO(r'pO~Oa%nO'z%nO~P!:tO!]$_Ov$qa~O!Y'Wi!]'Wi~P!:tO!](VO!Y(hi~O!](^O!Y(vi~O!Y(wi!](wi~P!:tO!](ti!k(tia(ti'z(ti~P!:tO#`3WO!](ti!k(tia(ti'z(ti~O!](jO!k(si~O!S%hO!_%iO!|]O#i3]O#j3[O(T%gO~O!S%hO!_%iO#j3[O(T%gO~On3dO!_'`O%i3cO~Oh%VOn3dO!_'`O%i3cO~O#k%aaP%aaR%aa[%aaa%aaj%aar%aa!S%aa!l%aa!p%aa#R%aa#n%aa#o%aa#p%aa#q%aa#r%aa#s%aa#t%aa#u%aa#v%aa#x%aa#z%aa#{%aa'z%aa(a%aa(r%aa!k%aa!Y%aa'w%aav%aa!_%aa%i%aa!g%aa~P#L{O#k%caP%caR%ca[%caa%caj%car%ca!S%ca!l%ca!p%ca#R%ca#n%ca#o%ca#p%ca#q%ca#r%ca#s%ca#t%ca#u%ca#v%ca#x%ca#z%ca#{%ca'z%ca(a%ca(r%ca!k%ca!Y%ca'w%cav%ca!_%ca%i%ca!g%ca~P#MnO#k%aaP%aaR%aa[%aaa%aaj%aar%aa!S%aa!]%aa!l%aa!p%aa#R%aa#n%aa#o%aa#p%aa#q%aa#r%aa#s%aa#t%aa#u%aa#v%aa#x%aa#z%aa#{%aa'z%aa(a%aa(r%aa!k%aa!Y%aa'w%aa#`%aav%aa!_%aa%i%aa!g%aa~P#/sO#k%caP%caR%ca[%caa%caj%car%ca!S%ca!]%ca!l%ca!p%ca#R%ca#n%ca#o%ca#p%ca#q%ca#r%ca#s%ca#t%ca#u%ca#v%ca#x%ca#z%ca#{%ca'z%ca(a%ca(r%ca!k%ca!Y%ca'w%ca#`%cav%ca!_%ca%i%ca!g%ca~P#/sO#k}aP}a[}aa}aj}ar}a!l}a!p}a#R}a#n}a#o}a#p}a#q}a#r}a#s}a#t}a#u}a#v}a#x}a#z}a#{}a'z}a(a}a(r}a!k}a!Y}a'w}av}a!_}a%i}a!g}a~P$(cO#k$saP$saR$sa[$saa$saj$sar$sa!S$sa!l$sa!p$sa#R$sa#n$sa#o$sa#p$sa#q$sa#r$sa#s$sa#t$sa#u$sa#v$sa#x$sa#z$sa#{$sa'z$sa(a$sa(r$sa!k$sa!Y$sa'w$sav$sa!_$sa%i$sa!g$sa~P$)_O#k$uaP$uaR$ua[$uaa$uaj$uar$ua!S$ua!l$ua!p$ua#R$ua#n$ua#o$ua#p$ua#q$ua#r$ua#s$ua#t$ua#u$ua#v$ua#x$ua#z$ua#{$ua'z$ua(a$ua(r$ua!k$ua!Y$ua'w$uav$ua!_$ua%i$ua!g$ua~P$*QO#k%TaP%TaR%Ta[%Taa%Taj%Tar%Ta!S%Ta!]%Ta!l%Ta!p%Ta#R%Ta#n%Ta#o%Ta#p%Ta#q%Ta#r%Ta#s%Ta#t%Ta#u%Ta#v%Ta#x%Ta#z%Ta#{%Ta'z%Ta(a%Ta(r%Ta!k%Ta!Y%Ta'w%Ta#`%Tav%Ta!_%Ta%i%Ta!g%Ta~P#/sOa#cq!]#cq'z#cq'w#cq!Y#cq!k#cqv#cq!_#cq%i#cq!g#cq~P!:tO![3lO!]'YX!k'YX~P%[O!].tO!k(ka~O!].tO!k(ka~P!:tO!Y3oO~O$O!na!^!na~PKlO$O!ja!]!ja!^!ja~P#BwO$O!ra!^!ra~P!=[O$O!ta!^!ta~P!?rOg']X!]']X~P!,TO!]/POg(pa~OSfO!_4TO$d4UO~O!^4YO~Ov4ZO~P#/sOa$mq!]$mq'z$mq'w$mq!Y$mq!k$mqv$mq!_$mq%i$mq!g$mq~P!:tO!Y4]O~P!&zO!S4^O~O!Q*OO'y*PO(z%POn'ia(y'ia!]'ia#`'ia~Og'ia$O'ia~P%-fO!Q*OO'y*POn'ka(y'ka(z'ka!]'ka#`'ka~Og'ka$O'ka~P%.XO(r$YO~P#/sO!YfX!Y$zX!]fX!]$zX!g%RX#`fX~P!0SOp%WO(T=WO~P!1uOp4bO!S%hO![4aO!_%iO(T%gO!]'eX!k'eX~O!]/pO!k)Oa~O!]/pO!g#vO!k)Oa~O!]/pO!g#vO(r'pO!k)Oa~Og$|i!]$|i#`$|i$O$|i~P!1WO![4jO!Y'gX!]'gX~P!3tO!]/yO!Y)Pa~O!]/yO!Y)Pa~P#/sOP]XR]X[]Xj]Xr]X!Q]X!S]X!Y]X!]]X!l]X!p]X#R]X#S]X#`]X#kfX#n]X#o]X#p]X#q]X#r]X#s]X#t]X#u]X#v]X#x]X#z]X#{]X$Q]X(a]X(r]X(y]X(z]X~Oj%YX!g%YX~P%2OOj4oO!g#vO~Oh%VO!g#vO!l%eO~Oh%VOr4tO!l%eO(r'pO~Or4yO!g#vO(r'pO~Os!nO!S4zO(VTO(YUO(e!mO~O(y$}On%ai!Q%ai'y%ai(z%ai!]%ai#`%ai~Og%ai$O%ai~P%5oO(z%POn%ci!Q%ci'y%ci(y%ci!]%ci#`%ci~Og%ci$O%ci~P%6bOg(_i!](_i~P!1WO#`5QOg(_i!](_i~P!1WO!k5VO~Oa$oq!]$oq'z$oq'w$oq!Y$oq!k$oqv$oq!_$oq%i$oq!g$oq~P!:tO!Y5ZO~O!]5[O!_)QX~P#/sOa$zX!_$zX%^]X'z$zX!]$zX~P!0SO%^5_OaoX!_oX'zoX!]oX~P$#OOp5`O(T#nO~O%^5_O~Ob5fO%j5gO(T+qO(VTO(YUO!]'tX!^'tX~O!]1TO!^)Xa~O[5kO~O`5lO~O[5pO~Oa%nO'z%nO~P#/sO!]5uO#`5wO!^)UX~O!^5xO~Or6OOs!nO!S*iO!b!yO!c!vO!d!vO!|<VO#T!pO#U!pO#V!pO#W!pO#X!pO#[5}O#]!zO(U!lO(VTO(YUO(e!mO(o!sO~O!^5|O~P%;eOn6TO!_1oO%i6SO~Oh%VOn6TO!_1oO%i6SO~Ob6[O(T#nO(VTO(YUO!]'sX!^'sX~O!]1zO!^)Va~O(VTO(YUO(e6^O~O`6bO~Oj6eO&[6fO~PNXO!k6gO~P%[Oa6iO~Oa6iO~P%[Ob2bO!^6nO&j2aO~P`O!g6pO~O!g6rOh(ji!](ji!^(ji!g(ji!l(jir(ji(r(ji~O!]#hi!^#hi~P#BwO#`6sO!]#hi!^#hi~O!]!ai!^!ai~P#BwOa%nO#`6|O'z%nO~Oa%nO!g#vO#`6|O'z%nO~O!](tq!k(tqa(tq'z(tq~P!:tO!](jO!k(sq~O!S%hO!_%iO#j7TO(T%gO~O!_'`O%i7WO~On7[O!_'`O%i7WO~O#k'iaP'iaR'ia['iaa'iaj'iar'ia!S'ia!l'ia!p'ia#R'ia#n'ia#o'ia#p'ia#q'ia#r'ia#s'ia#t'ia#u'ia#v'ia#x'ia#z'ia#{'ia'z'ia(a'ia(r'ia!k'ia!Y'ia'w'iav'ia!_'ia%i'ia!g'ia~P%-fO#k'kaP'kaR'ka['kaa'kaj'kar'ka!S'ka!l'ka!p'ka#R'ka#n'ka#o'ka#p'ka#q'ka#r'ka#s'ka#t'ka#u'ka#v'ka#x'ka#z'ka#{'ka'z'ka(a'ka(r'ka!k'ka!Y'ka'w'kav'ka!_'ka%i'ka!g'ka~P%.XO#k$|iP$|iR$|i[$|ia$|ij$|ir$|i!S$|i!]$|i!l$|i!p$|i#R$|i#n$|i#o$|i#p$|i#q$|i#r$|i#s$|i#t$|i#u$|i#v$|i#x$|i#z$|i#{$|i'z$|i(a$|i(r$|i!k$|i!Y$|i'w$|i#`$|iv$|i!_$|i%i$|i!g$|i~P#/sO#k%aiP%aiR%ai[%aia%aij%air%ai!S%ai!l%ai!p%ai#R%ai#n%ai#o%ai#p%ai#q%ai#r%ai#s%ai#t%ai#u%ai#v%ai#x%ai#z%ai#{%ai'z%ai(a%ai(r%ai!k%ai!Y%ai'w%aiv%ai!_%ai%i%ai!g%ai~P%5oO#k%ciP%ciR%ci[%cia%cij%cir%ci!S%ci!l%ci!p%ci#R%ci#n%ci#o%ci#p%ci#q%ci#r%ci#s%ci#t%ci#u%ci#v%ci#x%ci#z%ci#{%ci'z%ci(a%ci(r%ci!k%ci!Y%ci'w%civ%ci!_%ci%i%ci!g%ci~P%6bO!]'Ya!k'Ya~P!:tO!].tO!k(ki~O$O#ci!]#ci!^#ci~P#BwOP$[OR#zO!Q#yO!S#{O!l#xO!p$[O(aVO[#mij#mir#mi#R#mi#o#mi#p#mi#q#mi#r#mi#s#mi#t#mi#u#mi#v#mi#x#mi#z#mi#{#mi$O#mi(r#mi(y#mi(z#mi!]#mi!^#mi~O#n#mi~P%NdO#n<_O~P%NdOP$[OR#zOr<kO!Q#yO!S#{O!l#xO!p$[O#n<_O#o<`O#p<`O#q<`O(aVO[#mij#mi#R#mi#s#mi#t#mi#u#mi#v#mi#x#mi#z#mi#{#mi$O#mi(r#mi(y#mi(z#mi!]#mi!^#mi~O#r#mi~P&!lO#r<aO~P&!lOP$[OR#zO[<mOj<bOr<kO!Q#yO!S#{O!l#xO!p$[O#R<bO#n<_O#o<`O#p<`O#q<`O#r<aO#s<bO#t<bO#u<lO(aVO#x#mi#z#mi#{#mi$O#mi(r#mi(y#mi(z#mi!]#mi!^#mi~O#v#mi~P&$tOP$[OR#zO[<mOj<bOr<kO!Q#yO!S#{O!l#xO!p$[O#R<bO#n<_O#o<`O#p<`O#q<`O#r<aO#s<bO#t<bO#u<lO#v<cO(aVO(z#}O#z#mi#{#mi$O#mi(r#mi(y#mi!]#mi!^#mi~O#x<eO~P&&uO#x#mi~P&&uO#v<cO~P&$tOP$[OR#zO[<mOj<bOr<kO!Q#yO!S#{O!l#xO!p$[O#R<bO#n<_O#o<`O#p<`O#q<`O#r<aO#s<bO#t<bO#u<lO#v<cO#x<eO(aVO(y#|O(z#}O#{#mi$O#mi(r#mi!]#mi!^#mi~O#z#mi~P&)UO#z<gO~P&)UOa#|y!]#|y'z#|y'w#|y!Y#|y!k#|yv#|y!_#|y%i#|y!g#|y~P!:tO[#mij#mir#mi#R#mi#r#mi#s#mi#t#mi#u#mi#v#mi#x#mi#z#mi#{#mi$O#mi(r#mi!]#mi!^#mi~OP$[OR#zO!Q#yO!S#{O!l#xO!p$[O#n<_O#o<`O#p<`O#q<`O(aVO(y#mi(z#mi~P&,QOn>^O!Q*OO'y*PO(y$}O(z%POP#miR#mi!S#mi!l#mi!p#mi#n#mi#o#mi#p#mi#q#mi(a#mi~P&,QO#S$dOP(`XR(`X[(`Xj(`Xn(`Xr(`X!Q(`X!S(`X!l(`X!p(`X#R(`X#n(`X#o(`X#p(`X#q(`X#r(`X#s(`X#t(`X#u(`X#v(`X#x(`X#z(`X#{(`X$O(`X'y(`X(a(`X(r(`X(y(`X(z(`X!](`X!^(`X~O$O$Pi!]$Pi!^$Pi~P#BwO$O!ri!^!ri~P$+oOg']a!]']a~P!1WO!^7nO~O!]'da!^'da~P#BwO!Y7oO~P#/sO!g#vO(r'pO!]'ea!k'ea~O!]/pO!k)Oi~O!]/pO!g#vO!k)Oi~Og$|q!]$|q#`$|q$O$|q~P!1WO!Y'ga!]'ga~P#/sO!g7vO~O!]/yO!Y)Pi~P#/sO!]/yO!Y)Pi~O!Y7yO~Oh%VOr8OO!l%eO(r'pO~Oj8QO!g#vO~Or8TO!g#vO(r'pO~O!Q*OO'y*PO(z%POn'ja(y'ja!]'ja#`'ja~Og'ja$O'ja~P&5RO!Q*OO'y*POn'la(y'la(z'la!]'la#`'la~Og'la$O'la~P&5tOg(_q!](_q~P!1WO#`8VOg(_q!](_q~P!1WO!Y8WO~Og%Oq!]%Oq#`%Oq$O%Oq~P!1WOa$oy!]$oy'z$oy'w$oy!Y$oy!k$oyv$oy!_$oy%i$oy!g$oy~P!:tO!g6rO~O!]5[O!_)Qa~O!_'`OP$TaR$Ta[$Taj$Tar$Ta!Q$Ta!S$Ta!]$Ta!l$Ta!p$Ta#R$Ta#n$Ta#o$Ta#p$Ta#q$Ta#r$Ta#s$Ta#t$Ta#u$Ta#v$Ta#x$Ta#z$Ta#{$Ta(a$Ta(r$Ta(y$Ta(z$Ta~O%i7WO~P&8fO%^8[Oa%[i!_%[i'z%[i!]%[i~Oa#cy!]#cy'z#cy'w#cy!Y#cy!k#cyv#cy!_#cy%i#cy!g#cy~P!:tO[8^O~Ob8`O(T+qO(VTO(YUO~O!]1TO!^)Xi~O`8dO~O(e(|O!]'pX!^'pX~O!]5uO!^)Ua~O!^8nO~P%;eO(o!sO~P$&YO#[8oO~O!_1oO~O!_1oO%i8qO~On8tO!_1oO%i8qO~O[8yO!]'sa!^'sa~O!]1zO!^)Vi~O!k8}O~O!k9OO~O!k9RO~O!k9RO~P%[Oa9TO~O!g9UO~O!k9VO~O!](wi!^(wi~P#BwOa%nO#`9_O'z%nO~O!](ty!k(tya(ty'z(ty~P!:tO!](jO!k(sy~O%i9bO~P&8fO!_'`O%i9bO~O#k$|qP$|qR$|q[$|qa$|qj$|qr$|q!S$|q!]$|q!l$|q!p$|q#R$|q#n$|q#o$|q#p$|q#q$|q#r$|q#s$|q#t$|q#u$|q#v$|q#x$|q#z$|q#{$|q'z$|q(a$|q(r$|q!k$|q!Y$|q'w$|q#`$|qv$|q!_$|q%i$|q!g$|q~P#/sO#k'jaP'jaR'ja['jaa'jaj'jar'ja!S'ja!l'ja!p'ja#R'ja#n'ja#o'ja#p'ja#q'ja#r'ja#s'ja#t'ja#u'ja#v'ja#x'ja#z'ja#{'ja'z'ja(a'ja(r'ja!k'ja!Y'ja'w'jav'ja!_'ja%i'ja!g'ja~P&5RO#k'laP'laR'la['laa'laj'lar'la!S'la!l'la!p'la#R'la#n'la#o'la#p'la#q'la#r'la#s'la#t'la#u'la#v'la#x'la#z'la#{'la'z'la(a'la(r'la!k'la!Y'la'w'lav'la!_'la%i'la!g'la~P&5tO#k%OqP%OqR%Oq[%Oqa%Oqj%Oqr%Oq!S%Oq!]%Oq!l%Oq!p%Oq#R%Oq#n%Oq#o%Oq#p%Oq#q%Oq#r%Oq#s%Oq#t%Oq#u%Oq#v%Oq#x%Oq#z%Oq#{%Oq'z%Oq(a%Oq(r%Oq!k%Oq!Y%Oq'w%Oq#`%Oqv%Oq!_%Oq%i%Oq!g%Oq~P#/sO!]'Yi!k'Yi~P!:tO$O#cq!]#cq!^#cq~P#BwO(y$}OP%aaR%aa[%aaj%aar%aa!S%aa!l%aa!p%aa#R%aa#n%aa#o%aa#p%aa#q%aa#r%aa#s%aa#t%aa#u%aa#v%aa#x%aa#z%aa#{%aa$O%aa(a%aa(r%aa!]%aa!^%aa~On%aa!Q%aa'y%aa(z%aa~P&IyO(z%POP%caR%ca[%caj%car%ca!S%ca!l%ca!p%ca#R%ca#n%ca#o%ca#p%ca#q%ca#r%ca#s%ca#t%ca#u%ca#v%ca#x%ca#z%ca#{%ca$O%ca(a%ca(r%ca!]%ca!^%ca~On%ca!Q%ca'y%ca(y%ca~P&LQOn>^O!Q*OO'y*PO(z%PO~P&IyOn>^O!Q*OO'y*PO(y$}O~P&LQOR0kO!Q0kO!S0lO#S$dOP}a[}aj}an}ar}a!l}a!p}a#R}a#n}a#o}a#p}a#q}a#r}a#s}a#t}a#u}a#v}a#x}a#z}a#{}a$O}a'y}a(a}a(r}a(y}a(z}a!]}a!^}a~O!Q*OO'y*POP$saR$sa[$saj$san$sar$sa!S$sa!l$sa!p$sa#R$sa#n$sa#o$sa#p$sa#q$sa#r$sa#s$sa#t$sa#u$sa#v$sa#x$sa#z$sa#{$sa$O$sa(a$sa(r$sa(y$sa(z$sa!]$sa!^$sa~O!Q*OO'y*POP$uaR$ua[$uaj$uan$uar$ua!S$ua!l$ua!p$ua#R$ua#n$ua#o$ua#p$ua#q$ua#r$ua#s$ua#t$ua#u$ua#v$ua#x$ua#z$ua#{$ua$O$ua(a$ua(r$ua(y$ua(z$ua!]$ua!^$ua~On>^O!Q*OO'y*PO(y$}O(z%PO~OP%TaR%Ta[%Taj%Tar%Ta!S%Ta!l%Ta!p%Ta#R%Ta#n%Ta#o%Ta#p%Ta#q%Ta#r%Ta#s%Ta#t%Ta#u%Ta#v%Ta#x%Ta#z%Ta#{%Ta$O%Ta(a%Ta(r%Ta!]%Ta!^%Ta~P''VO$O$mq!]$mq!^$mq~P#BwO$O$oq!]$oq!^$oq~P#BwO!^9oO~O$O9pO~P!1WO!g#vO!]'ei!k'ei~O!g#vO(r'pO!]'ei!k'ei~O!]/pO!k)Oq~O!Y'gi!]'gi~P#/sO!]/yO!Y)Pq~Or9wO!g#vO(r'pO~O[9yO!Y9xO~P#/sO!Y9xO~Oj:PO!g#vO~Og(_y!](_y~P!1WO!]'na!_'na~P#/sOa%[q!_%[q'z%[q!]%[q~P#/sO[:UO~O!]1TO!^)Xq~O`:YO~O#`:ZO!]'pa!^'pa~O!]5uO!^)Ui~P#BwO!S:]O~O!_1oO%i:`O~O(VTO(YUO(e:eO~O!]1zO!^)Vq~O!k:hO~O!k:iO~O!k:jO~O!k:jO~P%[O#`:mO!]#hy!^#hy~O!]#hy!^#hy~P#BwO%i:rO~P&8fO!_'`O%i:rO~O$O#|y!]#|y!^#|y~P#BwOP$|iR$|i[$|ij$|ir$|i!S$|i!l$|i!p$|i#R$|i#n$|i#o$|i#p$|i#q$|i#r$|i#s$|i#t$|i#u$|i#v$|i#x$|i#z$|i#{$|i$O$|i(a$|i(r$|i!]$|i!^$|i~P''VO!Q*OO'y*PO(z%POP'iaR'ia['iaj'ian'iar'ia!S'ia!l'ia!p'ia#R'ia#n'ia#o'ia#p'ia#q'ia#r'ia#s'ia#t'ia#u'ia#v'ia#x'ia#z'ia#{'ia$O'ia(a'ia(r'ia(y'ia!]'ia!^'ia~O!Q*OO'y*POP'kaR'ka['kaj'kan'kar'ka!S'ka!l'ka!p'ka#R'ka#n'ka#o'ka#p'ka#q'ka#r'ka#s'ka#t'ka#u'ka#v'ka#x'ka#z'ka#{'ka$O'ka(a'ka(r'ka(y'ka(z'ka!]'ka!^'ka~O(y$}OP%aiR%ai[%aij%ain%air%ai!Q%ai!S%ai!l%ai!p%ai#R%ai#n%ai#o%ai#p%ai#q%ai#r%ai#s%ai#t%ai#u%ai#v%ai#x%ai#z%ai#{%ai$O%ai'y%ai(a%ai(r%ai(z%ai!]%ai!^%ai~O(z%POP%ciR%ci[%cij%cin%cir%ci!Q%ci!S%ci!l%ci!p%ci#R%ci#n%ci#o%ci#p%ci#q%ci#r%ci#s%ci#t%ci#u%ci#v%ci#x%ci#z%ci#{%ci$O%ci'y%ci(a%ci(r%ci(y%ci!]%ci!^%ci~O$O$oy!]$oy!^$oy~P#BwO$O#cy!]#cy!^#cy~P#BwO!g#vO!]'eq!k'eq~O!]/pO!k)Oy~O!Y'gq!]'gq~P#/sOr:|O!g#vO(r'pO~O[;QO!Y;PO~P#/sO!Y;PO~Og(_!R!](_!R~P!1WOa%[y!_%[y'z%[y!]%[y~P#/sO!]1TO!^)Xy~O!]5uO!^)Uq~O(T;XO~O!_1oO%i;[O~O!k;_O~O%i;dO~P&8fOP$|qR$|q[$|qj$|qr$|q!S$|q!l$|q!p$|q#R$|q#n$|q#o$|q#p$|q#q$|q#r$|q#s$|q#t$|q#u$|q#v$|q#x$|q#z$|q#{$|q$O$|q(a$|q(r$|q!]$|q!^$|q~P''VO!Q*OO'y*PO(z%POP'jaR'ja['jaj'jan'jar'ja!S'ja!l'ja!p'ja#R'ja#n'ja#o'ja#p'ja#q'ja#r'ja#s'ja#t'ja#u'ja#v'ja#x'ja#z'ja#{'ja$O'ja(a'ja(r'ja(y'ja!]'ja!^'ja~O!Q*OO'y*POP'laR'la['laj'lan'lar'la!S'la!l'la!p'la#R'la#n'la#o'la#p'la#q'la#r'la#s'la#t'la#u'la#v'la#x'la#z'la#{'la$O'la(a'la(r'la(y'la(z'la!]'la!^'la~OP%OqR%Oq[%Oqj%Oqr%Oq!S%Oq!l%Oq!p%Oq#R%Oq#n%Oq#o%Oq#p%Oq#q%Oq#r%Oq#s%Oq#t%Oq#u%Oq#v%Oq#x%Oq#z%Oq#{%Oq$O%Oq(a%Oq(r%Oq!]%Oq!^%Oq~P''VOg%e!Z!]%e!Z#`%e!Z$O%e!Z~P!1WO!Y;hO~P#/sOr;iO!g#vO(r'pO~O[;kO!Y;hO~P#/sO!]'pq!^'pq~P#BwO!]#h!Z!^#h!Z~P#BwO#k%e!ZP%e!ZR%e!Z[%e!Za%e!Zj%e!Zr%e!Z!S%e!Z!]%e!Z!l%e!Z!p%e!Z#R%e!Z#n%e!Z#o%e!Z#p%e!Z#q%e!Z#r%e!Z#s%e!Z#t%e!Z#u%e!Z#v%e!Z#x%e!Z#z%e!Z#{%e!Z'z%e!Z(a%e!Z(r%e!Z!k%e!Z!Y%e!Z'w%e!Z#`%e!Zv%e!Z!_%e!Z%i%e!Z!g%e!Z~P#/sOr;tO!g#vO(r'pO~O!Y;uO~P#/sOr;|O!g#vO(r'pO~O!Y;}O~P#/sOP%e!ZR%e!Z[%e!Zj%e!Zr%e!Z!S%e!Z!l%e!Z!p%e!Z#R%e!Z#n%e!Z#o%e!Z#p%e!Z#q%e!Z#r%e!Z#s%e!Z#t%e!Z#u%e!Z#v%e!Z#x%e!Z#z%e!Z#{%e!Z$O%e!Z(a%e!Z(r%e!Z!]%e!Z!^%e!Z~P''VOr<QO!g#vO(r'pO~Ov(fX~P1qO!Q%rO~P!)[O(U!lO~P!)[O!YfX!]fX#`fX~P%2OOP]XR]X[]Xj]Xr]X!Q]X!S]X!]]X!]fX!l]X!p]X#R]X#S]X#`]X#`fX#kfX#n]X#o]X#p]X#q]X#r]X#s]X#t]X#u]X#v]X#x]X#z]X#{]X$Q]X(a]X(r]X(y]X(z]X~O!gfX!k]X!kfX(rfX~P'LTOP<UOQ<UOSfOd>ROe!iOpkOr<UOskOtkOzkO|<UO!O<UO!SWO!WkO!XkO!_XO!i<XO!lZO!o<UO!p<UO!q<UO!s<YO!u<]O!x!hO$W!kO$n>PO(T)]O(VTO(YUO(aVO(o[O~O!]<iO!^$qa~Oh%VOp%WOr%XOs$tOt$tOz%YO|%ZO!O<tO!S${O!_$|O!i>WO!l$xO#j<zO$W%`O$t<vO$v<xO$y%aO(T(vO(VTO(YUO(a$uO(y$}O(z%PO~Ol)dO~P(!yOr!eX(r!eX~P#!iOr(jX(r(jX~P##[O!^]X!^fX~P'LTO!YfX!Y$zX!]fX!]$zX#`fX~P!0SO#k<^O~O!g#vO#k<^O~O#`<nO~Oj<bO~O#`=OO!](wX!^(wX~O#`<nO!](uX!^(uX~O#k=PO~Og=RO~P!1WO#k=XO~O#k=YO~Og=RO(T&ZO~O!g#vO#k=ZO~O!g#vO#k=PO~O$O=[O~P#BwO#k=]O~O#k=^O~O#k=cO~O#k=dO~O#k=eO~O#k=fO~O$O=gO~P!1WO$O=hO~P!1WOl=sO~P7eOk#S#T#U#W#X#[#i#j#u$n$t$v$y%]%^%h%i%j%q%s%v%w%y%{~(OT#o!X'|(U#ps#n#qr!Q'}$]'}(T$_(e~",
-	goto: "$9Y)]PPPPPP)^PP)aP)rP+W/]PPPP6mPP7TPP=QPPP@tPA^PA^PPPA^PCfPA^PA^PA^PCjPCoPD^PIWPPPI[PPPPI[L_PPPLeMVPI[PI[PP! eI[PPPI[PI[P!#lI[P!'S!(X!(bP!)U!)Y!)U!,gPPPPPPP!-W!(XPP!-h!/YP!2iI[I[!2n!5z!:h!:h!>gPPP!>oI[PPPPPPPPP!BOP!C]PPI[!DnPI[PI[I[I[I[I[PI[!FQP!I[P!LbP!Lf!Lp!Lt!LtP!IXP!Lx!LxP#!OP#!SI[PI[#!Y#%_CjA^PA^PA^A^P#&lA^A^#)OA^#+vA^#.SA^A^#.r#1W#1W#1]#1f#1W#1qPP#1WPA^#2ZA^#6YA^A^6mPPP#:_PPP#:x#:xP#:xP#;`#:xPP#;fP#;]P#;]#;y#;]#<e#<k#<n)aP#<q)aP#<z#<z#<zP)aP)aP)aP)aPP)aP#=Q#=TP#=T)aP#=XP#=[P)aP)aP)aP)aP)aP)a)aPP#=b#=h#=s#=y#>P#>V#>]#>k#>q#>{#?R#?]#?c#?s#?y#@k#@}#AT#AZ#Ai#BO#Cs#DR#DY#Et#FS#Gt#HS#HY#H`#Hf#Hp#Hv#H|#IW#Ij#IpPPPPPPPPPPP#IvPPPPPPP#Jk#Mx$ b$ i$ qPPP$']P$'f$*_$0x$0{$1O$1}$2Q$2X$2aP$2g$2jP$3W$3[$4S$5b$5g$5}PP$6S$6Y$6^$6a$6e$6i$7e$7|$8e$8i$8l$8o$8y$8|$9Q$9UR!|RoqOXst!Z#d%m&r&t&u&w,s,x2[2_Y!vQ'`-e1o5{Q%tvQ%|yQ&T|Q&j!VS'W!e-]Q'f!iS'l!r!yU*k$|*Z*oQ+o%}S+|&V&WQ,d&dQ-c'_Q-m'gQ-u'mQ0[*qQ1b,OQ1y,eR<{<Y%SdOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&r&t&u&w&{'T'b'r(T(V(](d(x(z)O)}*i+X+],p,s,x-i-q.P.V.t.{/n0]0l0r1S1r2S2T2V2X2[2_2a3Q3W3l4z6T6e6f6i6|8t9T9_S#q]<V!r)_$Z$n'X)s-U-X/V2p4T5w6s:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>SU+P%]<s<tQ+t&PQ,f&gQ,m&oQ0x+gQ0}+iQ1Y+uQ2R,kQ3`.gQ5`0|Q5f1TQ6[1zQ7Y3dQ8`5gR9e7['QkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'b'r(T(V(](d(x(z)O)s)}*i+X+]+g,p,s,x-U-X-i-q.P.V.g.t.{/V/n0]0l0r1S1r2S2T2V2X2[2_2a2p3Q3W3d3l4T4z5w6T6e6f6i6s6|7[8t9T9_:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>S!S!nQ!r!v!y!z$|'W'_'`'l'm'n*k*o*q*r-]-c-e-u0[0_1o5{5}%[$ti#v$b$c$d$x${%O%Q%^%_%c)y*R*T*V*Y*a*g*w*x+f+i,S,V.f/P/d/m/x/y/{0`0b0i0j0o1f1i1q3c4^4_4j4o5Q5[5_6S7W7v8Q8V8[8q9b9p9y:P:`:r;Q;[;d;k<l<m<o<p<q<r<u<v<w<x<y<z=S=T=U=V=X=Y=]=^=_=`=a=b=c=d=g=h>P>X>Y>]>^Q&X|Q'U!eS'[%i-`Q+t&PQ,P&WQ,f&gQ0n+SQ1Y+uQ1_+{Q2Q,jQ2R,kQ5f1TQ5o1aQ6[1zQ6_1|Q6`2PQ8`5gQ8c5lQ8|6bQ:X8dQ:f8yQ;V:YR<}*ZrnOXst!V!Z#d%m&i&r&t&u&w,s,x2[2_R,h&k&z^OPXYstuvwz!Z!`!g!j!o#S#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'b'r(V(](d(x(z)O)s)}*i+X+]+g,p,s,x-U-X-i-q.P.V.g.t.{/V/n0]0l0r1S1r2S2T2V2X2[2_2a2p3Q3W3d3l4T4z5w6T6e6f6i6s6|7[8t9T9_:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>R>S[#]WZ#W#Z'X(T!b%jm#h#i#l$x%e%h(^(h(i(j*Y*^*b+Z+[+^,o-V.T.Z.[.]._/m/p2d3[3]4a6r7TQ%wxQ%{yW&Q|&V&W,OQ&_!TQ'c!hQ'e!iQ(q#sS+n%|%}Q+r&PQ,_&bQ,c&dS-l'f'gQ.i(rQ1R+oQ1X+uQ1Z+vQ1^+zQ1t,`S1x,d,eQ2|-mQ5e1TQ5i1WQ5n1`Q6Z1yQ8_5gQ8b5kQ8f5pQ:T8^R;T:U!U$zi$d%O%Q%^%_%c*R*T*a*w*x/P/x0`0b0i0j0o4_5Q8V9p>P>X>Y!^%yy!i!u%{%|%}'V'e'f'g'k'u*j+n+o-Y-l-m-t0R0U1R2u2|3T4r4s4v7}9{Q+h%wQ,T&[Q,W&]Q,b&dQ.h(qQ1s,_U1w,c,d,eQ3e.iQ6U1tS6Y1x1yQ8x6Z#f>T#v$b$c$x${)y*V*Y*g+f+i,S,V.f/d/m/y/{1f1i1q3c4^4j4o5[5_6S7W7v8Q8[8q9b9y:P:`:r;Q;[;d;k<o<q<u<w<y=S=U=X=]=_=a=c=g>]>^o>U<l<m<p<r<v<x<z=T=V=Y=^=`=b=d=hW%Ti%V*y>PS&[!Q&iQ&]!RQ&^!SU*}%[%d=sR,R&Y%]%Si#v$b$c$d$x${%O%Q%^%_%c)y*R*T*V*Y*a*g*w*x+f+i,S,V.f/P/d/m/x/y/{0`0b0i0j0o1f1i1q3c4^4_4j4o5Q5[5_6S7W7v8Q8V8[8q9b9p9y:P:`:r;Q;[;d;k<l<m<o<p<q<r<u<v<w<x<y<z=S=T=U=V=X=Y=]=^=_=`=a=b=c=d=g=h>P>X>Y>]>^T)z$u){V+P%]<s<tW'[!e%i*Z-`S(}#y#zQ+c%rQ+y&SS.b(m(nQ1j,XQ5T0kR8i5u'QkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'b'r(T(V(](d(x(z)O)s)}*i+X+]+g,p,s,x-U-X-i-q.P.V.g.t.{/V/n0]0l0r1S1r2S2T2V2X2[2_2a2p3Q3W3d3l4T4z5w6T6e6f6i6s6|7[8t9T9_:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>S$i$^c#Y#e%q%s%u(S(Y(t(y)R)S)T)U)V)W)X)Y)Z)[)^)`)b)g)q+d+x-Z-x-}.S.U.s.v.z.|.}/O/b0p2k2n3O3V3k3p3q3r3s3t3u3v3w3x3y3z3{3|4P4Q4X5X5c6u6{7Q7a7b7k7l8k9X9]9g9m9n:o;W;`<W=vT#TV#U'RkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'b'r(T(V(](d(x(z)O)s)}*i+X+]+g,p,s,x-U-X-i-q.P.V.g.t.{/V/n0]0l0r1S1r2S2T2V2X2[2_2a2p3Q3W3d3l4T4z5w6T6e6f6i6s6|7[8t9T9_:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>SQ'Y!eR2q-]!W!nQ!e!r!v!y!z$|'W'_'`'l'm'n*Z*k*o*q*r-]-c-e-u0[0_1o5{5}R1l,ZnqOXst!Z#d%m&r&t&u&w,s,x2[2_Q&y!^Q'v!xS(s#u<^Q+l%zQ,]&_Q,^&aQ-j'dQ-w'oS.r(x=PS0q+X=ZQ1P+mQ1n,[Q2c,zQ2e,{Q2m-WQ2z-kQ2}-oS5Y0r=eQ5a1QS5d1S=fQ6t2oQ6x2{Q6}3SQ8]5bQ9Y6vQ9Z6yQ9^7OR:l9V$d$]c#Y#e%s%u(S(Y(t(y)R)S)T)U)V)W)X)Y)Z)[)^)`)b)g)q+d+x-Z-x-}.S.U.s.v.z.}/O/b0p2k2n3O3V3k3p3q3r3s3t3u3v3w3x3y3z3{3|4P4Q4X5X5c6u6{7Q7a7b7k7l8k9X9]9g9m9n:o;W;`<W=vS(o#p'iQ)P#zS+b%q.|S.c(n(pR3^.d'QkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'b'r(T(V(](d(x(z)O)s)}*i+X+]+g,p,s,x-U-X-i-q.P.V.g.t.{/V/n0]0l0r1S1r2S2T2V2X2[2_2a2p3Q3W3d3l4T4z5w6T6e6f6i6s6|7[8t9T9_:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>SS#q]<VQ&t!XQ&u!YQ&w![Q&x!]R2Z,vQ'a!hQ+e%wQ-h'cS.e(q+hQ2x-gW3b.h.i0w0yQ6w2yW7U3_3a3e5^U9a7V7X7ZU:q9c9d9fS;b:p:sQ;p;cR;x;qU!wQ'`-eT5y1o5{!Q_OXZ`st!V!Z#d#h%e%m&i&k&r&t&u&w(j,s,x.[2[2_]!pQ!r'`-e1o5{T#q]<V%^{OPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&o&r&t&u&w&{'T'b'r(T(V(](d(x(z)O)}*i+X+]+g,p,s,x-i-q.P.V.g.t.{/n0]0l0r1S1r2S2T2V2X2[2_2a3Q3W3d3l4z6T6e6f6i6|7[8t9T9_S(}#y#zS.b(m(n!s=l$Z$n'X)s-U-X/V2p4T5w6s:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>SU$fd)_,mS(p#p'iU*v%R(w4OU0m+O.n7gQ5^0xQ7V3`Q9d7YR:s9em!tQ!r!v!y!z'`'l'm'n-e-u1o5{5}Q't!uS(f#g2US-s'k'wQ/s*]Q0R*jQ3U-vQ4f/tQ4r0TQ4s0UQ4x0^Q7r4`S7}4t4vS8R4y4{Q9r7sQ9v7yQ9{8OQ:Q8TS:{9w9xS;g:|;PS;s;h;iS;{;t;uS<P;|;}R<S<QQ#wbQ's!uS(e#g2US(g#m+WQ+Y%fQ+j%xQ+p&OU-r'k't'wQ.W(fU/r*]*`/wQ0S*jQ0V*lQ1O+kQ1u,aS3R-s-vQ3Z.`S4e/s/tQ4n0PS4q0R0^Q4u0WQ6W1vQ7P3US7q4`4bQ7u4fU7|4r4x4{Q8P4wQ8v6XS9q7r7sQ9u7yQ9}8RQ:O8SQ:c8wQ:y9rS:z9v9xQ;S:QQ;^:dS;f:{;PS;r;g;hS;z;s;uS<O;{;}Q<R<PQ<T<SQ=o=jQ={=tR=|=uV!wQ'`-e%^aOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&o&r&t&u&w&{'T'b'r(T(V(](d(x(z)O)}*i+X+]+g,p,s,x-i-q.P.V.g.t.{/n0]0l0r1S1r2S2T2V2X2[2_2a3Q3W3d3l4z6T6e6f6i6|7[8t9T9_S#wz!j!r=i$Z$n'X)s-U-X/V2p4T5w6s:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>SR=o>R%^bOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&o&r&t&u&w&{'T'b'r(T(V(](d(x(z)O)}*i+X+]+g,p,s,x-i-q.P.V.g.t.{/n0]0l0r1S1r2S2T2V2X2[2_2a3Q3W3d3l4z6T6e6f6i6|7[8t9T9_Q%fj!^%xy!i!u%{%|%}'V'e'f'g'k'u*j+n+o-Y-l-m-t0R0U1R2u2|3T4r4s4v7}9{S&Oz!jQ+k%yQ,a&dW1v,b,c,d,eU6X1w1x1yS8w6Y6ZQ:d8x!r=j$Z$n'X)s-U-X/V2p4T5w6s:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>SQ=t>QR=u>R%QeOPXYstuvw!Z!`!g!o#S#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&r&t&u&w&{'T'b'r(V(](d(x(z)O)}*i+X+]+g,p,s,x-i-q.P.V.g.t.{/n0]0l0r1S1r2S2T2V2X2[2_2a3Q3W3d3l4z6T6e6f6i6|7[8t9T9_Y#bWZ#W#Z(T!b%jm#h#i#l$x%e%h(^(h(i(j*Y*^*b+Z+[+^,o-V.T.Z.[.]._/m/p2d3[3]4a6r7TQ,n&o!p=k$Z$n)s-U-X/V2p4T5w6s:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>SR=n'XU']!e%i*ZR2s-`%SdOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&r&t&u&w&{'T'b'r(T(V(](d(x(z)O)}*i+X+],p,s,x-i-q.P.V.t.{/n0]0l0r1S1r2S2T2V2X2[2_2a3Q3W3l4z6T6e6f6i6|8t9T9_!r)_$Z$n'X)s-U-X/V2p4T5w6s:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>SQ,m&oQ0x+gQ3`.gQ7Y3dR9e7[!b$Tc#Y%q(S(Y(t(y)Z)[)`)g+x-x-}.S.U.s.v/b0p3O3V3k3{5X5c6{7Q7a9]:o<W!P<d)^)q-Z.|2k2n3p3y3z4P4X6u7b7k7l8k9X9g9m9n;W;`=v!f$Vc#Y%q(S(Y(t(y)W)X)Z)[)`)g+x-x-}.S.U.s.v/b0p3O3V3k3{5X5c6{7Q7a9]:o<W!T<f)^)q-Z.|2k2n3p3v3w3y3z4P4X6u7b7k7l8k9X9g9m9n;W;`=v!^$Zc#Y%q(S(Y(t(y)`)g+x-x-}.S.U.s.v/b0p3O3V3k3{5X5c6{7Q7a9]:o<WQ4_/kz>S)^)q-Z.|2k2n3p4P4X6u7b7k7l8k9X9g9m9n;W;`=vQ>X>ZR>Y>['QkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'b'r(T(V(](d(x(z)O)s)}*i+X+]+g,p,s,x-U-X-i-q.P.V.g.t.{/V/n0]0l0r1S1r2S2T2V2X2[2_2a2p3Q3W3d3l4T4z5w6T6e6f6i6s6|7[8t9T9_:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>SS$oh$pR4U/U'XgOPWXYZhstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n$p%m%t&R&k&n&o&r&t&u&w&{'T'X'b'r(T(V(](d(x(z)O)s)}*i+X+]+g,p,s,x-U-X-i-q.P.V.g.t.{/U/V/n0]0l0r1S1r2S2T2V2X2[2_2a2p3Q3W3d3l4T4z5w6T6e6f6i6s6|7[8t9T9_:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>ST$kf$qQ$ifS)j$l)nR)v$qT$jf$qT)l$l)n'XhOPWXYZhstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n$p%m%t&R&k&n&o&r&t&u&w&{'T'X'b'r(T(V(](d(x(z)O)s)}*i+X+]+g,p,s,x-U-X-i-q.P.V.g.t.{/U/V/n0]0l0r1S1r2S2T2V2X2[2_2a2p3Q3W3d3l4T4z5w6T6e6f6i6s6|7[8t9T9_:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>ST$oh$pQ$rhR)u$p%^jOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&o&r&t&u&w&{'T'b'r(T(V(](d(x(z)O)}*i+X+]+g,p,s,x-i-q.P.V.g.t.{/n0]0l0r1S1r2S2T2V2X2[2_2a3Q3W3d3l4z6T6e6f6i6|7[8t9T9_!s>Q$Z$n'X)s-U-X/V2p4T5w6s:Z:m<U<X<Y<]<^<_<`<a<b<c<d<e<f<g<h<i<k<n<{=O=P=R=Z=[=e=f>S#glOPXZst!Z!`!o#S#d#o#{$n%m&k&n&o&r&t&u&w&{'T'b)O)s*i+]+g,p,s,x-i.g/V/n0]0l1r2S2T2V2X2[2_2a3d4T4z6T6e6f6i7[8t9T!U%Ri$d%O%Q%^%_%c*R*T*a*w*x/P/x0`0b0i0j0o4_5Q8V9p>P>X>Y#f(w#v$b$c$x${)y*V*Y*g+f+i,S,V.f/d/m/y/{1f1i1q3c4^4j4o5[5_6S7W7v8Q8[8q9b9y:P:`:r;Q;[;d;k<o<q<u<w<y=S=U=X=]=_=a=c=g>]>^Q+T%aQ/c*Oo4O<l<m<p<r<v<x<z=T=V=Y=^=`=b=d=h!U$yi$d%O%Q%^%_%c*R*T*a*w*x/P/x0`0b0i0j0o4_5Q8V9p>P>X>YQ*c$zU*l$|*Z*oQ+U%bQ0W*m#f=q#v$b$c$x${)y*V*Y*g+f+i,S,V.f/d/m/y/{1f1i1q3c4^4j4o5[5_6S7W7v8Q8[8q9b9y:P:`:r;Q;[;d;k<o<q<u<w<y=S=U=X=]=_=a=c=g>]>^n=r<l<m<p<r<v<x<z=T=V=Y=^=`=b=d=hQ=w>TQ=x>UQ=y>VR=z>W!U%Ri$d%O%Q%^%_%c*R*T*a*w*x/P/x0`0b0i0j0o4_5Q8V9p>P>X>Y#f(w#v$b$c$x${)y*V*Y*g+f+i,S,V.f/d/m/y/{1f1i1q3c4^4j4o5[5_6S7W7v8Q8[8q9b9y:P:`:r;Q;[;d;k<o<q<u<w<y=S=U=X=]=_=a=c=g>]>^o4O<l<m<p<r<v<x<z=T=V=Y=^=`=b=d=hnoOXst!Z#d%m&r&t&u&w,s,x2[2_S*f${*YQ-R'OQ-S'QR4i/y%[%Si#v$b$c$d$x${%O%Q%^%_%c)y*R*T*V*Y*a*g*w*x+f+i,S,V.f/P/d/m/x/y/{0`0b0i0j0o1f1i1q3c4^4_4j4o5Q5[5_6S7W7v8Q8V8[8q9b9p9y:P:`:r;Q;[;d;k<l<m<o<p<q<r<u<v<w<x<y<z=S=T=U=V=X=Y=]=^=_=`=a=b=c=d=g=h>P>X>Y>]>^Q,U&]Q1h,WQ5s1gR8h5tV*n$|*Z*oU*n$|*Z*oT5z1o5{S0P*i/nQ4w0]T8S4z:]Q+j%xQ0V*lQ1O+kQ1u,aQ6W1vQ8v6XQ:c8wR;^:d!U%Oi$d%O%Q%^%_%c*R*T*a*w*x/P/x0`0b0i0j0o4_5Q8V9p>P>X>Yx*R$v)e*S*u+V/v0d0e4R4g5R5S5W7p8U:R:x=p=}>OS0`*t0a#f<o#v$b$c$x${)y*V*Y*g+f+i,S,V.f/d/m/y/{1f1i1q3c4^4j4o5[5_6S7W7v8Q8[8q9b9y:P:`:r;Q;[;d;k<o<q<u<w<y=S=U=X=]=_=a=c=g>]>^n<p<l<m<p<r<v<x<z=T=V=Y=^=`=b=d=h!d=S(u)c*[*e.j.m.q/_/k/|0v1e3h4[4h4l5r7]7`7w7z8X8Z9t9|:S:};R;e;j;v>Z>[`=T3}7c7f7j9h:t:w;yS=_.l3iT=`7e9k!U%Qi$d%O%Q%^%_%c*R*T*a*w*x/P/x0`0b0i0j0o4_5Q8V9p>P>X>Y|*T$v)e*U*t+V/g/v0d0e4R4g4|5R5S5W7p8U:R:x=p=}>OS0b*u0c#f<q#v$b$c$x${)y*V*Y*g+f+i,S,V.f/d/m/y/{1f1i1q3c4^4j4o5[5_6S7W7v8Q8[8q9b9y:P:`:r;Q;[;d;k<o<q<u<w<y=S=U=X=]=_=a=c=g>]>^n<r<l<m<p<r<v<x<z=T=V=Y=^=`=b=d=h!h=U(u)c*[*e.k.l.q/_/k/|0v1e3f3h4[4h4l5r7]7^7`7w7z8X8Z9t9|:S:};R;e;j;v>Z>[d=V3}7d7e7j9h9i:t:u:w;yS=a.m3jT=b7f9lrnOXst!V!Z#d%m&i&r&t&u&w,s,x2[2_Q&f!UR,p&ornOXst!V!Z#d%m&i&r&t&u&w,s,x2[2_R&f!UQ,Y&^R1d,RsnOXst!V!Z#d%m&i&r&t&u&w,s,x2[2_Q1p,_S6R1s1tU8p6P6Q6US:_8r8sS;Y:^:aQ;m;ZR;w;nQ&m!VR,i&iR6_1|R:f8yW&Q|&V&W,OR1Z+vQ&r!WR,s&sR,y&xT2],x2_R,}&yQ,|&yR2f,}Q'y!{R-y'ySsOtQ#dXT%ps#dQ#OTR'{#OQ#RUR'}#RQ){$uR/`){Q#UVR(Q#UQ#XWU(W#X(X.QQ(X#YR.Q(YQ-^'YR2r-^Q.u(yS3m.u3nR3n.vQ-e'`R2v-eY!rQ'`-e1o5{R'j!rQ/Q)eR4S/QU#_W%h*YU(_#_(`.RQ(`#`R.R(ZQ-a']R2t-at`OXst!V!Z#d%m&i&k&r&t&u&w,s,x2[2_S#hZ%eU#r`#h.[R.[(jQ(k#jQ.X(gW.a(k.X3X7RQ3X.YR7R3YQ)n$lR/W)nQ$phR)t$pQ$`cU)a$`-|<jQ-|<WR<j)qQ/q*]W4c/q4d7t9sU4d/r/s/tS7t4e4fR9s7u$e*Q$v(u)c)e*[*e*t*u+Q+R+V.l.m.o.p.q/_/g/i/k/v/|0d0e0v1e3f3g3h3}4R4[4g4h4l4|5O5R5S5W5r7]7^7_7`7e7f7h7i7j7p7w7z8U8X8Z9h9i9j9t9|:R:S:t:u:v:w:x:};R;e;j;v;y=p=}>O>Z>[Q/z*eU4k/z4m7xQ4m/|R7x4lS*o$|*ZR0Y*ox*S$v)e*t*u+V/v0d0e4R4g5R5S5W7p8U:R:x=p=}>O!d.j(u)c*[*e.l.m.q/_/k/|0v1e3h4[4h4l5r7]7`7w7z8X8Z9t9|:S:};R;e;j;v>Z>[U/h*S.j7ca7c3}7e7f7j9h:t:w;yQ0a*tQ3i.lU4}0a3i9kR9k7e|*U$v)e*t*u+V/g/v0d0e4R4g4|5R5S5W7p8U:R:x=p=}>O!h.k(u)c*[*e.l.m.q/_/k/|0v1e3f3h4[4h4l5r7]7^7`7w7z8X8Z9t9|:S:};R;e;j;v>Z>[U/j*U.k7de7d3}7e7f7j9h9i:t:u:w;yQ0c*uQ3j.mU5P0c3j9lR9l7fQ*z%UR0g*zQ5]0vR8Y5]Q+_%kR0u+_Q5v1jS8j5v:[R:[8kQ,[&_R1m,[Q5{1oR8m5{Q1{,fS6]1{8zR8z6_Q1U+rW5h1U5j8a:VQ5j1XQ8a5iR:V8bQ+w&QR1[+wQ2_,xR6m2_YrOXst#dQ&v!ZQ+a%mQ,r&rQ,t&tQ,u&uQ,w&wQ2Y,sS2],x2_R6l2[Q%opQ&z!_Q&}!aQ'P!bQ'R!cQ'q!uQ+`%lQ+l%zQ,Q&XQ,h&mQ-P&|W-p'k's't'wQ-w'oQ0X*nQ1P+mQ1c,PS2O,i,lQ2g-OQ2h-RQ2i-SQ2}-oW3P-r-s-v-xQ5a1QQ5m1_Q5q1eQ6V1uQ6a2QQ6k2ZU6z3O3R3UQ6}3SQ8]5bQ8e5oQ8g5rQ8l5zQ8u6WQ8{6`S9[6{7PQ9^7OQ:W8cQ:b8vQ:g8|Q:n9]Q;U:XQ;]:cQ;a:oQ;l;VR;o;^Q%zyQ'd!iQ'o!uU+m%{%|%}Q-W'VU-k'e'f'gS-o'k'uQ0Q*jS1Q+n+oQ2o-YS2{-l-mQ3S-tS4p0R0UQ5b1RQ6v2uQ6y2|Q7O3TU7{4r4s4vQ9z7}R;O9{S$wi>PR*{%VU%Ui%V>PR0f*yQ$viS(u#v+iS)c$b$cQ)e$dQ*[$xS*e${*YQ*t%OQ*u%QQ+Q%^Q+R%_Q+V%cQ.l<oQ.m<qQ.o<uQ.p<wQ.q<yQ/_)yQ/g*RQ/i*TQ/k*VQ/v*aS/|*g/mQ0d*wQ0e*xl0v+f,V.f1i1q3c6S7W8q9b:`:r;[;dQ1e,SQ3f=SQ3g=UQ3h=XS3}<l<mQ4R/PS4[/d4^Q4g/xQ4h/yQ4l/{Q4|0`Q5O0bQ5R0iQ5S0jQ5W0oQ5r1fQ7]=]Q7^=_Q7_=aQ7`=cQ7e<pQ7f<rQ7h<vQ7i<xQ7j<zQ7p4_Q7w4jQ7z4oQ8U5QQ8X5[Q8Z5_Q9h=YQ9i=TQ9j=VQ9t7vQ9|8QQ:R8VQ:S8[Q:t=^Q:u=`Q:v=bQ:w=dQ:x9pQ:}9yQ;R:PQ;e=gQ;j;QQ;v;kQ;y=hQ=p>PQ=}>XQ>O>YQ>Z>]R>[>^Q+O%]Q.n<sR7g<tnpOXst!Z#d%m&r&t&u&w,s,x2[2_Q!fPS#fZ#oQ&|!`W'h!o*i0]4zQ(P#SQ)Q#{Q)r$nS,l&k&nQ,q&oQ-O&{S-T'T/nQ-g'bQ.x)OQ/[)sQ0s+]Q0y+gQ2W,pQ2y-iQ3a.gQ4W/VQ5U0lQ6Q1rQ6c2SQ6d2TQ6h2VQ6j2XQ6o2aQ7Z3dQ7m4TQ8s6TQ9P6eQ9Q6fQ9S6iQ9f7[Q:a8tR:k9T#[cOPXZst!Z!`!o#d#o#{%m&k&n&o&r&t&u&w&{'T'b)O*i+]+g,p,s,x-i.g/n0]0l1r2S2T2V2X2[2_2a3d4z6T6e6f6i7[8t9TQ#YWQ#eYQ%quQ%svS%uw!gS(S#W(VQ(Y#ZQ(t#uQ(y#xQ)R$OQ)S$PQ)T$QQ)U$RQ)V$SQ)W$TQ)X$UQ)Y$VQ)Z$WQ)[$XQ)^$ZQ)`$_Q)b$aQ)g$eW)q$n)s/V4TQ+d%tQ+x&RS-Z'X2pQ-x'rS-}(T.PQ.S(]Q.U(dQ.s(xQ.v(zQ.z<UQ.|<XQ.}<YQ/O<]Q/b)}Q0p+XQ2k-UQ2n-XQ3O-qQ3V.VQ3k.tQ3p<^Q3q<_Q3r<`Q3s<aQ3t<bQ3u<cQ3v<dQ3w<eQ3x<fQ3y<gQ3z<hQ3{.{Q3|<kQ4P<nQ4Q<{Q4X<iQ5X0rQ5c1SQ6u=OQ6{3QQ7Q3WQ7a3lQ7b=PQ7k=RQ7l=ZQ8k5wQ9X6sQ9]6|Q9g=[Q9m=eQ9n=fQ:o9_Q;W:ZQ;`:mQ<W#SR=v>SR#[WR'Z!el!tQ!r!v!y!z'`'l'm'n-e-u1o5{5}S'V!e-]U*j$|*Z*oS-Y'W'_S0U*k*qQ0^*rQ2u-cQ4v0[R4{0_R({#xQ!fQT-d'`-e]!qQ!r'`-e1o5{Q#p]R'i<VR)f$dY!uQ'`-e1o5{Q'k!rS'u!v!yS'w!z5}S-t'l'mQ-v'nR3T-uT#kZ%eS#jZ%eS%km,oU(g#h#i#lS.Y(h(iQ.^(jQ0t+^Q3Y.ZU3Z.[.]._S7S3[3]R9`7Td#^W#W#Z%h(T(^*Y+Z.T/mr#gZm#h#i#l%e(h(i(j+^.Z.[.]._3[3]7TS*]$x*bQ/t*^Q2U,oQ2l-VQ4`/pQ6q2dQ7s4aQ9W6rT=m'X+[V#aW%h*YU#`W%h*YS(U#W(^U(Z#Z+Z/mS-['X+[T.O(T.TV'^!e%i*ZQ$lfR)x$qT)m$l)nR4V/UT*_$x*bT*h${*YQ0w+fQ1g,VQ3_.fQ5t1iQ6P1qQ7X3cQ8r6SQ9c7WQ:^8qQ:p9bQ;Z:`Q;c:rQ;n;[R;q;dnqOXst!Z#d%m&r&t&u&w,s,x2[2_Q&l!VR,h&itmOXst!U!V!Z#d%m&i&r&t&u&w,s,x2[2_R,o&oT%lm,oR1k,XR,g&gQ&U|S+}&V&WR1^,OR+s&PT&p!W&sT&q!W&sT2^,x2_",
-	nodeNames: "⚠ ArithOp ArithOp ?. JSXStartTag LineComment BlockComment Script Hashbang ExportDeclaration export Star as VariableName String Escape from ; default FunctionDeclaration async function VariableDefinition > < TypeParamList in out const TypeDefinition extends ThisType this LiteralType ArithOp Number BooleanLiteral TemplateType InterpolationEnd Interpolation InterpolationStart NullType null VoidType void TypeofType typeof MemberExpression . PropertyName [ TemplateString Escape Interpolation super RegExp ] ArrayExpression Spread , } { ObjectExpression Property async get set PropertyDefinition Block : NewTarget new NewExpression ) ( ArgList UnaryExpression delete LogicOp BitOp YieldExpression yield AwaitExpression await ParenthesizedExpression ClassExpression class ClassBody MethodDeclaration Decorator @ MemberExpression PrivatePropertyName CallExpression TypeArgList CompareOp < declare Privacy static abstract override PrivatePropertyDefinition PropertyDeclaration readonly accessor Optional TypeAnnotation Equals StaticBlock FunctionExpression ArrowFunction ParamList ParamList ArrayPattern ObjectPattern PatternProperty Privacy readonly Arrow MemberExpression BinaryExpression ArithOp ArithOp ArithOp ArithOp BitOp CompareOp instanceof satisfies CompareOp BitOp BitOp BitOp LogicOp LogicOp ConditionalExpression LogicOp LogicOp AssignmentExpression UpdateOp PostfixExpression CallExpression InstantiationExpression TaggedTemplateExpression DynamicImport import ImportMeta JSXElement JSXSelfCloseEndTag JSXSelfClosingTag JSXIdentifier JSXBuiltin JSXIdentifier JSXNamespacedName JSXMemberExpression JSXSpreadAttribute JSXAttribute JSXAttributeValue JSXEscape JSXEndTag JSXOpenTag JSXFragmentTag JSXText JSXEscape JSXStartCloseTag JSXCloseTag PrefixCast < ArrowFunction TypeParamList SequenceExpression InstantiationExpression KeyofType keyof UniqueType unique ImportType InferredType infer TypeName ParenthesizedType FunctionSignature ParamList NewSignature IndexedType TupleType Label ArrayType ReadonlyType ObjectType MethodType PropertyType IndexSignature PropertyDefinition CallSignature TypePredicate asserts is NewSignature new UnionType LogicOp IntersectionType LogicOp ConditionalType ParameterizedType ClassDeclaration abstract implements type VariableDeclaration let var using TypeAliasDeclaration InterfaceDeclaration interface EnumDeclaration enum EnumBody NamespaceDeclaration namespace module AmbientDeclaration declare GlobalDeclaration global ClassDeclaration ClassBody AmbientFunctionDeclaration ExportGroup VariableName VariableName ImportDeclaration defer ImportGroup ForStatement for ForSpec ForInSpec ForOfSpec of WhileStatement while WithStatement with DoStatement do IfStatement if else SwitchStatement switch SwitchBody CaseLabel case DefaultLabel TryStatement try CatchClause catch FinallyClause finally ReturnStatement return ThrowStatement throw BreakStatement break ContinueStatement continue DebuggerStatement debugger LabeledStatement ExpressionStatement SingleExpression SingleClassItem",
-	maxTerm: 380,
+	states: "$G`Q%TQlOOO%[QlOOO'_QpOOP(lO`OOO*zQ!0MxO'#CiO+RO#tO'#CjO+aO&jO'#CjO+oO#@ItO'#DaO.QQlO'#DgO.bQlO'#DrO%[QlO'#DzO0fQlO'#ESOOQ!0Lf'#E['#E[O1PQ`O'#EXOOQO'#Ep'#EpOOQO'#Im'#ImO1XQ`O'#GtO1dQ`O'#EoO1iQ`O'#EoO3hQ!0MxO'#JsO6[Q!0MxO'#JtO6uQ`O'#F^O6zQ,UO'#FuOOQ!0Lf'#Fg'#FgO7VO7dO'#FgO9XQMhO'#F}O9`Q`O'#F|OOQ!0Lf'#Jt'#JtOOQ!0Lb'#Js'#JsO9eQ`O'#GxOOQ['#Ka'#KaO9pQ`O'#IZO9uQ!0LrO'#I[OOQ['#Ja'#JaOOQ['#I`'#I`Q`QlOOQ`QlOOO9}Q!L^O'#DvO:UQlO'#EOO:]QlO'#EQO9kQ`O'#GtO:dQMhO'#CoO:rQ`O'#EnO:}Q`O'#EzO;hQMhO'#FfO;xQ`O'#GtOOQO'#Kb'#KbO;}Q`O'#KbO<]Q`O'#G|O<]Q`O'#G}O<]Q`O'#HPO<bQ`O'#HSO=_Q`O'#HVO>vQ`O'#CeO?WQ`O'#HdO?`Q`O'#HjO?`Q`O'#HlO`QlO'#HnO?`Q`O'#HpO?`Q`O'#HsO?eQ`O'#HyO?jQ!0LsO'#IPO%[QlO'#IRO?uQ!0LsO'#ITO@QQ!0LsO'#IVO9uQ!0LrO'#IXO@]Q!0MxO'#CiOA_QpO'#DlQOQ`OOO%[QlO'#EQOAuQ`O'#ETO:dQMhO'#EnOBQQ`O'#EnOB]Q!bO'#FfOOQ['#Cg'#CgOOQ!0Lb'#Dq'#DqOOQ!0Lb'#Jw'#JwO%[QlO'#JwOOQO'#Jz'#JzOOQO'#Ii'#IiOC]QpO'#EgOOQ!0Lb'#Ef'#EfOOQ!0Lb'#KO'#KOODXQ!0MSO'#EgODcQpO'#EWOOQO'#Jy'#JyODwQpO'#JzOFUQpO'#EWODcQpO'#EgPFcO&2DjO'#CbPOOO)CEO)CEOOOOO'#Ia'#IaOFnO#tO,59UOOQ!0Lh,59U,59UOOOO'#Ib'#IbOF|O&jO,59UOG[Q!L^O'#DcOOOO'#Id'#IdOGcO#@ItO,59{OOQ!0Lf,59{,59{OGqQlO'#IeOHUQ`O'#JuOJTQ!fO'#JuO+}QlO'#JuOJ[Q`O,5:ROJuQ`O'#EpOKPQ`O'#KUOK[Q`O'#KTOK[Q`O'#KTOKdQ`O,5;^OKiQ`O'#KSOOQ!0Ln,5:^,5:^OKpQlO,5:^OMnQ!0MxO,5:fON_Q`O,5:nONdQ!0LrO'#KRON{Q`O'#KQO9eQ`O'#KQO! aQ`O'#KQO! iQ`O,5;]O! nQ`O'#KQO!#sQ!fO'#JtOOQ!0Lh'#Ci'#CiO%[QlO'#ESO!$cQ!fO,5:sOOQS'#J{'#J{OOQO-E<k-E<kO9kQ`O,5=`O!$yQ`O,5=`O!%OQlO,5;ZO!'RQMhO'#EkO!(lQ`O,5;ZO!(qQlO'#DyO!({QpO,5;eO!)TQpO,5;eO%[QlO,5;eOOQ['#FU'#FUOOQ['#FW'#FWO%[QlO,5;fO%[QlO,5;fO%[QlO,5;fO%[QlO,5;fO%[QlO,5;fO%[QlO,5;fO%[QlO,5;fO%[QlO,5;fO%[QlO,5;fO%[QlO,5;fOOQ['#F['#F[O!)cQlO,5;uOOQ!0Lf,5;z,5;zOOQ!0Lf,5;{,5;{OOQ!0Lf,5;},5;}O%[QlO'#IqO!+fQ!0LrO,5<jO%[QlO,5;fO!'RQMhO,5;fO!,TQMhO,5;fO!-uQMhO'#E^O%[QlO,5;xOOQ!0Lf,5;|,5;|O!-|Q,UO'#FkO!.yQ,UO'#KZO!.eQ,UO'#KZO!/QQ,UO'#KZOOQO'#KZ'#KZO!/fQ,UO,5<TOOOW,5<a,5<aO!/wQlO'#FwOOOW'#Ip'#IpO7VO7dO,5<RO!0OQ,UO'#FyOOQ!0Lf,5<R,5<RO!0oQ$IUO'#CyOOQ!0Lh'#C}'#C}O!1SO#@ItO'#DRO!1pQMjO,5<fO!1wQ`O,5<iO!3aQ(CWO'#GYO!3qQ`O'#GZO!3vQ`O'#GZO!5fQ(CWO'#G_O!6kQpO'#GcOOQO'#Go'#GoO!,[QMhO'#GnOOQO'#Gq'#GqO!,[QMhO'#GpO!7^Q$IUO'#JmOOQ!0Lh'#Jm'#JmO!7hQ`O'#JlO!7vQ`O'#JkO!8OQ`O'#CuOOQ!0Lh'#C{'#C{O!8aQ`O'#C}OOQ!0Lh'#DV'#DVOOQ!0Lh'#DX'#DXO!8fQ`O,5<fO1SQ`O'#DZO!,[QMhO'#GQO!,[QMhO'#GSO!8nQ`O'#GUO!8sQ`O'#GVO!3vQ`O'#G]O!,[QMhO'#GbO<]Q`O'#JlO!8xQ`O'#EqO!9gQ`O,5<hOOQ!0Lb'#Cr'#CrO!9oQ`O'#ErO!:iQpO'#EsOOQ!0Lb'#KS'#KSO!:pQ!0LrO'#KcO9uQ!0LrO,5=dO`QlO,5>uOOQ['#Ji'#JiOOQ[,5>v,5>vOOQ[-E<^-E<^O!<oQ!0MxO,5:bO!=cQpO,5:`O!?_Q!0MxO,5:jO%[QlO,5:jO!AuQ!0MxO,5:lOOQO,5@|,5@|O!BfQMhO,5=`O!BtQ!0LrO'#JjO9`Q`O'#JjO!CVQ!0LrO,59ZO!CbQpO,59ZO!CjQMhO,59ZO:dQMhO,59ZO!CuQ`O,5;ZO!C}Q`O'#HcO!DcQ`O'#KfO%[QlO,5<OO!=cQpO,5<QO!DkQ`O,5={O!DpQ`O,5={O!DuQ`O,5={O!ETQ`O,5={O9uQ!0LrO,5={O<]Q`O,5=kOOQO'#Cy'#CyO!E[QpO,5=hO!EdQMhO,5=iO!EoQ`O,5=kO!EtQ!bO,5=nO!E|Q`O'#KbO?eQ`O'#HXO9kQ`O'#HZO!FRQ`O'#HZO:dQMhO'#H]O!FWQ`O'#H]OOQ[,5=q,5=qO!F]Q`O'#H^O!FnQ`O'#CoO!FsQ`O,59PO!F}Q`O,59PO!ISQlO,59POOQ[,59P,59PO!IdQ!0LrO,59PO%[QlO,59PO!KoQlO'#HfOOQ['#Hg'#HgOOQ['#Hh'#HhO`QlO,5>OO!LVQ`O,5>OO`QlO,5>UO`QlO,5>WO!L[Q`O,5>YO`QlO,5>[O!LaQ`O,5>_O!LfQlO,5>eOOQ[,5>k,5>kO%[QlO,5>kO9uQ!0LrO,5>mOOQ[,5>o,5>oO#!pQ`O,5>oOOQ[,5>q,5>qO#!pQ`O,5>qOOQ[,5>s,5>sO##^QpO'#D_O%[QlO'#JwO##hQpO'#JwO#$SQpO'#DmO#$eQpO'#DmO#&vQlO'#DmO#&}Q`O'#JvO#'VQ`O,5:WO#'[Q`O'#EtO#'gQ`O'#EtO#'lQ`O'#KVO#'tQ`O,5;_O#'yQpO'#DmO#(WQpO'#EVOOQ!0Lf,5:o,5:oO%[QlO,5:oO#(_Q`O,5:oO?eQ`O,5;YO!CbQpO,5;YO!CjQMhO,5;YO:dQMhO,5;YO#(gQ`O,5@cO#(lQ07dO,5:sOOQO-E<g-E<gO#)rQ!0MSO,5;RODcQpO,5:rO#)|QpO,5:rODcQpO,5;RO!CVQ!0LrO,5:rOOQ!0Lb'#Ej'#EjOOQO,5;R,5;RO%[QlO,5;RO#*ZQ!0LrO,5;RO#*fQ!0LrO,5;RO!CbQpO,5:rOOQO,5;X,5;XO#*tQ!0LrO,5;RPOOO'#I_'#I_P#+YO&2DjO,58|POOO,58|,58|OOOO-E<_-E<_OOQ!0Lh1G.p1G.pOOOO-E<`-E<`OOOO,59},59}O#+eQ!bO,59}OOOO-E<b-E<bOOQ!0Lf1G/g1G/gO#+jQ!fO,5?PO+}QlO,5?POOQO,5?V,5?VO#+tQlO'#IeOOQO-E<c-E<cO#,RQ`O,5@aO#,ZQ!fO,5@aO#,bQ`O,5@oOOQ!0Lf1G/m1G/mO%[QlO,5@pO#,jQ`O'#IkOOQO-E<i-E<iO#,bQ`O,5@oOOQ!0Lb1G0x1G0xOOQ!0Ln1G/x1G/xOOQ!0Ln1G0Y1G0YO%[QlO,5@mO#-OQ!0LrO,5@mO#-aQ!0LrO,5@mO#-hQ`O,5@lO9eQ`O,5@lO#-pQ`O,5@lO#.OQ`O'#InO#-hQ`O,5@lOOQ!0Lb1G0w1G0wO!({QpO,5:uO!)WQpO,5:uOOQS,5:w,5:wO#.pQdO,5:wO#.xQMhO1G2zO9kQ`O1G2zOOQ!0Lf1G0u1G0uO#/WQ!0MxO1G0uO#0]Q!0MvO,5;VOOQ!0Lh'#GX'#GXO#0yQ!0MzO'#JmO!%OQlO1G0uO#3UQ!fO'#JxO%[QlO'#JxO#3`Q`O,5:eOOQ!0Lh'#D_'#D_OOQ!0Lf1G1P1G1PO%[QlO1G1POOQ!0Lf1G1g1G1gO#3eQ`O1G1PO#5yQ!0MxO1G1QO#6QQ!0MxO1G1QO#8hQ!0MxO1G1QO#8oQ!0MxO1G1QO#;VQ!0MxO1G1QO#=mQ!0MxO1G1QO#=tQ!0MxO1G1QO#={Q!0MxO1G1QO#@cQ!0MxO1G1QO#@jQ!0MxO1G1QO#BwQ?MtO'#CiO#DrQ?MtO1G1aO#DyQ?MtO'#JtO#E^Q!0MxO,5?]OOQ!0Lb-E<o-E<oO#GkQ!0MxO1G1QO#HhQ!0MzO1G1QOOQ!0Lf1G1Q1G1QO#IkQMjO'#J}O#IuQ`O,5:xO#IzQ!0MxO1G1dO#JnQ,UO,5<XO#JvQ,UO,5<YO#KOQ,UO'#FpO#KgQ`O'#FoOOQO'#K['#K[OOQO'#Io'#IoO#KlQ,UO1G1oOOQ!0Lf1G1o1G1oOOOW1G1z1G1zO#K}Q?MtO'#JsO#LXQ`O,5<cO!)cQlO,5<cOOOW-E<n-E<nOOQ!0Lf1G1m1G1mO#L^QpO'#KZOOQ!0Lf,5<e,5<eO#LfQpO,5<eO#LkQMhO'#DTOOOO'#Ic'#IcO#LrO#@ItO,59mOOQ!0Lh,59m,59mO%[QlO1G2QO!8sQ`O'#IsO#L}Q`O,5<{OOQ!0Lh,5<x,5<xO!,[QMhO'#IvO#MkQMjO,5=YO!,[QMhO'#IxO#N^QMjO,5=[O!'RQMhO,5=^OOQO1G2T1G2TO#NhQ!dO'#CrO#N{Q(CWO'#ErOOQO'#KW'#KWO$!TQpO'#GcO$!kQ!dO,5<tO$!rQ`O'#K^O9eQ`O'#K^O$#QQ`O,5<vO$#hQ!dO'#C{O!,[QMhO,5<uO$#rQ`O'#G[O$$WQ`O,5<uO$$]Q!dO'#GXO$$jQ!dO'#K_O$$tQ`O'#K_O!'RQMhO'#K_O$$yQ`O,5<yO$%OQlO'#JwO$%YQpO'#GdO#$eQpO'#GdO$%kQ`O'#GhO!3vQ`O'#GlO$%pQ!0LrO'#IuO$%{QpO,5<}OOQ!0Lp,5<},5<}O$&SQpO'#GdO$&aQpO'#GeO$&rQpO'#GeO$&wQMjO,5=YO$'XQMjO,5=[OOQ!0Lh,5=_,5=_O!,[QMhO,5@WO!,[QMhO,5@WO$'iQ`O'#IzO$'}Q`O,5@VO$(VQ`O,59aOOQ!0Lh,59i,59iO$([Q`O,5@WO$)[Q$IYO,59uOOQ!0Lh'#Jq'#JqO$)}QMjO,5<lO$*pQMjO,5<nO<eQ`O,5<pOOQ!0Lh,5<q,5<qO$*zQ`O,5<wO$+PQMjO,5<|O$+aQ`O'#KQO!%OQlO1G2SO$+fQ`O1G2SO9eQ`O'#KTO$+kQ`O'#D_O9eQ`O'#EtO%[QlO'#EtO9eQ`O'#I|O$+yQ!0LrO,5@}OOQ[1G3O1G3OOOQ[1G4a1G4aOOQ!0Lf1G/|1G/|OOQ!0Lf1G/z1G/zO$-{Q!0MxO1G0UOOQ[1G2z1G2zO!'RQMhO1G2zO%[QlO1G2zO#.{Q`O1G2zO$0PQMhO'#EkOOQ!0Lb,5@U,5@UO$0^Q!0LrO,5@UOOQ[1G.u1G.uO!CVQ!0LrO1G.uO!CbQpO1G.uO!CjQMhO1G.uO$0oQ`O1G0uO$0tQ`O'#CiO$1PQ`O'#KgO$1XQ`O,5=}O$1^Q`O'#KgO$1cQ`O'#KgO$1qQ`O'#JSO$2PQ`O,5AQO$2XQ!fO1G1jOOQ!0Lf1G1l1G1lO9kQ`O1G3gO<eQ`O1G3gO$2`Q`O1G3gO$2eQ`O1G3gO!DuQ`O1G3gO9uQ!0LrO1G3gOOQ[1G3g1G3gO!EoQ`O1G3VO!'RQMhO1G3SO$2jQ`O1G3SOOQ[1G3T1G3TO!'RQMhO1G3TO$2oQ`O1G3TO$2wQpO'#HROOQ[1G3V1G3VO!6fQpO'#JOO!EtQ!bO1G3YOOQ[1G3Y1G3YOOQ[,5=s,5=sO$3PQMhO,5=uO9kQ`O,5=uO$%kQ`O,5=wO9`Q`O,5=wO!CbQpO,5=wO!CjQMhO,5=wO:dQMhO,5=wO$3_Q`O'#KeO$3jQ`O,5=xOOQ[1G.k1G.kO$3oQ!0LrO1G.kO<eQ`O1G.kO$3zQ`O1G.kO9uQ!0LrO1G.kO$6SQ!fO,5ASO$6aQ`O,5ASO9eQ`O,5ASO$6lQlO,5>QO$6sQ`O,5>QOOQ[1G3j1G3jO`QlO1G3jOOQ[1G3p1G3pOOQ[1G3r1G3rO?`Q`O1G3tO$6xQlO1G3vO$:|QlO'#HuOOQ[1G3y1G3yO$;ZQ`O'#H{O?eQ`O'#H}OOQ[1G4P1G4PO$;cQlO1G4PO9uQ!0LrO1G4VOOQ[1G4X1G4XOOQ!0Lb'#G`'#G`O9uQ!0LrO1G4ZO9uQ!0LrO1G4]O$?jQ`O,5@cO9eQ`O,5;`O?eQ`O,5:XO!)cQlO,5:XO!CbQpO,5:XO$?oQ?MtO,5:XOOQO,5;`,5;`O$?yQpO'#IfO$@aQ`O,5@bOOQ!0Lf1G/r1G/rO!)cQlO,5;`O$@iQpO'#IlO$@sQ`O,5@qOOQ!0Lb1G0y1G0yO#$eQpO,5:XOOQO'#Ih'#IhO$@{QpO,5:qOOQ!0Ln,5:q,5:qO#(bQ`O1G0ZOOQ!0Lf1G0Z1G0ZO%[QlO1G0ZOOQ!0Lf1G0t1G0tO?eQ`O1G0tO!CbQpO1G0tO!CjQMhO1G0tOOQ!0Lb1G5}1G5}O!CVQ!0LrO1G0^OOQO1G0m1G0mO%[QlO1G0mO$ASQ!0LrO1G0mO$A_Q!0LrO1G0mO!CbQpO1G0^ODcQpO1G0^O$AmQ!0LrO1G0mOOQO1G0^1G0^O$BRQ!0MxO1G0mPOOO-E<]-E<]POOO1G.h1G.hOOOO1G/i1G/iO$B]Q!bO,5<jO$BeQ!fO1G4kOOQO1G4q1G4qO%[QlO,5?PO$BoQ`O1G5{O$BwQ`O1G6ZO$CPQ!fO1G6[O9eQ`O,5?VO$CZQ!0MxO1G6XO%[QlO1G6XO$CkQ!0LrO1G6XO$C|Q`O1G6WO$C|Q`O1G6WO9eQ`O1G6WO$DUQ`O,5?YO9eQ`O,5?YOOQO,5?Y,5?YO$DjQ`O,5?YO$+aQ`O,5?YOOQO-E<l-E<lOOQS1G0a1G0aOOQS1G0c1G0cO#.sQ`O1G0cOOQ[7+(f7+(fO!'RQMhO7+(fO%[QlO7+(fO$DxQ`O7+(fO$ETQMhO7+(fO$EcQ!0MzO,5=YO$GnQ!0MzO,5=[O$IyQ!0MzO,5=YO$L[Q!0MzO,5=[O$NmQ!0MzO,59uO%!rQ!0MzO,5<lO%$}Q!0MzO,5<nO%'YQ!0MzO,5<|OOQ!0Lf7+&a7+&aO%)kQ!0MxO7+&aO%*_QlO'#IgO%*lQ`O,5@dO%*tQ!fO,5@dOOQ!0Lf1G0P1G0PO%+OQ`O7+&kOOQ!0Lf7+&k7+&kO%+TQ?MtO,5:fO%[QlO7+&{O%+_Q?MtO,5:bO%+lQ?MtO,5:jO%+vQ?MtO,5:lO%,QQMhO'#IjO%,[Q`O,5@iOOQ!0Lh1G0d1G0dOOQO1G1s1G1sOOQO1G1t1G1tO%,dQ!jO,5<[O!)cQlO,5<ZOOQO-E<m-E<mOOQ!0Lf7+'Z7+'ZOOOW7+'f7+'fOOOW1G1}1G1}O%,oQ`O1G1}OOQ!0Lf1G2P1G2POOOO,59o,59oO%,tQ!dO,59oOOOO-E<a-E<aOOQ!0Lh1G/X1G/XO%,{Q!0MxO7+'lOOQ!0Lh,5?_,5?_O%-oQMhO1G2gP%-vQ`O'#IsPOQ!0Lh-E<q-E<qO%.dQMjO,5?bOOQ!0Lh-E<t-E<tO%/VQMjO,5?dOOQ!0Lh-E<v-E<vO%/aQ!dO1G2xO%/hQ!dO'#CrO%0OQMhO'#KTO$%OQlO'#JwOOQ!0Lh1G2`1G2`O%0YQ`O'#IrO%0qQ`O,5@xO%0qQ`O,5@xO%0yQ`O,5@xO%1UQ`O,5@xOOQO1G2b1G2bO%1dQMjO1G2aO$+aQ`O'#K^O!,[QMhO1G2aO%1tQ(CWO'#ItO%2RQ`O,5@yO!'RQMhO,5@yO%2ZQ!dO,5@yOOQ!0Lh1G2e1G2eO%4kQ!fO'#CiO%4uQ`O,5=QOOQ!0Lb,5=O,5=OO%4}QpO,5=OOOQ!0Lb,5=P,5=PODSQ`O,5=OO%5YQpO,5=OOOQ!0Lb,5=S,5=SO$+aQ`O,5=WOOQO,5?a,5?aOOQO-E<s-E<sOOQ!0Lp1G2i1G2iO#$eQpO,5=OO$%OQlO,5=QO%5hQ`O,5=PO%5sQpO,5=PO!,[QMhO'#IvO%6mQMjO1G2tO!,[QMhO'#IxO%7`QMjO1G2vO%7jQMjO1G5rO%7tQMjO1G5rOOQO,5?f,5?fOOQO-E<x-E<xOOQO1G.{1G.{O!,[QMhO1G5rO!,[QMhO1G5rO!=cQpO,59wO%[QlO,59wOOQ!0Lh,5<k,5<kO%8RQ`O1G2[O!,[QMhO1G2cO%8WQ!0MxO7+'nOOQ!0Lf7+'n7+'nO!%OQlO7+'nO%8zQ`O,5;`OOQ!0Lb,5?h,5?hOOQ!0Lb-E<z-E<zO%9PQ!dO'#K`O#(bQ`O7+(fO4UQ!fO7+(fO$D{Q`O7+(fO%9ZQ!0MvO'#CiO%9nQ!0MvO,5=TO%:RQ`O,5=TO%:ZQ`O,5=TOOQ!0Lb1G5p1G5pOOQ[7+$a7+$aO!CVQ!0LrO7+$aO!CbQpO7+$aO!%OQlO7+&aO%:`Q`O'#JRO%:wQ`O,5AROOQO1G3i1G3iO9kQ`O,5ARO%:wQ`O,5ARO%;PQ`O,5AROOQO,5?n,5?nOOQO-E=Q-E=QOOQ!0Lf7+'U7+'UO%;UQ`O7+)RO9uQ!0LrO7+)RO9kQ`O7+)RO<eQ`O7+)RO%;ZQ`O7+)ROOQ[7+)R7+)ROOQ[7+(q7+(qO%;`Q!0MvO7+(nO!'RQMhO7+(nO!EjQ`O7+(oOOQ[7+(o7+(oO!'RQMhO7+(oO%;jQ`O'#KdO%;uQ`O,5=mOOQO,5?j,5?jOOQO-E<|-E<|OOQ[7+(t7+(tO%=XQpO'#H[OOQ[1G3a1G3aO!'RQMhO1G3aO%[QlO1G3aO%=`Q`O1G3aO%=kQMhO1G3aO9uQ!0LrO1G3cO$%kQ`O1G3cO9`Q`O1G3cO!CbQpO1G3cO!CjQMhO1G3cO%=yQ`O'#JQO%>_Q`O,5APO%>gQpO,5APOOQ!0Lb1G3d1G3dOOQ[7+$V7+$VO<eQ`O7+$VO9uQ!0LrO7+$VO%>rQ`O7+$VO%[QlO1G6nO%[QlO1G6oO%>wQ!0LrO'#KWO%?cQ`O1G6nO%?kQlO1G3lO%?rQ`O1G3lO%?wQlO1G3lOOQ[7+)U7+)UO9uQ!0LrO7+)`O`QlO7+)bOOQ['#Kj'#KjOOQ['#JT'#JTO%@OQlO,5>aOOQ[,5>a,5>aO%[QlO'#HvO%@]Q`O'#HxOOQ[,5>g,5>gO9eQ`O,5>gOOQ[,5>i,5>iOOQ[7+)k7+)kOOQ[7+)q7+)qOOQ[7+)u7+)uOOQ[7+)w7+)wO%@bQpO1G5}O%@|Q`O1G0zOOQO1G/s1G/sO%AXQ?MtO1G/sO?eQ`O1G/sO!)cQlO'#DmOOQO,5?Q,5?QOOQO-E<d-E<dO%AcQ?MtO1G0zOOQO,5?W,5?WOOQO-E<j-E<jO!CbQpO1G/sOOQO-E<f-E<fOOQ!0Ln1G0]1G0]OOQ!0Lf7+%u7+%uO#(bQ`O7+%uOOQ!0Lf7+&`7+&`O?eQ`O7+&`O!CbQpO7+&`OOQO7+%x7+%xO$BRQ!0MxO7+&XOOQO7+&X7+&XO%[QlO7+&XO%AmQ!0LrO7+&XO!CVQ!0LrO7+%xO!CbQpO7+%xO%AxQ!0LrO7+&XO%BWQ!0MxO7++sO%[QlO7++sO%BhQ`O7++rO%BhQ`O7++rOOQO1G4t1G4tO9eQ`O1G4tO%BpQ`O1G4tOOQS7+%}7+%}O#(bQ`O<<LQO4UQ!fO<<LQO%COQ`O<<LQOOQ[<<LQ<<LQO!'RQMhO<<LQO%[QlO<<LQO%CWQ`O<<LQO%CcQ!0MzO,5?bO%EnQ!0MzO,5?dO%GyQ!0MzO1G2aO%J[Q!0MzO1G2tO%LgQ!0MzO1G2vO%NrQ!fO,5?RO%[QlO,5?ROOQO-E<e-E<eO%N|Q`O1G6OOOQ!0Lf<<JV<<JVO& UQ?MtO1G0uO&#]Q?MtO1G1QO&#dQ?MtO1G1QO&%eQ?MtO1G1QO&%lQ?MtO1G1QO&'mQ?MtO1G1QO&)nQ?MtO1G1QO&)uQ?MtO1G1QO&)|Q?MtO1G1QO&+}Q?MtO1G1QO&,UQ?MtO1G1QO&,]Q!0MxO<<JgO&.TQ?MtO1G1QO&/QQ?MvO1G1QO&0TQ?MvO'#JmO&2ZQ?MtO1G1dO&2hQ?MtO1G0UO&2rQMjO,5?UOOQO-E<h-E<hO!)cQlO'#FrOOQO'#K]'#K]OOQO1G1v1G1vO&2|Q`O1G1uO&3RQ?MtO,5?]OOOW7+'i7+'iOOOO1G/Z1G/ZO&3]Q!dO1G4yOOQ!0Lh7+(R7+(RP!'RQMhO,5?_O!,[QMhO7+(dO&3dQ`O,5?^O9eQ`O,5?^O$+aQ`O,5?^OOQO-E<p-E<pO&3rQ`O1G6dO&3rQ`O1G6dO&3zQ`O1G6dO&4VQMjO7+'{O&4gQ!dO,5?`O&4qQ`O,5?`O!'RQMhO,5?`OOQO-E<r-E<rO&4vQ!dO1G6eO&5QQ`O1G6eO&5YQ`O1G2lO!'RQMhO1G2lOOQ!0Lb1G2j1G2jOOQ!0Lb1G2k1G2kO%4}QpO1G2jO!CbQpO1G2jODSQ`O1G2jOOQ!0Lb1G2r1G2rO&5_QpO1G2jO&5mQ`O1G2lO$+aQ`O1G2kODSQ`O1G2kO$%OQlO1G2lO&5uQ`O1G2kO&6iQMjO,5?bOOQ!0Lh-E<u-E<uO&7[QMjO,5?dOOQ!0Lh-E<w-E<wO!,[QMhO7++^O&7fQMjO7++^O&7pQMjO7++^OOQ!0Lh1G/c1G/cO&7}Q`O1G/cOOQ!0Lh7+'v7+'vO&8SQMjO7+'}O&8dQ!0MxO<<KYOOQ!0Lf<<KY<<KYO&9WQ`O1G0zO!'RQMhO'#I{O&9]Q`O,5@zO&;_Q!fO<<LQO!'RQMhO1G2oO&;fQ!0LrO1G2oOOQ[<<G{<<G{O!CVQ!0LrO<<G{O&;wQ!0MxO<<I{OOQ!0Lf<<I{<<I{OOQO,5?m,5?mO&<kQ`O,5?mO&<pQ`O,5?mOOQO-E=P-E=PO&=OQ`O1G6mO&=OQ`O1G6mO9kQ`O1G6mO<eQ`O<<LmOOQ[<<Lm<<LmO&=WQ`O<<LmO9uQ!0LrO<<LmO9kQ`O<<LmOOQ[<<LY<<LYO%;`Q!0MvO<<LYOOQ[<<LZ<<LZO!EjQ`O<<LZO&=]QpO'#I}O&=hQ`O,5AOO!)cQlO,5AOOOQ[1G3X1G3XOOQO'#JP'#JPO9uQ!0LrO'#JPO&=pQpO,5=vOOQ[,5=v,5=vO&=wQpO'#EgO&>OQpO'#GfO&>TQ`O7+({O&>YQ`O7+({OOQ[7+({7+({O!'RQMhO7+({O%[QlO7+({O&>bQ`O7+({OOQ[7+(}7+(}O9uQ!0LrO7+(}O$%kQ`O7+(}O9`Q`O7+(}O!CbQpO7+(}O&>mQ`O,5?lOOQO-E=O-E=OOOQO'#H_'#H_O&>xQ`O1G6kO9uQ!0LrO<<GqOOQ[<<Gq<<GqO<eQ`O<<GqO&?QQ`O7+,YO&?VQ`O7+,ZO%[QlO7+,YO%[QlO7+,ZOOQ[7+)W7+)WO&?[Q`O7+)WO&?aQlO7+)WO&?hQ`O7+)WOOQ[<<Lz<<LzOOQ[<<L|<<L|OOQ[-E=R-E=ROOQ[1G3{1G3{O&?mQ`O,5>bOOQ[,5>d,5>dO&?rQ`O1G4RO9eQ`O7+&fO!)cQlO7+&fOOQO7+%_7+%_O&?wQ?MtO1G6[O?eQ`O7+%_OOQ!0Lf<<Ia<<IaOOQ!0Lf<<Iz<<IzO?eQ`O<<IzOOQO<<Is<<IsO$BRQ!0MxO<<IsO%[QlO<<IsOOQO<<Id<<IdO!CVQ!0LrO<<IdO&@RQ!0LrO<<IsO&@^Q!0MxO<= _O&@nQ`O<= ^OOQO7+*`7+*`O9eQ`O7+*`OOQ[ANAlANAlO&@vQ!fOANAlO!'RQMhOANAlO#(bQ`OANAlO4UQ!fOANAlO&@}Q`OANAlO%[QlOANAlO&AVQ!0MzO7+'{O&ChQ!0MzO,5?bO&EsQ!0MzO,5?dO&HOQ!0MzO7+'}O&JaQ!fO1G4mO&JkQ?MtO7+&aO&LoQ?MvO,5=YO&NvQ?MvO,5=[O' WQ?MvO,5=YO' hQ?MvO,5=[O' xQ?MvO,59uO'$OQ?MvO,5<lO'&RQ?MvO,5<nO'(gQ?MvO,5<|O'*]Q?MtO7+'lO'*jQ?MtO7+'nO'*wQ`O,5<^OOQO7+'a7+'aOOQ!0Lh7+*e7+*eO'*|QMjO<<LOOOQO1G4x1G4xO'+TQ`O1G4xO'+`Q`O1G4xO'+nQ`O7+,OO'+nQ`O7+,OO!'RQMhO1G4zO'+vQ!dO1G4zO',QQ`O7+,PO',YQ`O7+(WO',eQ!dO7+(WOOQ!0Lb7+(U7+(UOOQ!0Lb7+(V7+(VO!CbQpO7+(UODSQ`O7+(UO',oQ`O7+(WO!'RQMhO7+(WO$+aQ`O7+(VO',tQ`O7+(WODSQ`O7+(VO',|QMjO<<NxO!,[QMhO<<NxOOQ!0Lh7+$}7+$}O'-WQ!dO,5?gOOQO-E<y-E<yO'-bQ!0MvO7+(ZO!'RQMhO7+(ZOOQ[AN=gAN=gO9kQ`O1G5XOOQO1G5X1G5XO'-rQ`O1G5XO'-wQ`O7+,XO'-wQ`O7+,XO9uQ!0LrOANBXO<eQ`OANBXOOQ[ANBXANBXO'.PQ`OANBXOOQ[ANAtANAtOOQ[ANAuANAuO'.UQ`O,5?iOOQO-E<{-E<{O'.aQ?MtO1G6jOOQO,5?k,5?kOOQO-E<}-E<}OOQ[1G3b1G3bO'.kQ`O,5=QOOQ[<<Lg<<LgO!'RQMhO<<LgO&>TQ`O<<LgO'.pQ`O<<LgO%[QlO<<LgOOQ[<<Li<<LiO9uQ!0LrO<<LiO$%kQ`O<<LiO9`Q`O<<LiO'.xQpO1G5WO'/TQ`O7+,VOOQ[AN=]AN=]O9uQ!0LrOAN=]OOQ[<= t<= tOOQ[<= u<= uO'/]Q`O<= tO'/bQ`O<= uOOQ[<<Lr<<LrO'/gQ`O<<LrO'/lQlO<<LrOOQ[1G3|1G3|O?eQ`O7+)mO'/sQ`O<<JQO'0OQ?MtO<<JQOOQO<<Hy<<HyOOQ!0LfAN?fAN?fOOQOAN?_AN?_O$BRQ!0MxOAN?_OOQOAN?OAN?OO%[QlOAN?_OOQO<<Mz<<MzOOQ[G27WG27WO!'RQMhOG27WO#(bQ`OG27WO'0YQ!fOG27WO4UQ!fOG27WO'0aQ`OG27WO'0iQ?MtO<<JgO'0vQ?MvO1G2aO'2lQ?MvO,5?bO'4oQ?MvO,5?dO'6rQ?MvO1G2tO'8uQ?MvO1G2vO':xQ?MtO<<KYO';VQ?MtO<<I{OOQO1G1x1G1xO!,[QMhOANAjOOQO7+*d7+*dO';dQ`O7+*dO';oQ`O<= jO';wQ!dO7+*fOOQ!0Lb<<Kr<<KrO$+aQ`O<<KrODSQ`O<<KrO'<RQ`O<<KrO!'RQMhO<<KrOOQ!0Lb<<Kp<<KpO!CbQpO<<KpO'<^Q!dO<<KrOOQ!0Lb<<Kq<<KqO'<hQ`O<<KrO!'RQMhO<<KrO$+aQ`O<<KqO'<mQMjOANDdO'<wQ!0MvO<<KuOOQO7+*s7+*sO9kQ`O7+*sO'=XQ`O<= sOOQ[G27sG27sO9uQ!0LrOG27sO<eQ`OG27sO!)cQlO1G5TO'=aQ`O7+,UO'=iQ`O1G2lO&>TQ`OANBROOQ[ANBRANBRO!'RQMhOANBRO'=nQ`OANBROOQ[ANBTANBTO9uQ!0LrOANBTO$%kQ`OANBTOOQO'#H`'#H`OOQO7+*r7+*rOOQ[G22wG22wOOQ[ANE`ANE`OOQ[ANEaANEaOOQ[ANB^ANB^O'=vQ`OANB^OOQ[<<MX<<MXO!)cQlOAN?lOOQOG24yG24yO$BRQ!0MxOG24yO#(bQ`OLD,rOOQ[LD,rLD,rO!'RQMhOLD,rO'={Q!fOLD,rO'>SQ?MvO7+'{O'?xQ?MvO,5?bO'A{Q?MvO,5?dO'DOQ?MvO7+'}O'EtQMjOG27UOOQO<<NO<<NOOOQ!0LbANA^ANA^O$+aQ`OANA^ODSQ`OANA^O'FUQ!dOANA^OOQ!0LbANA[ANA[O'F]Q`OANA^O!'RQMhOANA^O'FhQ!dOANA^OOQ!0LbANA]ANA]OOQO<<N_<<N_OOQ[LD-_LD-_O9uQ!0LrOLD-_O'FrQ?MtO7+*oOOQO'#Gg'#GgOOQ[G27mG27mO&>TQ`OG27mO!'RQMhOG27mOOQ[G27oG27oO9uQ!0LrOG27oOOQ[G27xG27xO'F|Q?MtOG25WOOQOLD*eLD*eOOQ[!$(!^!$(!^O#(bQ`O!$(!^O!'RQMhO!$(!^O'GWQ!0MzOG27UOOQ!0LbG26xG26xO$+aQ`OG26xO'IiQ`OG26xODSQ`OG26xO'ItQ!dOG26xO!'RQMhOG26xOOQ[!$(!y!$(!yOOQ[LD-XLD-XO&>TQ`OLD-XOOQ[LD-ZLD-ZOOQ[!)9Ex!)9ExO#(bQ`O!)9ExOOQ!0LbLD,dLD,dO$+aQ`OLD,dODSQ`OLD,dO'I{Q`OLD,dO'JWQ!dOLD,dOOQ[!$(!s!$(!sOOQ[!.K;d!.K;dO'J_Q?MvOG27UOOQ!0Lb!$(!O!$(!OO$+aQ`O!$(!OODSQ`O!$(!OO'LTQ`O!$(!OOOQ!0Lb!)9Ej!)9EjO$+aQ`O!)9EjODSQ`O!)9EjOOQ!0Lb!.K;U!.K;UO$+aQ`O!.K;UOOQ!0Lb!4/0p!4/0pO!)cQlO'#DzO1PQ`O'#EXO'L`Q!fO'#JsO'LgQ!L^O'#DvO'LnQlO'#EOO'LuQ!fO'#CiO( ]Q!fO'#CiO!)cQlO'#EQO( mQlO,5;ZO!)cQlO,5;fO!)cQlO,5;fO!)cQlO,5;fO!)cQlO,5;fO!)cQlO,5;fO!)cQlO,5;fO!)cQlO,5;fO!)cQlO,5;fO!)cQlO,5;fO!)cQlO,5;fO!)cQlO'#IqO(#pQ`O,5<jO!)cQlO,5;fO(#xQMhO,5;fO(%cQMhO,5;fO!)cQlO,5;xO!'RQMhO'#GnO(#xQMhO'#GnO!'RQMhO'#GpO(#xQMhO'#GpO1SQ`O'#DZO1SQ`O'#DZO!'RQMhO'#GQO(#xQMhO'#GQO!'RQMhO'#GSO(#xQMhO'#GSO!'RQMhO'#GbO(#xQMhO'#GbO!)cQlO,5:jO(%jQpO'#D_O!)cQlO,5@pO( mQlO1G0uO(%tQ?MtO'#CiO!)cQlO1G2QO!'RQMhO'#IvO(#xQMhO'#IvO!'RQMhO'#IxO(#xQMhO'#IxO(&OQ!dO'#CrO!'RQMhO,5<uO(#xQMhO,5<uO( mQlO1G2SO!)cQlO7+&{O!'RQMhO1G2aO(#xQMhO1G2aO!'RQMhO'#IvO(#xQMhO'#IvO!'RQMhO'#IxO(#xQMhO'#IxO!'RQMhO1G2cO(#xQMhO1G2cO( mQlO7+'nO( mQlO7+&aO!'RQMhOANAjO(#xQMhOANAjO(&cQ`O'#EoO(&hQ`O'#EoO(&pQ`O'#F^O(&uQ`O'#EzO(&zQ`O'#KUO('VQ`O'#KSO('eQ`O,5;ZO('jQMjO,5<fO('qQ`O'#GZO('vQ`O'#GZO('{Q`O,5<fO((TQ`O,5<hO((]Q`O,5;ZO((eQ?MtO1G1aO((lQ`O,5<uO((qQ`O,5<uO((vQ`O,5<wO(({Q`O,5<wO()QQ`O1G2SO()VQ`O1G0uO()[QMjO<<LOO()cQMjO<<LOO()jQMhO'#F}O9`Q`O'#F|OBQQ`O'#EnO!)cQlO,5;uO!3vQ`O'#GZO!3vQ`O'#GZO!3vQ`O'#G]O!3vQ`O'#G]O!,[QMhO7+(dO!,[QMhO7+(dO%/aQ!dO1G2xO%/aQ!dO1G2xO!'RQMhO,5=^O!'RQMhO,5=^",
+	stateData: "(*o~O'}OS(OOSTOS(PRQ~OPYOQYOSfOY!VOaqOdzOeyOl!POpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_XO!iuO!lZO!oYO!pYO!qYO!svO!uwO!xxO!|]O$X|O$oiO%i}O%k!QO%m!OO%n!OO%o!OO%r!RO%t!SO%w!TO%x!TO%z!UO&X!WO&_!XO&a!YO&c!ZO&e![O&h!]O&n!^O&t!_O&v!`O&x!aO&z!bO&|!cO(USO(WTO(ZUO(bVO(p[O~OWtO~P`OPYOQYOSfOd!jOe!iOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_!eO!iuO!lZO!oYO!pYO!qYO!svO!u!gO!x!hO$X!kO$oiO(U!dO(WTO(ZUO(bVO(p[O~Oa!wOs!nO!S!oO!b!yO!c!vO!d!vO!|<ZO#T!pO#U!pO#V!xO#W!pO#X!pO#[!zO#]!zO(V!lO(WTO(ZUO(f!mO(p!sO~O(P!{O~OP]XR]X[]Xa]Xj]Xr]X!Q]X!S]X!]]X!l]X!p]X#R]X#S]X#`]X#lfX#o]X#p]X#q]X#r]X#s]X#t]X#u]X#v]X#w]X#y]X#{]X#|]X$R]X'{]X(b]X(s]X({]X(|]X~O!g%SX~P(qO_!}O(W#PO(X!}O(Y#PO~O_#QO(Y#PO(Z#PO([#QO~Ox#SO!U#TO(c#TO(d#VO~OPYOQYOSfOd!jOe!iOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_!eO!iuO!lZO!oYO!pYO!qYO!svO!u!gO!x!hO$X!kO$oiO(U<_O(WTO(ZUO(bVO(p[O~O![#ZO!]#WO!Y(iP!Y(wP~P+}O!^#cO~P`OPYOQYOSfOd!jOe!iOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_!eO!iuO!lZO!oYO!pYO!qYO!svO!u!gO!x!hO$X!kO$oiO(WTO(ZUO(bVO(p[O~Op#mO![#iO!|]O#j#lO#k#iO(U<`O!k(tP~P.iO!l#oO(U#nO~O!x#sO!|]O%i#tO~O#l#uO~O!g#vO#l#uO~OP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!]$_O!l#xO!p$[O#R$RO#o$OO#p$PO#q$PO#r$PO#s$QO#t$RO#u$RO#v$bO#w$SO#y$UO#{$WO#|$XO(bVO(s$YO({#|O(|#}O~Oa(gX'{(gX'x(gX!k(gX!Y(gX!_(gX%j(gX!g(gX~P1qO#S$dO#`$eO$R$eOP(hXR(hX[(hXj(hXr(hX!Q(hX!S(hX!](hX!l(hX!p(hX#R(hX#o(hX#p(hX#q(hX#r(hX#s(hX#t(hX#u(hX#v(hX#w(hX#y(hX#{(hX#|(hX(b(hX(s(hX({(hX(|(hX!_(hX%j(hX~Oa(hX'{(hX'x(hX!Y(hX!k(hXv(hX!g(hX~P4UO#`$eO~O$^$hO$`$gO$g$mO~OSfO!_$nO$j$oO$l$qO~Oh%VOj%dOk%dOp%WOr%XOs$tOt$tOz%YO|%ZO!O%]O!S${O!_$|O!i%bO!l$xO#k%cO$X%`O$u%^O$w%_O$z%aO(U$sO(WTO(ZUO(b$uO({$}O(|%POg(_P~Ol%[O~P7eO!l%eO~O!S%hO!_%iO(U%gO~O!g%mO~Oa%nO'{%nO~O!Q%rO~P%[O(V!lO~P%[O%o%vO~P%[Oh%VO!l%eO(U%gO(V!lO~Oe%}O!l%eO(U%gO~Oj$RO~O!_&PO(U%gO(V!lO(WTO(ZUO`)YP~O!Q&SO!l&RO%k&VO&U&WO~P;SO!x#sO~O%t&YO!S)UX!_)UX(U)UX~O(U&ZO~O(U%gO(WTO(ZUO~Ol!PO!u&`O%k!QO%m!OO%n!OO%o!OO%r!RO%t!SO%w!TO%x!TO~Od&eOe&dO!x&bO%i&cO%|&aO~P<mOd&hOeyOl!PO!_&gO!u&`O!xxO!|]O%i}O%m!OO%n!OO%o!OO%r!RO%t!SO%w!TO%x!TO%z!UO~Ob&kO#`&nO%k&iO(V!lO~P=rO!l&oO!u&sO~O!l#oO~O!_XO~Oa%nO'y&{O'{%nO~Oa%nO'y'OO'{%nO~Oa%nO'y'QO'{%nO~O'x]X!Y]Xv]X!k]X&]]X!_]X%j]X!g]X~P(qO!b'`O!c'WO!d'WO(V!lO(WTO(ZUO~Os'UO!S'TO!['XO(f'SO!^(jP!^(yP~P@yOn'cO!_'aO(U%gO~Oe'hO!l%eO(U%gO~O!Q&SO!l&RO~Os!nO!S!oO!|<ZO#T!pO#U!pO#W!pO#X!pO(V!lO(WTO(ZUO(f!mO(p!sO~O!b'nO!c'mO!d'mO#V!pO#['oO#]'oO~PBeOa%nOh%VO!g#vO!l%eO'{%nO(s'qO~O!p'uO#`'sO~PCsOs!nO!S!oO(WTO(ZUO(f!mO(p!sO~O!_XOs(nX!S(nX!b(nX!c(nX!d(nX!|(nX#T(nX#U(nX#V(nX#W(nX#X(nX#[(nX#](nX(V(nX(W(nX(Z(nX(f(nX(p(nX~O!c'mO!d'mO(V!lO~PDcO(Q'yO(R'yO(S'{O~O_!}O(W'}O(X!}O(Y'}O~O_#QO(Y'}O(Z'}O([#QO~Ov(PO~P%[Ox#SO!U#TO(c#TO(d(SO~O![(UO!Y'XX!Y'_X!]'XX!]'_X~P+}O!](WO!Y(iX~OP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!](WO!l#xO!p$[O#R$RO#o$OO#p$PO#q$PO#r$PO#s$QO#t$RO#u$RO#v$bO#w$SO#y$UO#{$WO#|$XO(bVO(s$YO({#|O(|#}O~O!Y(iX~PH^O!Y(]O~O!Y(vX!](vX#`(vX!g(vX!k(vX(s(vX~O#l#dX!^(vX~PJaO#`(^O!Y(xX!](xX~O!](_O!Y(wX~O!Y(bO~O#`$eO~PJaO!^(cO~P`OR#zO!Q#yO!S#{O!l#xO(bVOP!na[!naj!nar!na!]!na!p!na#R!na#o!na#p!na#q!na#r!na#s!na#t!na#u!na#v!na#w!na#y!na#{!na#|!na(s!na({!na(|!na~Oa!na'{!na'x!na!Y!na!k!nav!na!_!na%j!na!g!na~PKwO!k(dO~O!g#vO#`(eO(s'qO!](uX!k(uXa(uX'{(uX~O!S%hO!_%iO!|]O#j(jO#k(iO(U%gO~O!](kO!k(tX~O!k(mO~O!S%hO!_%iO#k(iO(U%gO~OP(hXR(hX[(hXj(hXr(hX!Q(hX!S(hX!](hX!l(hX!p(hX#R(hX#o(hX#p(hX#q(hX#r(hX#s(hX#t(hX#u(hX#v(hX#w(hX#y(hX#{(hX#|(hX(b(hX(s(hX({(hX(|(hX~O!g#vO!k(hX~P! |OR(oO!Q(nO!l#xO#S$dO!|!{a!S!{a~O!x!{a%i!{a!_!{a#j!{a#k!{a(U!{a~P!#}O!x(sO~OPYOQYOSfOd!jOe!iOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_XO!iuO!lZO!oYO!pYO!qYO!svO!u!gO!x!hO$X!kO$oiO(U!dO(WTO(ZUO(bVO(p[O~Oh%VOp%WOr%XOs$tOt$tOz%YO|%ZO!O<wO!S${O!_$|O!i>YO!l$xO#k<}O$X%`O$u<yO$w<{O$z%aO(U(wO(WTO(ZUO(b$uO({$}O(|%PO~O#l(yO~O![({O!k(lP~P%[O(f(}O(p[O~O!S)PO!l#xO(f(}O(p[O~OP<YOQ<YOSfOd>UOe!iOpkOr<YOskOtkOzkO|<YO!O<YO!SWO!WkO!XkO!_!eO!i<]O!lZO!o<YO!p<YO!q<YO!s<^O!u<aO!x!hO$X!kO$o>SO(U)^O(WTO(ZUO(bVO(p[O~O!]$_Oa$ra'{$ra'x$ra!k$ra!Y$ra!_$ra%j$ra!g$ra~Ol)eO~P!'ROh%VOp%WOr%XOs$tOt$tOz%YO|%ZO!O%]O!S${O!_$|O!i%bO!l$xO#k%cO$X%`O$u%^O$w%_O$z%aO(U(wO(WTO(ZUO(b$uO({$}O(|%PO~Og(qP~P!,[O!Q)jO!g)iO!_$_X$[$_X$^$_X$`$_X$g$_X~O!g)iO!_(}X$[(}X$^(}X$`(}X$g(}X~O!Q)jO~P!.eO!Q)jO!_(}X$[(}X$^(}X$`(}X$g(}X~O!_)lO$[)pO$^)kO$`)kO$g)qO~O![)tO~P!)cO$^$hO$`$gO$g)xO~On${X!Q${X#S${X'z${X({${X(|${X~OgmXg${XnmX!]mX#`mX~P!0ZOx)zO(c){O(d)}O~On*WO!Q*PO'z*QO({$}O(|%PO~Og*OO~P!1_Og*XO~Oh%VOr%XOs$tOt$tOz%YO|%ZO!O<wO!S*ZO!_*]O!i>YO!l$xO#k<}O$X%`O$u<yO$w<{O$z%aO(WTO(ZUO(b$uO({$}O(|%PO~Op*bO![*`O(U*YO!k)QP~P!1|O#l*cO~O!l*dO~Oh%VOp%WOr%XOs$tOt$tOz%YO|%ZO!O<wO!S${O!_$|O!i>YO!l$xO#k<}O$X%`O$u<yO$w<{O$z%aO(U*fO(WTO(ZUO(b$uO({$}O(|%PO~O![*iO!Y)RP~P!3{Or*uOs!nO!S*kO!b*sO!c*mO!d*mO!l*dO#[*tO%a*oO(V!lO(WTO(ZUO(f!mO~O!^*rO~P!5pO#S$dOn(aX!Q(aX'z(aX({(aX(|(aX!](aX#`(aX~Og(aX$P(aX~P!6rOn*zO#`*yOg(`X!](`X~O!]*{Og(_X~Oj%dOk%dOl%dO(U&ZOg(_P~Os+OO~Og*OO(U&ZO~O!l+UO~O(U(wO~Op+YO!S%hO![#iO!_%iO!|]O#j#lO#k#iO(U%gO!k(tP~O!g#vO#l+ZO~O!S%hO![+]O!](_O!_%iO(U%gO!Y(wP~Os']O!S+`O![+_O(WTO(ZUO(f+^O~O!^(yP~P!:TO!]+aOa)VX'{)VX~OP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!l#xO!p$[O#R$RO#o$OO#p$PO#q$PO#r$PO#s$QO#t$RO#u$RO#v$bO#w$SO#y$UO#{$WO#|$XO(bVO(s$YO({#|O(|#}O~Oa!ja!]!ja'{!ja'x!ja!Y!ja!k!jav!ja!_!ja%j!ja!g!ja~P!:{O(f(}O~OR#zO!Q#yO!S#{O!l#xO(bVOP!ra[!raj!rar!ra!]!ra!p!ra#R!ra#o!ra#p!ra#q!ra#r!ra#s!ra#t!ra#u!ra#v!ra#w!ra#y!ra#{!ra#|!ra(s!ra({!ra(|!ra~Oa!ra'{!ra'x!ra!Y!ra!k!rav!ra!_!ra%j!ra!g!ra~P!=hOR#zO!Q#yO!S#{O!l#xO(bVOP!ta[!taj!tar!ta!]!ta!p!ta#R!ta#o!ta#p!ta#q!ta#r!ta#s!ta#t!ta#u!ta#v!ta#w!ta#y!ta#{!ta#|!ta(s!ta({!ta(|!ta~Oa!ta'{!ta'x!ta!Y!ta!k!tav!ta!_!ta%j!ta!g!ta~P!@OOh%VOn+jO!_'aO%j+iO~O!g+lOa(^X!_(^X'{(^X!](^X~Oa%nO!_XO'{%nO~Oh%VO!l%eO~Oh%VO!l%eO(U%gO~O!g#vO#l(yO~Ob+wO%k+xO(U+tO(WTO(ZUO!^)ZP~O!]+yO`)YX~O[+}O~O`,OO~O!_&PO(U%gO(V!lO`)YP~O%k,RO~P;SOh%VO#`,VO~Oh%VOn,YO!_$|O~O!_,[O~O!Q,^O!_XO~O%o%vO~O!x,cO~Oe,hO~Ob,iO(U#nO(WTO(ZUO!^)XP~Oe%}O~O%k!QO(U&ZO~P=rO[,nO`,mO~OPYOQYOSfOdzOeyOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!iuO!lZO!oYO!pYO!qYO!svO!xxO!|]O$oiO%i}O(WTO(ZUO(bVO(p[O~O!_!eO!u!gO$X!kO(U!dO~P!GVO`,mOa%nO'{%nO~OPYOQYOSfOd!jOe!iOpkOrYOskOtkOzkO|YO!OYO!SWO!WkO!XkO!_!eO!iuO!lZO!oYO!pYO!qYO!svO!x!hO$X!kO$oiO(U!dO(WTO(ZUO(bVO(p[O~Oa,sOl!OO!uwO%m!OO%n!OO%o!OO~P!IoO!l&oO~O&_,yO~O!_,{O~O&p,}O&r-OOP&maQ&maS&maY&maa&mad&mae&mal&map&mar&mas&mat&maz&ma|&ma!O&ma!S&ma!W&ma!X&ma!_&ma!i&ma!l&ma!o&ma!p&ma!q&ma!s&ma!u&ma!x&ma!|&ma$X&ma$o&ma%i&ma%k&ma%m&ma%n&ma%o&ma%r&ma%t&ma%w&ma%x&ma%z&ma&X&ma&_&ma&a&ma&c&ma&e&ma&h&ma&n&ma&t&ma&v&ma&x&ma&z&ma&|&ma'x&ma(U&ma(W&ma(Z&ma(b&ma(p&ma!^&ma&f&mab&ma&k&ma~O(U-TO~Oh!eX!]#iX!^#iX!g!RX!g!eX!l!eX#`#iX~O!]!eX!^!eX~P#!uO!g-XOh(kX!](kX!^(kX!g(kX!l(kXr(kX(s(kX~Oh%VO!g-ZO!l%eO!]!aX!^!aX~Os!nO!S!oO(WTO(ZUO(f!mO~OP<YOQ<YOSfOd>UOe!iOpkOr<YOskOtkOzkO|<YO!O<YO!SWO!WkO!XkO!_!eO!i<]O!lZO!o<YO!p<YO!q<YO!s<^O!u<aO!x!hO$X!kO$o>SO(WTO(ZUO(bVO(p[O~O(U=TO~P#$vO!]-_O!^(jX~O!^-aO~O#`-bO!]#hX!^#hX~O!g-XO~O!]-cO!^(yX~O!^-eO~O!c-fO!d-fO(V!lO~P#$eO!^-iO~P'_On-lO!_'aO~O!Y-qO~Os!{a!b!{a!c!{a!d!{a#T!{a#U!{a#V!{a#W!{a#X!{a#[!{a#]!{a(V!{a(W!{a(Z!{a(f!{a(p!{a~P!#}O!p-vO#`-tO~PCsO!c-xO!d-xO(V!lO~PDcOa%nO#`-tO'{%nO~Oa%nO!g#vO#`-tO'{%nO~Oa%nO!g#vO!p-vO#`-tO'{%nO(s'qO~O(Q'yO(R'yO(S-}O~Ov.OO~O!Y'Xa!]'Xa~P!:{O![.SO!Y'XX!]'XX~P%[O!](WO!Y(ia~O!Y(ia~PH^O!](_O!Y(wa~O!S%hO![.WO!_%iO(U%gO!Y'_X!]'_X~O#`.YO!](ua!k(uaa(ua'{(ua~O!g#vO~P#-OO!](kO!k(ta~O!S%hO!_%iO#k.^O(U%gO~Op.cO!S%hO![.`O!_%iO!|]O#j.bO#k.`O(U%gO!]'bX!k'bX~OR.gO!l#xO~Oh%VOn.jO!_'aO%j.iO~Oa#ci!]#ci'{#ci'x#ci!Y#ci!k#civ#ci!_#ci%j#ci!g#ci~P!:{On>`O!Q*PO'z*QO({$}O(|%PO~O#l#_aa#_a#`#_a'{#_a!]#_a!k#_a!_#_a!Y#_a~P#/zO#l(aXP(aXR(aX[(aXa(aXj(aXr(aX!S(aX!l(aX!p(aX#R(aX#o(aX#p(aX#q(aX#r(aX#s(aX#t(aX#u(aX#v(aX#w(aX#y(aX#{(aX#|(aX'{(aX(b(aX(s(aX!k(aX!Y(aX'x(aXv(aX!_(aX%j(aX!g(aX~P!6rO!].wO!k(lX~P!:{O!k.zO~O!Y.|O~OP$[OR#zO!Q#yO!S#{O!l#xO!p$[O(bVO[#nia#nij#nir#ni!]#ni#R#ni#p#ni#q#ni#r#ni#s#ni#t#ni#u#ni#v#ni#w#ni#y#ni#{#ni#|#ni'{#ni(s#ni({#ni(|#ni'x#ni!Y#ni!k#niv#ni!_#ni%j#ni!g#ni~O#o#ni~P#3jO#o$OO~P#3jOP$[OR#zOr$aO!Q#yO!S#{O!l#xO!p$[O#o$OO#p$PO#q$PO#r$PO(bVO[#nia#nij#ni!]#ni#R#ni#t#ni#u#ni#v#ni#w#ni#y#ni#{#ni#|#ni'{#ni(s#ni({#ni(|#ni'x#ni!Y#ni!k#niv#ni!_#ni%j#ni!g#ni~O#s#ni~P#6XO#s$QO~P#6XOP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!l#xO!p$[O#R$RO#o$OO#p$PO#q$PO#r$PO#s$QO#t$RO#u$RO#v$bO(bVOa#ni!]#ni#y#ni#{#ni#|#ni'{#ni(s#ni({#ni(|#ni'x#ni!Y#ni!k#niv#ni!_#ni%j#ni!g#ni~O#w#ni~P#8vOP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!l#xO!p$[O#R$RO#o$OO#p$PO#q$PO#r$PO#s$QO#t$RO#u$RO#v$bO#w$SO(bVO(|#}Oa#ni!]#ni#{#ni#|#ni'{#ni(s#ni({#ni'x#ni!Y#ni!k#niv#ni!_#ni%j#ni!g#ni~O#y$UO~P#;^O#y#ni~P#;^O#w$SO~P#8vOP$[OR#zO[$cOj$ROr$aO!Q#yO!S#{O!l#xO!p$[O#R$RO#o$OO#p$PO#q$PO#r$PO#s$QO#t$RO#u$RO#v$bO#w$SO#y$UO(bVO({#|O(|#}Oa#ni!]#ni#|#ni'{#ni(s#ni'x#ni!Y#ni!k#niv#ni!_#ni%j#ni!g#ni~O#{#ni~P#>SO#{$WO~P#>SOP]XR]X[]Xj]Xr]X!Q]X!S]X!l]X!p]X#R]X#S]X#`]X#lfX#o]X#p]X#q]X#r]X#s]X#t]X#u]X#v]X#w]X#y]X#{]X#|]X$R]X(b]X(s]X({]X(|]X!]]X!^]X~O$P]X~P#@qOP$[OR#zO[<qOj<fOr<oO!Q#yO!S#{O!l#xO!p$[O#R<fO#o<cO#p<dO#q<dO#r<dO#s<eO#t<fO#u<fO#v<pO#w<gO#y<iO#{<kO#|<lO(bVO(s$YO({#|O(|#}O~O$P/OO~P#COO#S$dO#`<rO$R<rO$P(hX!^(hX~P! |Oa'ea!]'ea'{'ea'x'ea!k'ea!Y'eav'ea!_'ea%j'ea!g'ea~P!:{O[#nia#nij#nir#ni!]#ni#R#ni#s#ni#t#ni#u#ni#v#ni#w#ni#y#ni#{#ni#|#ni'{#ni(s#ni'x#ni!Y#ni!k#niv#ni!_#ni%j#ni!g#ni~OP$[OR#zO!Q#yO!S#{O!l#xO!p$[O#o$OO#p$PO#q$PO#r$PO(bVO({#ni(|#ni~P#FQOn>`O!Q*PO'z*QO({$}O(|%POP#niR#ni!S#ni!l#ni!p#ni#o#ni#p#ni#q#ni#r#ni(b#ni~P#FQO!]/SOg(qX~P!1_Og/UO~Oa$Qi!]$Qi'{$Qi'x$Qi!Y$Qi!k$Qiv$Qi!_$Qi%j$Qi!g$Qi~P!:{O$^/VO$`/VO~O$^/WO$`/WO~O!g)iO#`/XO!_$dX$[$dX$^$dX$`$dX$g$dX~O![/YO~O!_)lO$[/[O$^)kO$`)kO$g/]O~O!]<mO!^(gX~P#COO!^/^O~O!g)iO$g(}X~O$g/`O~Ov/aO~P!'ROx)zO(c){O(d/dO~O!S/gO~O({$}On%ba!Q%ba'z%ba(|%ba!]%ba#`%ba~Og%ba$P%ba~P#MSO(|%POn%da!Q%da'z%da({%da!]%da#`%da~Og%da$P%da~P#MuO!]fX!gfX!kfX!k${X(sfX~P!0ZOp%WO![/pO!](_O(U/oO!Y(wP!Y)RP~P!1|Or*uO!b*sO!c*mO!d*mO!l*dO#[*tO%a*oO(V!lO(WTO(ZUO~Os'UO!S/qO![+_O!^*rO(f=QO!^(yP~P$ cO!k/rO~P#/zO!]/sO!g#vO(s'qO!k)QX~O!k/xO~OnoX!QoX'zoX({oX(|oX~O!g#vO!koX~P$#VOp/zO!S%hO![*`O!_%iO(U%gO!k)QP~O#l/{O~O!Y${X!]${X!g%SX~P!0ZO!]/|O!Y)RX~P#/zO!g0OO~O!Y0QO~OpkO(U0RO~P.iOh%VOr0WO!g#vO!l%eO(s'qO~O!g+lO~Oa%nO!]0[O'{%nO~O!^0^O~P!5pO!c0_O!d0_O(V!lO~P#$eOs!nO!S0`O(WTO(ZUO(f!mO~O#[0bO~Og%ba!]%ba#`%ba$P%ba~P!1_Og%da!]%da#`%da$P%da~P!1_Oj%dOk%dOl%dO(U&ZOg'nX!]'nX~O!]*{Og(_a~Og0kO~On0mO#`0lOg(`a!](`a~OR0nO!Q0nO!S0oO#S$dOn}a'z}a({}a(|}a!]}a#`}a~Og}a$P}a~P$(jO!Q*PO'z*QOn$ta({$ta(|$ta!]$ta#`$ta~Og$ta$P$ta~P$)fO!Q*PO'z*QOn$va({$va(|$va!]$va#`$va~Og$va$P$va~P$*XO#l0rO~Og%Ua!]%Ua#`%Ua$P%Ua~P!1_O!g#vO~O#l0uO~O!]#iX!^#iX!g!RX#`#iX~O!]+aOa)Va'{)Va~OR#zO!Q#yO!S#{O!l#xO(bVOP!ri[!rij!rir!ri!]!ri!p!ri#R!ri#o!ri#p!ri#q!ri#r!ri#s!ri#t!ri#u!ri#v!ri#w!ri#y!ri#{!ri#|!ri(s!ri({!ri(|!ri~Oa!ri'{!ri'x!ri!Y!ri!k!riv!ri!_!ri%j!ri!g!ri~P$,UOh%VOr%XOs$tOt$tOz%YO|%ZO!O<wO!S${O!_$|O!i>YO!l$xO#k<}O$X%`O$u<yO$w<{O$z%aO(WTO(ZUO(b$uO({$}O(|%PO~Op1OO%^1PO(U0}O~P$.lO!g+lOa(^a!_(^a'{(^a!](^a~O#l1VO~O[]X!]fX!^fX~O!]1WO!^)ZX~O!^1YO~O[1ZO~Ob1]O(U+tO(WTO(ZUO~O!_&PO(U%gO`'vX!]'vX~O!]+yO`)Ya~O!k1`O~P!:{O[1cO~O`1dO~O#`1iO~On1lO!_$|O~O(f(}O!^)WP~Oh%VOn1uO!_1rO%j1tO~O[2PO!]1}O!^)XX~O!^2QO~O`2SOa%nO'{%nO~O(U#nO(WTO(ZUO~O#S$dO#`$eO$R$eOP(hXR(hX[(hXr(hX!Q(hX!S(hX!](hX!l(hX!p(hX#R(hX#o(hX#p(hX#q(hX#r(hX#s(hX#t(hX#u(hX#v(hX#w(hX#y(hX#{(hX#|(hX(b(hX(s(hX({(hX(|(hX~Oj2VO&]2WOa(hX~P$4VOj2VO#`$eO&]2WO~Oa2ZO~P%[Oa2]O~O&f2`OP&diQ&diS&diY&dia&did&die&dil&dip&dir&dis&dit&diz&di|&di!O&di!S&di!W&di!X&di!_&di!i&di!l&di!o&di!p&di!q&di!s&di!u&di!x&di!|&di$X&di$o&di%i&di%k&di%m&di%n&di%o&di%r&di%t&di%w&di%x&di%z&di&X&di&_&di&a&di&c&di&e&di&h&di&n&di&t&di&v&di&x&di&z&di&|&di'x&di(U&di(W&di(Z&di(b&di(p&di!^&dib&di&k&di~Ob2fO!^2dO&k2eO~P`O!_XO!l2hO~O&r-OOP&miQ&miS&miY&mia&mid&mie&mil&mip&mir&mis&mit&miz&mi|&mi!O&mi!S&mi!W&mi!X&mi!_&mi!i&mi!l&mi!o&mi!p&mi!q&mi!s&mi!u&mi!x&mi!|&mi$X&mi$o&mi%i&mi%k&mi%m&mi%n&mi%o&mi%r&mi%t&mi%w&mi%x&mi%z&mi&X&mi&_&mi&a&mi&c&mi&e&mi&h&mi&n&mi&t&mi&v&mi&x&mi&z&mi&|&mi'x&mi(U&mi(W&mi(Z&mi(b&mi(p&mi!^&mi&f&mib&mi&k&mi~O!Y2nO~O!]!aa!^!aa~P#COOs!nO!S!oO![2sO(f!mO!]'YX!^'YX~P@yO!]-_O!^(ja~O!]'`X!^'`X~P!:TO!]-cO!^(ya~O!^2{O~P'_Oa%nO#`3UO'{%nO~Oa%nO!g#vO#`3UO'{%nO~Oa%nO!g#vO!p3YO#`3UO'{%nO(s'qO~Oa%nO'{%nO~P!:{O!]$_Ov$ra~O!Y'Xi!]'Xi~P!:{O!](WO!Y(ii~O!](_O!Y(wi~O!Y(xi!](xi~P!:{O!](ui!k(uia(ui'{(ui~P!:{O#`3[O!](ui!k(uia(ui'{(ui~O!](kO!k(ti~O!S%hO!_%iO!|]O#j3aO#k3`O(U%gO~O!S%hO!_%iO#k3`O(U%gO~On3hO!_'aO%j3gO~Oh%VOn3hO!_'aO%j3gO~O#l%baP%baR%ba[%baa%baj%bar%ba!S%ba!l%ba!p%ba#R%ba#o%ba#p%ba#q%ba#r%ba#s%ba#t%ba#u%ba#v%ba#w%ba#y%ba#{%ba#|%ba'{%ba(b%ba(s%ba!k%ba!Y%ba'x%bav%ba!_%ba%j%ba!g%ba~P#MSO#l%daP%daR%da[%daa%daj%dar%da!S%da!l%da!p%da#R%da#o%da#p%da#q%da#r%da#s%da#t%da#u%da#v%da#w%da#y%da#{%da#|%da'{%da(b%da(s%da!k%da!Y%da'x%dav%da!_%da%j%da!g%da~P#MuO#l%baP%baR%ba[%baa%baj%bar%ba!S%ba!]%ba!l%ba!p%ba#R%ba#o%ba#p%ba#q%ba#r%ba#s%ba#t%ba#u%ba#v%ba#w%ba#y%ba#{%ba#|%ba'{%ba(b%ba(s%ba!k%ba!Y%ba'x%ba#`%bav%ba!_%ba%j%ba!g%ba~P#/zO#l%daP%daR%da[%daa%daj%dar%da!S%da!]%da!l%da!p%da#R%da#o%da#p%da#q%da#r%da#s%da#t%da#u%da#v%da#w%da#y%da#{%da#|%da'{%da(b%da(s%da!k%da!Y%da'x%da#`%dav%da!_%da%j%da!g%da~P#/zO#l}aP}a[}aa}aj}ar}a!l}a!p}a#R}a#o}a#p}a#q}a#r}a#s}a#t}a#u}a#v}a#w}a#y}a#{}a#|}a'{}a(b}a(s}a!k}a!Y}a'x}av}a!_}a%j}a!g}a~P$(jO#l$taP$taR$ta[$taa$taj$tar$ta!S$ta!l$ta!p$ta#R$ta#o$ta#p$ta#q$ta#r$ta#s$ta#t$ta#u$ta#v$ta#w$ta#y$ta#{$ta#|$ta'{$ta(b$ta(s$ta!k$ta!Y$ta'x$tav$ta!_$ta%j$ta!g$ta~P$)fO#l$vaP$vaR$va[$vaa$vaj$var$va!S$va!l$va!p$va#R$va#o$va#p$va#q$va#r$va#s$va#t$va#u$va#v$va#w$va#y$va#{$va#|$va'{$va(b$va(s$va!k$va!Y$va'x$vav$va!_$va%j$va!g$va~P$*XO#l%UaP%UaR%Ua[%Uaa%Uaj%Uar%Ua!S%Ua!]%Ua!l%Ua!p%Ua#R%Ua#o%Ua#p%Ua#q%Ua#r%Ua#s%Ua#t%Ua#u%Ua#v%Ua#w%Ua#y%Ua#{%Ua#|%Ua'{%Ua(b%Ua(s%Ua!k%Ua!Y%Ua'x%Ua#`%Uav%Ua!_%Ua%j%Ua!g%Ua~P#/zOa#cq!]#cq'{#cq'x#cq!Y#cq!k#cqv#cq!_#cq%j#cq!g#cq~P!:{O![3pO!]'ZX!k'ZX~P%[O!].wO!k(la~O!].wO!k(la~P!:{O!Y3sO~O$P!na!^!na~PKwO$P!ja!]!ja!^!ja~P#COO$P!ra!^!ra~P!=hO$P!ta!^!ta~P!@OOg'^X!]'^X~P!,[O!]/SOg(qa~OSfO!_4XO$e4YO~O!^4^O~Ov4_O~P#/zOa$nq!]$nq'{$nq'x$nq!Y$nq!k$nqv$nq!_$nq%j$nq!g$nq~P!:{O!Y4aO~P!'RO!S4bO~O!Q*PO'z*QO(|%POn'ja({'ja!]'ja#`'ja~Og'ja$P'ja~P%-{O!Q*PO'z*QOn'la({'la(|'la!]'la#`'la~Og'la$P'la~P%.nO(s$YO~P#/zO!YfX!Y${X!]fX!]${X!g%SX#`fX~P!0ZOp%WO(U=ZO~P!1|Op4fO!S%hO![4eO!_%iO(U%gO!]'fX!k'fX~O!]/sO!k)Qa~O!]/sO!g#vO!k)Qa~O!]/sO!g#vO(s'qO!k)Qa~Og$}i!]$}i#`$}i$P$}i~P!1_O![4nO!Y'hX!]'hX~P!3{O!]/|O!Y)Ra~O!]/|O!Y)Ra~P#/zOP]XR]X[]Xj]Xr]X!Q]X!S]X!Y]X!]]X!l]X!p]X#R]X#S]X#`]X#lfX#o]X#p]X#q]X#r]X#s]X#t]X#u]X#v]X#w]X#y]X#{]X#|]X$R]X(b]X(s]X({]X(|]X~Oj%ZX!g%ZX~P%2eOj4sO!g#vO~Oh%VO!g#vO!l%eO~Oh%VOr4xO!l%eO(s'qO~Or4}O!g#vO(s'qO~Os!nO!S5OO(WTO(ZUO(f!mO~O({$}On%bi!Q%bi'z%bi(|%bi!]%bi#`%bi~Og%bi$P%bi~P%6UO(|%POn%di!Q%di'z%di({%di!]%di#`%di~Og%di$P%di~P%6wOg(`i!](`i~P!1_O#`5UOg(`i!](`i~P!1_O!k5ZO~Oa$pq!]$pq'{$pq'x$pq!Y$pq!k$pqv$pq!_$pq%j$pq!g$pq~P!:{O!Y5_O~O!]5`O!_)SX~P#/zOa${X!_${X%_]X'{${X!]${X~P!0ZO%_5cOaoX!_oX'{oX!]oX~P$#VOp5dO(U#nO~O%_5cO~Ob5jO%k5kO(U+tO(WTO(ZUO!]'uX!^'uX~O!]1WO!^)Za~O[5oO~O`5pO~O[5tO~Oa%nO'{%nO~P#/zO!]5yO#`5{O!^)WX~O!^5|O~Or6SOs!nO!S*kO!b!yO!c!vO!d!vO!|<ZO#T!pO#U!pO#V!pO#W!pO#X!pO#[6RO#]!zO(V!lO(WTO(ZUO(f!mO(p!sO~O!^6QO~P%;zOn6XO!_1rO%j6WO~Oh%VOn6XO!_1rO%j6WO~Ob6`O(U#nO(WTO(ZUO!]'tX!^'tX~O!]1}O!^)Xa~O(WTO(ZUO(f6bO~O`6fO~Oa(vXj(zX!](vX!g(vX#`(vX&](zX'{(vX(s(vX~Oj6iO&]6jO~O!k6kO~P%[Oa6mO~Oa6mO~P%[Ob2fO!^6rO&k2eO~P`O!g6tO~O!g6vOh(ki!](ki!^(ki!g(ki!l(kir(ki(s(ki~O#`6wO!]#hi!^#hi~O!]!ai!^!ai~P#COO!]#hi!^#hi~P#COOa%nO#`7QO'{%nO~Oa%nO!g#vO#`7QO'{%nO~O!](uq!k(uqa(uq'{(uq~P!:{O!](kO!k(tq~O!S%hO!_%iO#k7XO(U%gO~O!_'aO%j7[O~On7`O!_'aO%j7[O~O#l'jaP'jaR'ja['jaa'jaj'jar'ja!S'ja!l'ja!p'ja#R'ja#o'ja#p'ja#q'ja#r'ja#s'ja#t'ja#u'ja#v'ja#w'ja#y'ja#{'ja#|'ja'{'ja(b'ja(s'ja!k'ja!Y'ja'x'jav'ja!_'ja%j'ja!g'ja~P%-{O#l'laP'laR'la['laa'laj'lar'la!S'la!l'la!p'la#R'la#o'la#p'la#q'la#r'la#s'la#t'la#u'la#v'la#w'la#y'la#{'la#|'la'{'la(b'la(s'la!k'la!Y'la'x'lav'la!_'la%j'la!g'la~P%.nO#l$}iP$}iR$}i[$}ia$}ij$}ir$}i!S$}i!]$}i!l$}i!p$}i#R$}i#o$}i#p$}i#q$}i#r$}i#s$}i#t$}i#u$}i#v$}i#w$}i#y$}i#{$}i#|$}i'{$}i(b$}i(s$}i!k$}i!Y$}i'x$}i#`$}iv$}i!_$}i%j$}i!g$}i~P#/zO#l%biP%biR%bi[%bia%bij%bir%bi!S%bi!l%bi!p%bi#R%bi#o%bi#p%bi#q%bi#r%bi#s%bi#t%bi#u%bi#v%bi#w%bi#y%bi#{%bi#|%bi'{%bi(b%bi(s%bi!k%bi!Y%bi'x%biv%bi!_%bi%j%bi!g%bi~P%6UO#l%diP%diR%di[%dia%dij%dir%di!S%di!l%di!p%di#R%di#o%di#p%di#q%di#r%di#s%di#t%di#u%di#v%di#w%di#y%di#{%di#|%di'{%di(b%di(s%di!k%di!Y%di'x%div%di!_%di%j%di!g%di~P%6wO!]'Za!k'Za~P!:{O!].wO!k(li~O$P#ci!]#ci!^#ci~P#COOP$[OR#zO!Q#yO!S#{O!l#xO!p$[O(bVO[#nij#nir#ni#R#ni#p#ni#q#ni#r#ni#s#ni#t#ni#u#ni#v#ni#w#ni#y#ni#{#ni#|#ni$P#ni(s#ni({#ni(|#ni!]#ni!^#ni~O#o#ni~P& cO#o<cO~P& cOP$[OR#zOr<oO!Q#yO!S#{O!l#xO!p$[O#o<cO#p<dO#q<dO#r<dO(bVO[#nij#ni#R#ni#t#ni#u#ni#v#ni#w#ni#y#ni#{#ni#|#ni$P#ni(s#ni({#ni(|#ni!]#ni!^#ni~O#s#ni~P&#kO#s<eO~P&#kOP$[OR#zO[<qOj<fOr<oO!Q#yO!S#{O!l#xO!p$[O#R<fO#o<cO#p<dO#q<dO#r<dO#s<eO#t<fO#u<fO#v<pO(bVO#y#ni#{#ni#|#ni$P#ni(s#ni({#ni(|#ni!]#ni!^#ni~O#w#ni~P&%sOP$[OR#zO[<qOj<fOr<oO!Q#yO!S#{O!l#xO!p$[O#R<fO#o<cO#p<dO#q<dO#r<dO#s<eO#t<fO#u<fO#v<pO#w<gO(bVO(|#}O#{#ni#|#ni$P#ni(s#ni({#ni!]#ni!^#ni~O#y<iO~P&'tO#y#ni~P&'tO#w<gO~P&%sOP$[OR#zO[<qOj<fOr<oO!Q#yO!S#{O!l#xO!p$[O#R<fO#o<cO#p<dO#q<dO#r<dO#s<eO#t<fO#u<fO#v<pO#w<gO#y<iO(bVO({#|O(|#}O#|#ni$P#ni(s#ni!]#ni!^#ni~O#{#ni~P&*TO#{<kO~P&*TOa#}y!]#}y'{#}y'x#}y!Y#}y!k#}yv#}y!_#}y%j#}y!g#}y~P!:{O[#nij#nir#ni#R#ni#s#ni#t#ni#u#ni#v#ni#w#ni#y#ni#{#ni#|#ni$P#ni(s#ni!]#ni!^#ni~OP$[OR#zO!Q#yO!S#{O!l#xO!p$[O#o<cO#p<dO#q<dO#r<dO(bVO({#ni(|#ni~P&-POn>aO!Q*PO'z*QO({$}O(|%POP#niR#ni!S#ni!l#ni!p#ni#o#ni#p#ni#q#ni#r#ni(b#ni~P&-PO#S$dOP(aXR(aX[(aXj(aXn(aXr(aX!Q(aX!S(aX!l(aX!p(aX#R(aX#o(aX#p(aX#q(aX#r(aX#s(aX#t(aX#u(aX#v(aX#w(aX#y(aX#{(aX#|(aX$P(aX'z(aX(b(aX(s(aX({(aX(|(aX!](aX!^(aX~O$P$Qi!]$Qi!^$Qi~P#COO$P!ri!^!ri~P$,UOg'^a!]'^a~P!1_O!^7rO~O!]'ea!^'ea~P#COO!Y7sO~P#/zO!g#vO(s'qO!]'fa!k'fa~O!]/sO!k)Qi~O!]/sO!g#vO!k)Qi~Og$}q!]$}q#`$}q$P$}q~P!1_O!Y'ha!]'ha~P#/zO!g7zO~O!]/|O!Y)Ri~P#/zO!]/|O!Y)Ri~O!Y7}O~Oh%VOr8SO!l%eO(s'qO~Oj8UO!g#vO~Or8XO!g#vO(s'qO~O!Q*PO'z*QO(|%POn'ka({'ka!]'ka#`'ka~Og'ka$P'ka~P&6QO!Q*PO'z*QOn'ma({'ma(|'ma!]'ma#`'ma~Og'ma$P'ma~P&6sOg(`q!](`q~P!1_O#`8ZOg(`q!](`q~P!1_O!Y8[O~Og%Pq!]%Pq#`%Pq$P%Pq~P!1_Oa$py!]$py'{$py'x$py!Y$py!k$pyv$py!_$py%j$py!g$py~P!:{O!g6vO~O!]5`O!_)Sa~O!_'aOP$UaR$Ua[$Uaj$Uar$Ua!Q$Ua!S$Ua!]$Ua!l$Ua!p$Ua#R$Ua#o$Ua#p$Ua#q$Ua#r$Ua#s$Ua#t$Ua#u$Ua#v$Ua#w$Ua#y$Ua#{$Ua#|$Ua(b$Ua(s$Ua({$Ua(|$Ua~O%j7[O~P&9eO%_8`Oa%]i!_%]i'{%]i!]%]i~Oa#cy!]#cy'{#cy'x#cy!Y#cy!k#cyv#cy!_#cy%j#cy!g#cy~P!:{O[8bO~Ob8dO(U+tO(WTO(ZUO~O!]1WO!^)Zi~O`8hO~O(f(}O!]'qX!^'qX~O!]5yO!^)Wa~O!^8rO~P%;zO(p!sO~P$&aO#[8sO~O!_1rO~O!_1rO%j8uO~On8xO!_1rO%j8uO~O[8}O!]'ta!^'ta~O!]1}O!^)Xi~O!k9RO~O!k9SO~O!k9VO~O!k9VO~P%[Oa9XO~O!g9YO~O!k9ZO~O!](xi!^(xi~P#COOa%nO#`9cO'{%nO~O!](uy!k(uya(uy'{(uy~P!:{O!](kO!k(ty~O%j9fO~P&9eO!_'aO%j9fO~O#l$}qP$}qR$}q[$}qa$}qj$}qr$}q!S$}q!]$}q!l$}q!p$}q#R$}q#o$}q#p$}q#q$}q#r$}q#s$}q#t$}q#u$}q#v$}q#w$}q#y$}q#{$}q#|$}q'{$}q(b$}q(s$}q!k$}q!Y$}q'x$}q#`$}qv$}q!_$}q%j$}q!g$}q~P#/zO#l'kaP'kaR'ka['kaa'kaj'kar'ka!S'ka!l'ka!p'ka#R'ka#o'ka#p'ka#q'ka#r'ka#s'ka#t'ka#u'ka#v'ka#w'ka#y'ka#{'ka#|'ka'{'ka(b'ka(s'ka!k'ka!Y'ka'x'kav'ka!_'ka%j'ka!g'ka~P&6QO#l'maP'maR'ma['maa'maj'mar'ma!S'ma!l'ma!p'ma#R'ma#o'ma#p'ma#q'ma#r'ma#s'ma#t'ma#u'ma#v'ma#w'ma#y'ma#{'ma#|'ma'{'ma(b'ma(s'ma!k'ma!Y'ma'x'mav'ma!_'ma%j'ma!g'ma~P&6sO#l%PqP%PqR%Pq[%Pqa%Pqj%Pqr%Pq!S%Pq!]%Pq!l%Pq!p%Pq#R%Pq#o%Pq#p%Pq#q%Pq#r%Pq#s%Pq#t%Pq#u%Pq#v%Pq#w%Pq#y%Pq#{%Pq#|%Pq'{%Pq(b%Pq(s%Pq!k%Pq!Y%Pq'x%Pq#`%Pqv%Pq!_%Pq%j%Pq!g%Pq~P#/zO!]'Zi!k'Zi~P!:{O$P#cq!]#cq!^#cq~P#COO({$}OP%baR%ba[%baj%bar%ba!S%ba!l%ba!p%ba#R%ba#o%ba#p%ba#q%ba#r%ba#s%ba#t%ba#u%ba#v%ba#w%ba#y%ba#{%ba#|%ba$P%ba(b%ba(s%ba!]%ba!^%ba~On%ba!Q%ba'z%ba(|%ba~P&JxO(|%POP%daR%da[%daj%dar%da!S%da!l%da!p%da#R%da#o%da#p%da#q%da#r%da#s%da#t%da#u%da#v%da#w%da#y%da#{%da#|%da$P%da(b%da(s%da!]%da!^%da~On%da!Q%da'z%da({%da~P&MPOn>aO!Q*PO'z*QO(|%PO~P&JxOn>aO!Q*PO'z*QO({$}O~P&MPOR0nO!Q0nO!S0oO#S$dOP}a[}aj}an}ar}a!l}a!p}a#R}a#o}a#p}a#q}a#r}a#s}a#t}a#u}a#v}a#w}a#y}a#{}a#|}a$P}a'z}a(b}a(s}a({}a(|}a!]}a!^}a~O!Q*PO'z*QOP$taR$ta[$taj$tan$tar$ta!S$ta!l$ta!p$ta#R$ta#o$ta#p$ta#q$ta#r$ta#s$ta#t$ta#u$ta#v$ta#w$ta#y$ta#{$ta#|$ta$P$ta(b$ta(s$ta({$ta(|$ta!]$ta!^$ta~O!Q*PO'z*QOP$vaR$va[$vaj$van$var$va!S$va!l$va!p$va#R$va#o$va#p$va#q$va#r$va#s$va#t$va#u$va#v$va#w$va#y$va#{$va#|$va$P$va(b$va(s$va({$va(|$va!]$va!^$va~On>aO!Q*PO'z*QO({$}O(|%PO~OP%UaR%Ua[%Uaj%Uar%Ua!S%Ua!l%Ua!p%Ua#R%Ua#o%Ua#p%Ua#q%Ua#r%Ua#s%Ua#t%Ua#u%Ua#v%Ua#w%Ua#y%Ua#{%Ua#|%Ua$P%Ua(b%Ua(s%Ua!]%Ua!^%Ua~P'(UO$P$nq!]$nq!^$nq~P#COO$P$pq!]$pq!^$pq~P#COO!^9sO~O$P9tO~P!1_O!g#vO!]'fi!k'fi~O!g#vO(s'qO!]'fi!k'fi~O!]/sO!k)Qq~O!Y'hi!]'hi~P#/zO!]/|O!Y)Rq~Or9{O!g#vO(s'qO~O[9}O!Y9|O~P#/zO!Y9|O~Oj:TO!g#vO~Og(`y!](`y~P!1_O!]'oa!_'oa~P#/zOa%]q!_%]q'{%]q!]%]q~P#/zO[:YO~O!]1WO!^)Zq~O`:^O~O#`:_O!]'qa!^'qa~O!]5yO!^)Wi~P#COO!S:aO~O!_1rO%j:dO~O(WTO(ZUO(f:iO~O!]1}O!^)Xq~O!k:lO~O!k:mO~O!k:nO~O!k:nO~P%[O#`:qO!]#hy!^#hy~O!]#hy!^#hy~P#COO%j:vO~P&9eO!_'aO%j:vO~O$P#}y!]#}y!^#}y~P#COOP$}iR$}i[$}ij$}ir$}i!S$}i!l$}i!p$}i#R$}i#o$}i#p$}i#q$}i#r$}i#s$}i#t$}i#u$}i#v$}i#w$}i#y$}i#{$}i#|$}i$P$}i(b$}i(s$}i!]$}i!^$}i~P'(UO!Q*PO'z*QO(|%POP'jaR'ja['jaj'jan'jar'ja!S'ja!l'ja!p'ja#R'ja#o'ja#p'ja#q'ja#r'ja#s'ja#t'ja#u'ja#v'ja#w'ja#y'ja#{'ja#|'ja$P'ja(b'ja(s'ja({'ja!]'ja!^'ja~O!Q*PO'z*QOP'laR'la['laj'lan'lar'la!S'la!l'la!p'la#R'la#o'la#p'la#q'la#r'la#s'la#t'la#u'la#v'la#w'la#y'la#{'la#|'la$P'la(b'la(s'la({'la(|'la!]'la!^'la~O({$}OP%biR%bi[%bij%bin%bir%bi!Q%bi!S%bi!l%bi!p%bi#R%bi#o%bi#p%bi#q%bi#r%bi#s%bi#t%bi#u%bi#v%bi#w%bi#y%bi#{%bi#|%bi$P%bi'z%bi(b%bi(s%bi(|%bi!]%bi!^%bi~O(|%POP%diR%di[%dij%din%dir%di!Q%di!S%di!l%di!p%di#R%di#o%di#p%di#q%di#r%di#s%di#t%di#u%di#v%di#w%di#y%di#{%di#|%di$P%di'z%di(b%di(s%di({%di!]%di!^%di~O$P$py!]$py!^$py~P#COO$P#cy!]#cy!^#cy~P#COO!g#vO!]'fq!k'fq~O!]/sO!k)Qy~O!Y'hq!]'hq~P#/zOr;QO!g#vO(s'qO~O[;UO!Y;TO~P#/zO!Y;TO~Og(`!R!](`!R~P!1_Oa%]y!_%]y'{%]y!]%]y~P#/zO!]1WO!^)Zy~O!]5yO!^)Wq~O(U;]O~O!_1rO%j;`O~O!k;cO~O%j;hO~P&9eOP$}qR$}q[$}qj$}qr$}q!S$}q!l$}q!p$}q#R$}q#o$}q#p$}q#q$}q#r$}q#s$}q#t$}q#u$}q#v$}q#w$}q#y$}q#{$}q#|$}q$P$}q(b$}q(s$}q!]$}q!^$}q~P'(UO!Q*PO'z*QO(|%POP'kaR'ka['kaj'kan'kar'ka!S'ka!l'ka!p'ka#R'ka#o'ka#p'ka#q'ka#r'ka#s'ka#t'ka#u'ka#v'ka#w'ka#y'ka#{'ka#|'ka$P'ka(b'ka(s'ka({'ka!]'ka!^'ka~O!Q*PO'z*QOP'maR'ma['maj'man'mar'ma!S'ma!l'ma!p'ma#R'ma#o'ma#p'ma#q'ma#r'ma#s'ma#t'ma#u'ma#v'ma#w'ma#y'ma#{'ma#|'ma$P'ma(b'ma(s'ma({'ma(|'ma!]'ma!^'ma~OP%PqR%Pq[%Pqj%Pqr%Pq!S%Pq!l%Pq!p%Pq#R%Pq#o%Pq#p%Pq#q%Pq#r%Pq#s%Pq#t%Pq#u%Pq#v%Pq#w%Pq#y%Pq#{%Pq#|%Pq$P%Pq(b%Pq(s%Pq!]%Pq!^%Pq~P'(UOg%f!Z!]%f!Z#`%f!Z$P%f!Z~P!1_O!Y;lO~P#/zOr;mO!g#vO(s'qO~O[;oO!Y;lO~P#/zO!]'qq!^'qq~P#COO!]#h!Z!^#h!Z~P#COO#l%f!ZP%f!ZR%f!Z[%f!Za%f!Zj%f!Zr%f!Z!S%f!Z!]%f!Z!l%f!Z!p%f!Z#R%f!Z#o%f!Z#p%f!Z#q%f!Z#r%f!Z#s%f!Z#t%f!Z#u%f!Z#v%f!Z#w%f!Z#y%f!Z#{%f!Z#|%f!Z'{%f!Z(b%f!Z(s%f!Z!k%f!Z!Y%f!Z'x%f!Z#`%f!Zv%f!Z!_%f!Z%j%f!Z!g%f!Z~P#/zOr;xO!g#vO(s'qO~O!Y;yO~P#/zOr<QO!g#vO(s'qO~O!Y<RO~P#/zOP%f!ZR%f!Z[%f!Zj%f!Zr%f!Z!S%f!Z!l%f!Z!p%f!Z#R%f!Z#o%f!Z#p%f!Z#q%f!Z#r%f!Z#s%f!Z#t%f!Z#u%f!Z#v%f!Z#w%f!Z#y%f!Z#{%f!Z#|%f!Z$P%f!Z(b%f!Z(s%f!Z!]%f!Z!^%f!Z~P'(UOr<UO!g#vO(s'qO~Ov(gX~P1qO!Q%rO~P!)cO(V!lO~P!)cO!YfX!]fX#`fX~P%2eOP]XR]X[]Xj]Xr]X!Q]X!S]X!]]X!]fX!l]X!p]X#R]X#S]X#`]X#`fX#lfX#o]X#p]X#q]X#r]X#s]X#t]X#u]X#v]X#w]X#y]X#{]X#|]X$R]X(b]X(s]X({]X(|]X~O!gfX!k]X!kfX(sfX~P'MSOP<YOQ<YOSfOd>UOe!iOpkOr<YOskOtkOzkO|<YO!O<YO!SWO!WkO!XkO!_XO!i<]O!lZO!o<YO!p<YO!q<YO!s<^O!u<aO!x!hO$X!kO$o>SO(U)^O(WTO(ZUO(bVO(p[O~O!]<mO!^$ra~Oh%VOp%WOr%XOs$tOt$tOz%YO|%ZO!O<xO!S${O!_$|O!i>ZO!l$xO#k=OO$X%`O$u<zO$w<|O$z%aO(U(wO(WTO(ZUO(b$uO({$}O(|%PO~Ol)eO~P(#xOr!eX(s!eX~P#!uO!^]X!^fX~P'MSO!YfX!Y${X!]fX!]${X#`fX~P!0ZO#l<bO~O!g#vO#l<bO~O#`<rO~Oj<fO~O#`=RO!](xX!^(xX~O#`<rO!](vX!^(vX#`(vX~O#l=SO~Og=UO~P!1_O#l=[O~O#l=]O~Og=UO(U&ZO~O!g#vO#l=^O~O!g#vO#l=SO~O$P=_O~P#COO#l=`O~O#l=aO~O#l=fO~O#l=gO~O#l=hO~O#l=iO~O$P=jO~P!1_O$P=kO~P!1_Ol=vO~P7eOk#S#T#U#W#X#[#j#k#v$o$u$w$z%^%_%i%j%k%r%t%w%x%z%|~(PT#p!X'}(V#qs#o#rr!Q(O$^(U$`(f~",
+	goto: "$9j)_PPPPPP)`PP)cP)tP+Y/_PPPP6pPP7WPP=XPPP@{PAePAePPPAePCmPAePAePAePCqPCvPDePI_PPPIcPPPPIcLfPPPLlM^PIcPIcPP! lIcPPPIcPIcP!#sIcP!'Z!(`!(iP!)]!)a!)]!,nPPPPPPP!-_!(`PP!-o!/`P!2nIcIc!2s!6P!:m!:m!>p!>xPPP!?OIcPPPPPPPPP!B_P!ClPPIc!D}PIcPIcIcIcIcIcPIc!FaP!IkP!LqP!Lu!MP!MT!MTP!IhP!MX!MXP#!_P#!cIcPIc#!i#%nCqAePAePAeAeP#&{AeAe#)_Ae#,VAe#.cAeAe#/R#1g#1g#1l#1u#1g#2QPP#1gPAe#2jAe#6iAeAe6pPPP#:nPPP#;X#;XP#;XP#;o#;XPP#;uP#;lP#;l#<Y#;l#<t#<z#<})cP#=Q)cP#=Z#=Z#=ZP)cP)cP)cP)cPP)cP#=a#=dP#=d)cP#=hP#=kP)cP)cP)cP)cP)cP)c)cPP#=q#=w#>S#>Y#>`#>f#>l#>z#?Q#?[#?b#?l#?r#@S#@Y#@z#A^#Ad#Aj#Ax#B_#DS#Db#Di#FT#Fc#HT#Hc#Hi#Ho#Hu#IP#IV#I]#Ig#Iy#JPPPPPPPPPPPP#JVPPPPPPP#Jz#NX$ q$ x$!QPPP$'lP$'u$*n$1X$1[$1_$2^$2a$2h$2pP$2v$2yP$3g$3k$4c$5X$5^$5t$5yPP$6d$6j$6n$6q$6u$6y$7u$8^$8u$8y$8|$9P$9Z$9^$9b$9fR!|RoqOXst!Z#d%m&r&t&u&w,v,{2`2cY!vQ'a-h1r6PQ%tvQ%|yQ&T|Q&j!VS'W!e-_Q'g!iS'm!r!yU*m$|*]*qQ+r%}S,P&V&WQ,g&dQ-f'`Q-p'hQ-x'nQ0_*sQ1e,RQ1|,hR=P<^%SdOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&r&t&u&w&{'T'c's(U(W(^(e(y({)P*O*k+Z+`,s,v,{-l-t.S.Y.w/O/q0`0o0u1V1u2V2W2Z2]2`2c2e3U3[3p5O6X6i6j6m7Q8x9X9cS#q]<Z!r)`$Z$n'X)t-Z-b/Y2s4X5{6w:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VU+R%]<w<xQ+w&PQ,i&gQ,p&oQ0{+jQ1Q+lQ1]+xQ2U,nQ3d.jQ5d1PQ5j1WQ6`1}Q7^3hQ8d5kR9i7`'QkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'c's(U(W(^(e(y({)P)t*O*k+Z+`+j,s,v,{-Z-b-l-t.S.Y.j.w/O/Y/q0`0o0u1V1u2V2W2Z2]2`2c2e2s3U3[3h3p4X5O5{6X6i6j6m6w7Q7`8x9X9c:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>V!S!nQ!r!v!y!z$|'W'`'a'm'n'o*m*q*s*t-_-f-h-x0_0b1r6P6R%[$ti#v$b$c$d$x${%O%Q%^%_%c)z*S*U*W*Z*c*i*y*z+i+l,V,Y.i/S/g/p/{/|0O0c0e0l0m0r1i1l1t3g4b4c4n4s5U5`5c6W7[7z8U8Z8`8u9f9t9}:T:d:v;U;`;h;o<p<q<s<t<u<v<y<z<{<|<}=O=V=W=X=Y=[=]=`=a=b=c=d=e=f=g=j=k>S>[>]>`>aQ&X|Q&_!TS'U!e*]S']%i-cQ+w&PQ,S&WQ,i&gQ0q+UQ1]+xQ1b,OQ2T,mQ2U,nQ5j1WQ5s1dQ6`1}Q6c2PQ6d2SQ8d5kQ8g5pQ9Q6fQ:]8hQ:j8}R;Z:^rnOXst!V!Z#d%m&i&r&t&u&w,v,{2`2cR,k&k&z^OPXYstuvwz!Z!`!g!j!o#S#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'c's(W(^(e(y({)P)t*O*k+Z+`+j,s,v,{-Z-b-l-t.S.Y.j.w/O/Y/q0`0o0u1V1u2V2W2Z2]2`2c2e2s3U3[3h3p4X5O5{6X6i6j6m6w7Q7`8x9X9c:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>U>V[#]WZ#W#Z'X(U!O%jm#h#i#l%e%h(_(i(j(k*Z+]+_+a.W.^._.`.b/p3`3a7XQ%wxQ%{yW&Q|&V&W,RQ&_!TQ'd!hQ'f!iQ(r#s`*[$x*`*d-X/s2h4e6vS+q%|%}Q+u&PQ,b&bQ,f&dS-o'g'hQ.l(sQ1U+rQ1[+xQ1^+yQ1a+}Q1w,cS1{,g,hQ2X,rQ3Q-pQ5i1WQ5m1ZQ5r1cQ6_1|Q8c5kQ8f5oQ8j5tQ:X8bR;X:Y!U$zi$d%O%Q%^%_%c*S*U*c*y*z/S/{0c0e0l0m0r4c5U8Z9t>S>[>]!^%yy!i!u%{%|%}'V'f'g'h'l'v*l+q+r-[-o-p-w0U0X1U2y3Q3X4v4w4z8R:PQ+k%wQ,W&[Q,Z&]Q,e&dQ.k(rQ1v,bU1z,f,g,hQ3i.lQ6Y1wS6^1{1|Q8|6_#f>W#v$b$c$x${)z*W*Z*i+i+l,V,Y.i/g/p/|0O1i1l1t3g4b4n4s5`5c6W7[7z8U8`8u9f9}:T:d:v;U;`;h;o<s<u<y<{<}=V=X=[=`=b=d=f=j>`>ao>X<p<q<t<v<z<|=O=W=Y=]=a=c=e=g=kW%Ti%V*{>SS&[!Q&iQ&]!RQ&^!SU+P%[%d=vR,U&Y%]%Si#v$b$c$d$x${%O%Q%^%_%c)z*S*U*W*Z*c*i*y*z+i+l,V,Y.i/S/g/p/{/|0O0c0e0l0m0r1i1l1t3g4b4c4n4s5U5`5c6W7[7z8U8Z8`8u9f9t9}:T:d:v;U;`;h;o<p<q<s<t<u<v<y<z<{<|<}=O=V=W=X=Y=[=]=`=a=b=c=d=e=f=g=j=k>S>[>]>`>aT){$u)|V+R%]<w<xW']!e%i*]-cS)O#y#zQ+f%rQ+|&SS.e(n(oQ1m,[Q5X0nR8m5y'QkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'c's(U(W(^(e(y({)P)t*O*k+Z+`+j,s,v,{-Z-b-l-t.S.Y.j.w/O/Y/q0`0o0u1V1u2V2W2Z2]2`2c2e2s3U3[3h3p4X5O5{6X6i6j6m6w7Q7`8x9X9c:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>V$i$^c#Y#e%q%s%u(T(Z(u(z)S)T)U)V)W)X)Y)Z)[)])_)a)c)h)r+g+{-]-{.Q.V.X.v.y.}/P/Q/R/e0s2q2v3S3Z3o3t3u3v3w3x3y3z3{3|3}4O4P4Q4T4U4]5]5g6y7P7U7e7f7o7p8o9]9a9k9q9r:s;[;d<[=yT#TV#U'RkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'c's(U(W(^(e(y({)P)t*O*k+Z+`+j,s,v,{-Z-b-l-t.S.Y.j.w/O/Y/q0`0o0u1V1u2V2W2Z2]2`2c2e2s3U3[3h3p4X5O5{6X6i6j6m6w7Q7`8x9X9c:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VQ'Y!eR2t-_!W!nQ!e!r!v!y!z$|'W'`'a'm'n'o*]*m*q*s*t-_-f-h-x0_0b1r6P6RR1o,^nqOXst!Z#d%m&r&t&u&w,v,{2`2cQ&y!^Q'w!xS(t#u<bQ+o%zQ,`&_Q,a&aQ-m'eQ-z'pS.u(y=SS0t+Z=^Q1S+pQ1q,_Q2g,}Q2i-OQ2p-YQ3O-nQ3R-rS5^0u=hQ5e1TS5h1V=iQ6x2rQ6|3PQ7R3WQ8a5fQ9^6zQ9_6}Q9b7SR:p9Z$d$]c#Y#e%s%u(T(Z(u(z)S)T)U)V)W)X)Y)Z)[)])_)a)c)h)r+g+{-]-{.Q.V.X.v.y.}/Q/R/e0s2q2v3S3Z3o3t3u3v3w3x3y3z3{3|3}4O4P4Q4T4U4]5]5g6y7P7U7e7f7o7p8o9]9a9k9q9r:s;[;d<[=yS(p#p'jQ)Q#zS+e%q/PS.f(o(qR3b.g'QkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'c's(U(W(^(e(y({)P)t*O*k+Z+`+j,s,v,{-Z-b-l-t.S.Y.j.w/O/Y/q0`0o0u1V1u2V2W2Z2]2`2c2e2s3U3[3h3p4X5O5{6X6i6j6m6w7Q7`8x9X9c:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VS#q]<ZQ&t!XQ&u!YQ&w![Q&x!]R2_,yQ'b!hQ+h%wQ-k'dS.h(r+kQ2|-jW3f.k.l0z0|Q6{2}W7Y3c3e3i5bU9e7Z7]7_U:u9g9h9jS;f:t:wQ;t;gR;|;uU!wQ'a-hT5}1r6P!Q_OXZ`st!V!Z#d#h%e%m&i&k&r&t&u&w(k,v,{._2`2c]!pQ!r'a-h1r6PT#q]<Z%^{OPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&o&r&t&u&w&{'T'c's(U(W(^(e(y({)P*O*k+Z+`+j,s,v,{-l-t.S.Y.j.w/O/q0`0o0u1V1u2V2W2Z2]2`2c2e3U3[3h3p5O6X6i6j6m7Q7`8x9X9cS)O#y#zS.e(n(o!s=o$Z$n'X)t-Z-b/Y2s4X5{6w:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VU$fd)`,pS(q#p'jU*x%R(x4SU0p+Q.q7kQ5b0{Q7Z3dQ9h7^R:w9im!tQ!r!v!y!z'a'm'n'o-h-x1r6P6RQ'u!uQ(g#gS-v'l'xQ/v*_Q0U*lQ3Y-yQ4j/wQ4v0WQ4w0XQ4|0aQ7v4dS8R4x4zS8V4}5PQ9v7wQ9z7}Q:P8SQ:U8XS;P9{9|S;k;Q;TS;w;l;mS<P;x;yS<T<Q<RR<W<UQ#wbQ't!uQ(f#gS(h#m+YQ+[%fQ+m%xQ+s&OU-u'l'u'xQ.Z(gU/u*_*b/zQ0V*lQ0Y*nQ1R+nQ1x,dS3V-v-yQ3_.cS4i/v/wQ4r0SS4u0U0aQ4y0ZQ6[1yQ7T3YS7u4d4fQ7y4jU8Q4v4|5PQ8T4{Q8z6]S9u7v7wQ9y7}Q:R8VQ:S8WQ:g8{Q:}9vS;O9z9|Q;W:UQ;b:hS;j;P;TS;v;k;lS<O;w;yS<S<P<RQ<V<TQ<X<WQ=r=mQ>O=wR>P=xV!wQ'a-h%^aOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&o&r&t&u&w&{'T'c's(U(W(^(e(y({)P*O*k+Z+`+j,s,v,{-l-t.S.Y.j.w/O/q0`0o0u1V1u2V2W2Z2]2`2c2e3U3[3h3p5O6X6i6j6m7Q7`8x9X9cS#wz!j!r=l$Z$n'X)t-Z-b/Y2s4X5{6w:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VR=r>U%^bOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&o&r&t&u&w&{'T'c's(U(W(^(e(y({)P*O*k+Z+`+j,s,v,{-l-t.S.Y.j.w/O/q0`0o0u1V1u2V2W2Z2]2`2c2e3U3[3h3p5O6X6i6j6m7Q7`8x9X9cQ%fj!^%xy!i!u%{%|%}'V'f'g'h'l'v*l+q+r-[-o-p-w0U0X1U2y3Q3X4v4w4z8R:PS&Oz!jQ+n%yQ,d&dW1y,e,f,g,hU6]1z1{1|S8{6^6_Q:h8|!r=m$Z$n'X)t-Z-b/Y2s4X5{6w:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VQ=w>TR=x>U%QeOPXYstuvw!Z!`!g!o#S#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&r&t&u&w&{'T'c's(W(^(e(y({)P*O*k+Z+`+j,s,v,{-l-t.S.Y.j.w/O/q0`0o0u1V1u2V2W2Z2]2`2c2e3U3[3h3p5O6X6i6j6m7Q7`8x9X9cY#bWZ#W#Z(U!O%jm#h#i#l%e%h(_(i(j(k*Z+]+_+a.W.^._.`.b/p3`3a7X`*[$x*`*d-X/s2h4e6vQ,q&oQ2X,r!p=n$Z$n)t-Z-b/Y2s4X5{6w:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VR=q'XU'^!e%i*]R2w-cX'[!e%i*]-c%SdOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&r&t&u&w&{'T'c's(U(W(^(e(y({)P*O*k+Z+`,s,v,{-l-t.S.Y.w/O/q0`0o0u1V1u2V2W2Z2]2`2c2e3U3[3p5O6X6i6j6m7Q8x9X9c!r)`$Z$n'X)t-Z-b/Y2s4X5{6w:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VQ,p&oQ0{+jQ3d.jQ7^3hR9i7`!b$Tc#Y%q(T(Z(u(z)[)])a)h+{-{.Q.V.X.v.y/e0s3S3Z3o4P5]5g7P7U7e9a:s<[!P<h)_)r-]/P2q2v3t3}4O4T4]6y7f7o7p8o9]9k9q9r;[;d=y!f$Vc#Y%q(T(Z(u(z)X)Y)[)])a)h+{-{.Q.V.X.v.y/e0s3S3Z3o4P5]5g7P7U7e9a:s<[!T<j)_)r-]/P2q2v3t3z3{3}4O4T4]6y7f7o7p8o9]9k9q9r;[;d=y!^$Zc#Y%q(T(Z(u(z)a)h+{-{.Q.V.X.v.y/e0s3S3Z3o4P5]5g7P7U7e9a:s<[Q4c/nz>V)_)r-]/P2q2v3t4T4]6y7f7o7p8o9]9k9q9r;[;d=yQ>[>^R>]>_'QkOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n%m%t&R&k&n&o&r&t&u&w&{'T'X'c's(U(W(^(e(y({)P)t*O*k+Z+`+j,s,v,{-Z-b-l-t.S.Y.j.w/O/Y/q0`0o0u1V1u2V2W2Z2]2`2c2e2s3U3[3h3p4X5O5{6X6i6j6m6w7Q7`8x9X9c:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VS$oh$pR4Y/X'XgOPWXYZhstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n$p%m%t&R&k&n&o&r&t&u&w&{'T'X'c's(U(W(^(e(y({)P)t*O*k+Z+`+j,s,v,{-Z-b-l-t.S.Y.j.w/O/X/Y/q0`0o0u1V1u2V2W2Z2]2`2c2e2s3U3[3h3p4X5O5{6X6i6j6m6w7Q7`8x9X9c:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VT$kf$qQ$ifS)k$l)oR)w$qT$jf$qT)m$l)o'XhOPWXYZhstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$Z$_$a$e$n$p%m%t&R&k&n&o&r&t&u&w&{'T'X'c's(U(W(^(e(y({)P)t*O*k+Z+`+j,s,v,{-Z-b-l-t.S.Y.j.w/O/X/Y/q0`0o0u1V1u2V2W2Z2]2`2c2e2s3U3[3h3p4X5O5{6X6i6j6m6w7Q7`8x9X9c:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>VT$oh$pQ$rhR)v$p%^jOPWXYZstuvw!Z!`!g!o#S#W#Z#d#o#u#x#{$O$P$Q$R$S$T$U$V$W$X$_$a$e%m%t&R&k&n&o&r&t&u&w&{'T'c's(U(W(^(e(y({)P*O*k+Z+`+j,s,v,{-l-t.S.Y.j.w/O/q0`0o0u1V1u2V2W2Z2]2`2c2e3U3[3h3p5O6X6i6j6m7Q7`8x9X9c!s>T$Z$n'X)t-Z-b/Y2s4X5{6w:_:q<Y<]<^<a<b<c<d<e<f<g<h<i<j<k<l<m<o<r=P=R=S=U=^=_=h=i>V#glOPXZst!Z!`!o#S#d#o#{$n%m&k&n&o&r&t&u&w&{'T'c)P)t*k+`+j,s,v,{-l.j/Y/q0`0o1u2V2W2Z2]2`2c2e3h4X5O6X6i6j6m7`8x9X!U%Ri$d%O%Q%^%_%c*S*U*c*y*z/S/{0c0e0l0m0r4c5U8Z9t>S>[>]#f(x#v$b$c$x${)z*W*Z*i+i+l,V,Y.i/g/p/|0O1i1l1t3g4b4n4s5`5c6W7[7z8U8`8u9f9}:T:d:v;U;`;h;o<s<u<y<{<}=V=X=[=`=b=d=f=j>`>aQ+V%aQ/f*Po4S<p<q<t<v<z<|=O=W=Y=]=a=c=e=g=k!U$yi$d%O%Q%^%_%c*S*U*c*y*z/S/{0c0e0l0m0r4c5U8Z9t>S>[>]Q*e$zU*n$|*]*qQ+W%bQ0Z*o#f=t#v$b$c$x${)z*W*Z*i+i+l,V,Y.i/g/p/|0O1i1l1t3g4b4n4s5`5c6W7[7z8U8`8u9f9}:T:d:v;U;`;h;o<s<u<y<{<}=V=X=[=`=b=d=f=j>`>an=u<p<q<t<v<z<|=O=W=Y=]=a=c=e=g=kQ=z>WQ={>XQ=|>YR=}>Z!U%Ri$d%O%Q%^%_%c*S*U*c*y*z/S/{0c0e0l0m0r4c5U8Z9t>S>[>]#f(x#v$b$c$x${)z*W*Z*i+i+l,V,Y.i/g/p/|0O1i1l1t3g4b4n4s5`5c6W7[7z8U8`8u9f9}:T:d:v;U;`;h;o<s<u<y<{<}=V=X=[=`=b=d=f=j>`>ao4S<p<q<t<v<z<|=O=W=Y=]=a=c=e=g=knoOXst!Z#d%m&r&t&u&w,v,{2`2cS*h${*ZQ-U'OQ-V'QR4m/|%[%Si#v$b$c$d$x${%O%Q%^%_%c)z*S*U*W*Z*c*i*y*z+i+l,V,Y.i/S/g/p/{/|0O0c0e0l0m0r1i1l1t3g4b4c4n4s5U5`5c6W7[7z8U8Z8`8u9f9t9}:T:d:v;U;`;h;o<p<q<s<t<u<v<y<z<{<|<}=O=V=W=X=Y=[=]=`=a=b=c=d=e=f=g=j=k>S>[>]>`>aQ,X&]Q1k,ZQ5w1jR8l5xV*p$|*]*qU*p$|*]*qT6O1r6PS0S*k/qQ4{0`T8W5O:aQ+m%xQ0Y*nQ1R+nQ1x,dQ6[1yQ8z6]Q:g8{R;b:h!U%Oi$d%O%Q%^%_%c*S*U*c*y*z/S/{0c0e0l0m0r4c5U8Z9t>S>[>]x*S$v)f*T*w+X/y0g0h4V4k5V5W5[7t8Y:V:|=s>Q>RS0c*v0d#f<s#v$b$c$x${)z*W*Z*i+i+l,V,Y.i/g/p/|0O1i1l1t3g4b4n4s5`5c6W7[7z8U8`8u9f9}:T:d:v;U;`;h;o<s<u<y<{<}=V=X=[=`=b=d=f=j>`>an<t<p<q<t<v<z<|=O=W=Y=]=a=c=e=g=k!d=V(v)d*^*g.m.p.t/b/n0P0y1h3l4`4l4p5v7a7d7{8O8]8_9x:Q:W;R;V;i;n;z>^>_`=W4R7g7j7n9l:x:{;}S=b.o3mT=c7i9o!U%Qi$d%O%Q%^%_%c*S*U*c*y*z/S/{0c0e0l0m0r4c5U8Z9t>S>[>]|*U$v)f*V*v+X/j/y0g0h4V4k5Q5V5W5[7t8Y:V:|=s>Q>RS0e*w0f#f<u#v$b$c$x${)z*W*Z*i+i+l,V,Y.i/g/p/|0O1i1l1t3g4b4n4s5`5c6W7[7z8U8`8u9f9}:T:d:v;U;`;h;o<s<u<y<{<}=V=X=[=`=b=d=f=j>`>an<v<p<q<t<v<z<|=O=W=Y=]=a=c=e=g=k!h=X(v)d*^*g.n.o.t/b/n0P0y1h3j3l4`4l4p5v7a7b7d7{8O8]8_9x:Q:W;R;V;i;n;z>^>_d=Y4R7h7i7n9l9m:x:y:{;}S=d.p3nT=e7j9prnOXst!V!Z#d%m&i&r&t&u&w,v,{2`2cQ&f!UR,s&ornOXst!V!Z#d%m&i&r&t&u&w,v,{2`2cR&f!UQ,]&^R1g,UsnOXst!V!Z#d%m&i&r&t&u&w,v,{2`2cQ1s,bS6V1v1wU8t6T6U6YS:c8v8wS;^:b:eQ;q;_R;{;rQ&m!VR,l&iR6c2PR:j8}W&Q|&V&W,RR1^+yQ&r!WR,v&sR,|&xT2a,{2cR-Q&yQ-P&yR2j-QQ'z!{R-|'zSsOtQ#dXT%ps#dQ#OTR'|#OQ#RUR(O#RQ)|$uR/c)|Q#UVR(R#UQ#XWU(X#X(Y.TQ(Y#YR.T(ZQ-`'YR2u-`Q.x(zS3q.x3rR3r.yQ-h'aR2z-hY!rQ'a-h1r6PR'k!rQ/T)fR4W/TU#_W%h*ZU(`#_(a.UQ(a#`R.U([Q-d'^R2x-dt`OXst!V!Z#d%m&i&k&r&t&u&w,v,{2`2cS#hZ%eU#r`#h._R._(kQ(l#jQ.[(hW.d(l.[3]7VQ3].]R7V3^Q)o$lR/Z)oQ$phR)u$pQ$`cU)b$`.P<nQ.P<[R<n)rQ/t*_W4g/t4h7x9wU4h/u/v/wS7x4i4jR9w7y$e*R$v(v)d)f*^*g*v*w+S+T+X.o.p.r.s.t/b/j/l/n/y0P0g0h0y1h3j3k3l4R4V4`4k4l4p5Q5S5V5W5[5v7a7b7c7d7i7j7l7m7n7t7{8O8Y8]8_9l9m9n9x:Q:V:W:x:y:z:{:|;R;V;i;n;z;}=s>Q>R>^>_Q/}*gU4o/}4q7|Q4q0PR7|4pS*q$|*]R0]*qx*T$v)f*v*w+X/y0g0h4V4k5V5W5[7t8Y:V:|=s>Q>R!d.m(v)d*^*g.o.p.t/b/n0P0y1h3l4`4l4p5v7a7d7{8O8]8_9x:Q:W;R;V;i;n;z>^>_U/k*T.m7ga7g4R7i7j7n9l:x:{;}Q0d*vQ3m.oU5R0d3m9oR9o7i|*V$v)f*v*w+X/j/y0g0h4V4k5Q5V5W5[7t8Y:V:|=s>Q>R!h.n(v)d*^*g.o.p.t/b/n0P0y1h3j3l4`4l4p5v7a7b7d7{8O8]8_9x:Q:W;R;V;i;n;z>^>_U/m*V.n7he7h4R7i7j7n9l9m:x:y:{;}Q0f*wQ3n.pU5T0f3n9pR9p7jQ*|%UR0j*|Q5a0yR8^5aQ+b%kR0x+bQ5z1mS8n5z:`R:`8oQ,_&_R1p,_Q6P1rR8q6PQ2O,iS6a2O9OR9O6cQ1X+uW5l1X5n8e:ZQ5n1[Q8e5mR:Z8fQ+z&QR1_+zQ2c,{R6q2cYrOXst#dQ&v!ZQ+d%mQ,u&rQ,w&tQ,x&uQ,z&wQ2^,vS2a,{2cR6p2`Q%opQ&z!_Q&}!aQ'P!bQ'R!cQ'r!uQ+c%lQ+o%zQ,T&XQ,k&mQ-S&|W-s'l't'u'xQ-z'pQ0[*pQ1S+pQ1f,SS2R,l,oQ2k-RQ2l-UQ2m-VQ3R-rW3T-u-v-y-{Q5e1TQ5q1bQ5u1hQ6Z1xQ6e2TQ6o2_U7O3S3V3YQ7R3WQ8a5fQ8i5sQ8k5vQ8p6OQ8y6[Q9P6dS9`7P7TQ9b7SQ:[8gQ:f8zQ:k9QQ:r9aQ;Y:]Q;a:gQ;e:sQ;p;ZR;s;bQ%zyQ'e!iQ'p!uU+p%{%|%}Q-Y'VU-n'f'g'hS-r'l'vQ0T*lS1T+q+rQ2r-[S3P-o-pQ3W-wS4t0U0XQ5f1UQ6z2yQ6}3QQ7S3XU8P4v4w4zQ:O8RR;S:PS$wi>SR*}%VU%Ui%V>SR0i*{Q$viS(v#v+lS)d$b$cQ)f$dQ*^$xS*g${*ZQ*v%OQ*w%QQ+S%^Q+T%_Q+X%cQ.o<sQ.p<uQ.r<yQ.s<{Q.t<}Q/b)zQ/j*SQ/l*UQ/n*WQ/y*cS0P*i/pQ0g*yQ0h*zl0y+i,Y.i1l1t3g6W7[8u9f:d:v;`;hQ1h,VQ3j=VQ3k=XQ3l=[S4R<p<qQ4V/SS4`/g4bQ4k/{Q4l/|Q4p0OQ5Q0cQ5S0eQ5V0lQ5W0mQ5[0rQ5v1iQ7a=`Q7b=bQ7c=dQ7d=fQ7i<tQ7j<vQ7l<zQ7m<|Q7n=OQ7t4cQ7{4nQ8O4sQ8Y5UQ8]5`Q8_5cQ9l=]Q9m=WQ9n=YQ9x7zQ:Q8UQ:V8ZQ:W8`Q:x=aQ:y=cQ:z=eQ:{=gQ:|9tQ;R9}Q;V:TQ;i=jQ;n;UQ;z;oQ;}=kQ=s>SQ>Q>[Q>R>]Q>^>`R>_>aQ+Q%]Q.q<wR7k<xnpOXst!Z#d%m&r&t&u&w,v,{2`2cQ!fPS#fZ#oQ&|!`W'i!o*k0`5OQ(Q#SQ)R#{Q)s$nS,o&k&nQ,t&oQ-R&{S-W'T/qQ-j'cQ.{)PQ/_)tQ0v+`Q0|+jQ2[,sQ2}-lQ3e.jQ4[/YQ5Y0oQ6U1uQ6g2VQ6h2WQ6l2ZQ6n2]Q6s2eQ7_3hQ7q4XQ8w6XQ9T6iQ9U6jQ9W6mQ9j7`Q:e8xR:o9X#[cOPXZst!Z!`!o#d#o#{%m&k&n&o&r&t&u&w&{'T'c)P*k+`+j,s,v,{-l.j/q0`0o1u2V2W2Z2]2`2c2e3h5O6X6i6j6m7`8x9XQ#YWQ#eYQ%quQ%svS%uw!gS(T#W(WQ(Z#ZQ(u#uQ(z#xQ)S$OQ)T$PQ)U$QQ)V$RQ)W$SQ)X$TQ)Y$UQ)Z$VQ)[$WQ)]$XQ)_$ZQ)a$_Q)c$aQ)h$eW)r$n)t/Y4XQ+g%tQ+{&RS-]'X2sQ-{'sS.Q(U.SQ.V(^Q.X(eQ.v(yQ.y({Q.}<YQ/P<]Q/Q<^Q/R<aQ/e*OQ0s+ZQ2q-ZQ2v-bQ3S-tQ3Z.YQ3o.wQ3t<bQ3u<cQ3v<dQ3w<eQ3x<fQ3y<gQ3z<hQ3{<iQ3|<jQ3}<kQ4O<lQ4P/OQ4Q<oQ4T<rQ4U=PQ4]<mQ5]0uQ5g1VQ6y=RQ7P3UQ7U3[Q7e3pQ7f=SQ7o=UQ7p=^Q8o5{Q9]6wQ9a7QQ9k=_Q9q=hQ9r=iQ:s9cQ;[:_Q;d:qQ<[#SR=y>VR#[WR'Z!el!tQ!r!v!y!z'a'm'n'o-h-x1r6P6RS'V!e-_U*l$|*]*qS-['W'`S0X*m*sQ0a*tQ2y-fQ4z0_R5P0bR(|#xQ!fQT-g'a-h]!qQ!r'a-h1r6PQ#p]R'j<ZR)g$dY!uQ'a-h1r6PQ'l!rS'v!v!yS'x!z6RS-w'm'nQ-y'oR3X-xT#kZ%eS#jZ%eS%km,rU(h#h#i#lS.](i(jQ.a(kQ0w+aQ3^.^U3_._.`.bS7W3`3aR9d7Xd#^W#W#Z%h(U(_*Z+].W/pt#gZm#h#i#l%e(i(j(k+a,r.^._.`.b3`3a7XT=p'X+_V#aW%h*ZU#`W%h*ZS(V#W(_U([#Z+]/pS-^'X+_T.R(U.WV'_!e%i*]S*_$x*dQ/w*`Q2Y,rQ2o-XQ4d/sQ6u2hQ7w4eR9[6vQ$lfR)y$qT)n$l)oR4Z/XT*a$x*dT*j${*ZQ0z+iQ1j,YQ3c.iQ5x1lQ6T1tQ7]3gQ8v6WQ9g7[Q:b8uQ:t9fQ;_:dQ;g:vQ;r;`R;u;hnqOXst!Z#d%m&r&t&u&w,v,{2`2cQ&l!VR,k&itmOXst!U!V!Z#d%m&i&r&t&u&w,v,{2`2cR,r&oT%lm,rR1n,[R,j&gQ&U|S,Q&V&WR1a,RR+v&PT&p!W&sT&q!W&sT2b,{2c",
+	nodeNames: "⚠ ArithOp ArithOp ?. JSXStartTag LineComment BlockComment Script Hashbang ExportDeclaration export Star as VariableName String Escape from ; default FunctionDeclaration async function VariableDefinition > < TypeParamList in out const TypeDefinition extends ThisType this LiteralType ArithOp Number BooleanLiteral TemplateType InterpolationEnd Interpolation InterpolationStart NullType null VoidType void TypeofType typeof MemberExpression . PropertyName [ TemplateString Escape Interpolation super RegExp ] ArrayExpression Spread , } { ObjectExpression Property async get set PropertyDefinition Block : NewTarget new NewExpression ) ( ArgList UnaryExpression delete LogicOp BitOp YieldExpression yield AwaitExpression await ParenthesizedExpression ClassExpression class ClassBody MethodDeclaration Decorator @ MemberExpression PrivatePropertyName CallExpression TypeArgList CompareOp < declare Privacy static abstract override PrivatePropertyDefinition PropertyDeclaration readonly accessor Optional TypeAnnotation Equals StaticBlock FunctionExpression ArrowFunction ParamList ParamList ArrayPattern ObjectPattern PatternProperty VariableDefinition Privacy readonly Arrow MemberExpression BinaryExpression ArithOp ArithOp ArithOp ArithOp BitOp CompareOp instanceof satisfies CompareOp BitOp BitOp BitOp LogicOp LogicOp ConditionalExpression LogicOp LogicOp AssignmentExpression UpdateOp PostfixExpression CallExpression InstantiationExpression TaggedTemplateExpression DynamicImport import ImportMeta JSXElement JSXSelfCloseEndTag JSXSelfClosingTag JSXIdentifier JSXBuiltin JSXIdentifier JSXNamespacedName JSXMemberExpression JSXSpreadAttribute JSXAttribute JSXAttributeValue JSXEscape JSXEndTag JSXOpenTag JSXFragmentTag JSXText JSXEscape JSXStartCloseTag JSXCloseTag PrefixCast < ArrowFunction TypeParamList SequenceExpression InstantiationExpression KeyofType keyof UniqueType unique ImportType InferredType infer TypeName ParenthesizedType FunctionSignature ParamList NewSignature IndexedType TupleType Label ArrayType ReadonlyType ObjectType MethodType PropertyType IndexSignature PropertyDefinition CallSignature TypePredicate asserts is NewSignature new UnionType LogicOp IntersectionType LogicOp ConditionalType ParameterizedType ClassDeclaration abstract implements type VariableDeclaration let var using TypeAliasDeclaration InterfaceDeclaration interface EnumDeclaration enum EnumBody NamespaceDeclaration namespace module AmbientDeclaration declare GlobalDeclaration global ClassDeclaration ClassBody AmbientFunctionDeclaration ExportGroup VariableName VariableName ImportDeclaration defer ImportGroup ForStatement for ForSpec ForInSpec ForOfSpec of WhileStatement while WithStatement with DoStatement do IfStatement if else SwitchStatement switch SwitchBody CaseLabel case DefaultLabel TryStatement try CatchClause catch FinallyClause finally ReturnStatement return ThrowStatement throw BreakStatement break ContinueStatement continue DebuggerStatement debugger LabeledStatement ExpressionStatement SingleExpression SingleClassItem",
+	maxTerm: 382,
 	context: trackNewline,
 	nodeProps: [
 		[
@@ -4011,28 +4181,28 @@ const parser = LRParser.deserialize({
 			17,
 			19,
 			68,
-			207,
-			211,
-			215,
+			208,
+			212,
 			216,
-			218,
-			221,
-			224,
-			234,
-			237,
-			243,
-			245,
-			247,
-			249,
-			252,
-			258,
-			264,
-			266,
-			268,
-			270,
-			272,
-			274,
+			217,
+			219,
+			222,
+			225,
+			235,
+			238,
+			244,
+			246,
+			248,
+			250,
+			253,
+			259,
+			265,
+			267,
+			269,
+			271,
+			273,
 			275,
+			276,
 			"Statement",
 			-34,
 			13,
@@ -4055,20 +4225,20 @@ const parser = LRParser.deserialize({
 			85,
 			110,
 			111,
-			120,
 			121,
-			136,
-			139,
-			141,
+			122,
+			137,
+			140,
 			142,
 			143,
 			144,
 			145,
-			147,
+			146,
 			148,
-			167,
-			169,
-			171,
+			149,
+			168,
+			170,
+			172,
 			"Expression",
 			-23,
 			31,
@@ -4077,23 +4247,23 @@ const parser = LRParser.deserialize({
 			41,
 			43,
 			45,
-			173,
-			175,
-			177,
+			174,
+			176,
 			178,
-			180,
+			179,
 			181,
 			182,
-			184,
+			183,
 			185,
 			186,
-			188,
+			187,
 			189,
 			190,
-			201,
-			203,
-			205,
+			191,
+			202,
+			204,
 			206,
+			207,
 			"Type",
 			-3,
 			88,
@@ -4113,14 +4283,14 @@ const parser = LRParser.deserialize({
 			"{",
 			73,
 			"(",
-			160,
+			161,
 			"JSXStartCloseTag"
 		],
 		[
 			"closedBy",
 			-2,
 			24,
-			168,
+			169,
 			">",
 			40,
 			"InterpolationEnd",
@@ -4130,7 +4300,7 @@ const parser = LRParser.deserialize({
 			"}",
 			74,
 			")",
-			165,
+			166,
 			"JSXEndTag"
 		]
 	],
@@ -4139,10 +4309,10 @@ const parser = LRParser.deserialize({
 		0,
 		5,
 		6,
-		278
+		279
 	],
 	repeatNodeCount: 37,
-	tokenData: "$Fq07[R!bOX%ZXY+gYZ-yZ[+g[]%Z]^.c^p%Zpq+gqr/mrs3cst:_tuEruvJSvwLkwx! Yxy!'iyz!(sz{!)}{|!,q|}!.O}!O!,q!O!P!/Y!P!Q!9j!Q!R#:O!R![#<_![!]#I_!]!^#Jk!^!_#Ku!_!`$![!`!a$$v!a!b$*T!b!c$,r!c!}Er!}#O$-|#O#P$/W#P#Q$4o#Q#R$5y#R#SEr#S#T$7W#T#o$8b#o#p$<r#p#q$=h#q#r$>x#r#s$@U#s$f%Z$f$g+g$g#BYEr#BY#BZ$A`#BZ$ISEr$IS$I_$A`$I_$I|Er$I|$I}$Dk$I}$JO$Dk$JO$JTEr$JT$JU$A`$JU$KVEr$KV$KW$A`$KW&FUEr&FU&FV$A`&FV;'SEr;'S;=`I|<%l?HTEr?HT?HU$A`?HUOEr(n%d_$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z&j&hT$i&jO!^&c!_#o&c#p;'S&c;'S;=`&w<%lO&c&j&zP;=`<%l&c'|'U]$i&j(Z!bOY&}YZ&cZw&}wx&cx!^&}!^!_'}!_#O&}#O#P&c#P#o&}#o#p'}#p;'S&};'S;=`(l<%lO&}!b(SU(Z!bOY'}Zw'}x#O'}#P;'S'};'S;=`(f<%lO'}!b(iP;=`<%l'}'|(oP;=`<%l&}'[(y]$i&j(WpOY(rYZ&cZr(rrs&cs!^(r!^!_)r!_#O(r#O#P&c#P#o(r#o#p)r#p;'S(r;'S;=`*a<%lO(rp)wU(WpOY)rZr)rs#O)r#P;'S)r;'S;=`*Z<%lO)rp*^P;=`<%l)r'[*dP;=`<%l(r#S*nX(Wp(Z!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g#S+^P;=`<%l*g(n+dP;=`<%l%Z07[+rq$i&j(Wp(Z!b'|0/lOX%ZXY+gYZ&cZ[+g[p%Zpq+gqr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p$f%Z$f$g+g$g#BY%Z#BY#BZ+g#BZ$IS%Z$IS$I_+g$I_$JT%Z$JT$JU+g$JU$KV%Z$KV$KW+g$KW&FU%Z&FU&FV+g&FV;'S%Z;'S;=`+a<%l?HT%Z?HT?HU+g?HUO%Z07[.ST(X#S$i&j'}0/lO!^&c!_#o&c#p;'S&c;'S;=`&w<%lO&c07[.n_$i&j(Wp(Z!b'}0/lOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z)3p/x`$i&j!p),Q(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`0z!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW1V`#v(Ch$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`2X!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW2d_#v(Ch$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'At3l_(V':f$i&j(Z!bOY4kYZ5qZr4krs7nsw4kwx5qx!^4k!^!_8p!_#O4k#O#P5q#P#o4k#o#p8p#p;'S4k;'S;=`:X<%lO4k(^4r_$i&j(Z!bOY4kYZ5qZr4krs7nsw4kwx5qx!^4k!^!_8p!_#O4k#O#P5q#P#o4k#o#p8p#p;'S4k;'S;=`:X<%lO4k&z5vX$i&jOr5qrs6cs!^5q!^!_6y!_#o5q#o#p6y#p;'S5q;'S;=`7h<%lO5q&z6jT$d`$i&jO!^&c!_#o&c#p;'S&c;'S;=`&w<%lO&c`6|TOr6yrs7]s;'S6y;'S;=`7b<%lO6y`7bO$d``7eP;=`<%l6y&z7kP;=`<%l5q(^7w]$d`$i&j(Z!bOY&}YZ&cZw&}wx&cx!^&}!^!_'}!_#O&}#O#P&c#P#o&}#o#p'}#p;'S&};'S;=`(l<%lO&}!r8uZ(Z!bOY8pYZ6yZr8prs9hsw8pwx6yx#O8p#O#P6y#P;'S8p;'S;=`:R<%lO8p!r9oU$d`(Z!bOY'}Zw'}x#O'}#P;'S'};'S;=`(f<%lO'}!r:UP;=`<%l8p(^:[P;=`<%l4k%9[:hh$i&j(Wp(Z!bOY%ZYZ&cZq%Zqr<Srs&}st%ZtuCruw%Zwx(rx!^%Z!^!_*g!_!c%Z!c!}Cr!}#O%Z#O#P&c#P#R%Z#R#SCr#S#T%Z#T#oCr#o#p*g#p$g%Z$g;'SCr;'S;=`El<%lOCr(r<__WS$i&j(Wp(Z!bOY<SYZ&cZr<Srs=^sw<Swx@nx!^<S!^!_Bm!_#O<S#O#P>`#P#o<S#o#pBm#p;'S<S;'S;=`Cl<%lO<S(Q=g]WS$i&j(Z!bOY=^YZ&cZw=^wx>`x!^=^!^!_?q!_#O=^#O#P>`#P#o=^#o#p?q#p;'S=^;'S;=`@h<%lO=^&n>gXWS$i&jOY>`YZ&cZ!^>`!^!_?S!_#o>`#o#p?S#p;'S>`;'S;=`?k<%lO>`S?XSWSOY?SZ;'S?S;'S;=`?e<%lO?SS?hP;=`<%l?S&n?nP;=`<%l>`!f?xWWS(Z!bOY?qZw?qwx?Sx#O?q#O#P?S#P;'S?q;'S;=`@b<%lO?q!f@eP;=`<%l?q(Q@kP;=`<%l=^'`@w]WS$i&j(WpOY@nYZ&cZr@nrs>`s!^@n!^!_Ap!_#O@n#O#P>`#P#o@n#o#pAp#p;'S@n;'S;=`Bg<%lO@ntAwWWS(WpOYApZrAprs?Ss#OAp#O#P?S#P;'SAp;'S;=`Ba<%lOAptBdP;=`<%lAp'`BjP;=`<%l@n#WBvYWS(Wp(Z!bOYBmZrBmrs?qswBmwxApx#OBm#O#P?S#P;'SBm;'S;=`Cf<%lOBm#WCiP;=`<%lBm(rCoP;=`<%l<S%9[C}i$i&j(o%1l(Wp(Z!bOY%ZYZ&cZr%Zrs&}st%ZtuCruw%Zwx(rx!Q%Z!Q![Cr![!^%Z!^!_*g!_!c%Z!c!}Cr!}#O%Z#O#P&c#P#R%Z#R#SCr#S#T%Z#T#oCr#o#p*g#p$g%Z$g;'SCr;'S;=`El<%lOCr%9[EoP;=`<%lCr07[FRk$i&j(Wp(Z!b$]#t(T,2j(e$I[OY%ZYZ&cZr%Zrs&}st%ZtuEruw%Zwx(rx}%Z}!OGv!O!Q%Z!Q![Er![!^%Z!^!_*g!_!c%Z!c!}Er!}#O%Z#O#P&c#P#R%Z#R#SEr#S#T%Z#T#oEr#o#p*g#p$g%Z$g;'SEr;'S;=`I|<%lOEr+dHRk$i&j(Wp(Z!b$]#tOY%ZYZ&cZr%Zrs&}st%ZtuGvuw%Zwx(rx}%Z}!OGv!O!Q%Z!Q![Gv![!^%Z!^!_*g!_!c%Z!c!}Gv!}#O%Z#O#P&c#P#R%Z#R#SGv#S#T%Z#T#oGv#o#p*g#p$g%Z$g;'SGv;'S;=`Iv<%lOGv+dIyP;=`<%lGv07[JPP;=`<%lEr(KWJ_`$i&j(Wp(Z!b#p(ChOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KWKl_$i&j$Q(Ch(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z,#xLva(z+JY$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sv%ZvwM{wx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KWNW`$i&j#z(Ch(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'At! c_(Y';W$i&j(WpOY!!bYZ!#hZr!!brs!#hsw!!bwx!$xx!^!!b!^!_!%z!_#O!!b#O#P!#h#P#o!!b#o#p!%z#p;'S!!b;'S;=`!'c<%lO!!b'l!!i_$i&j(WpOY!!bYZ!#hZr!!brs!#hsw!!bwx!$xx!^!!b!^!_!%z!_#O!!b#O#P!#h#P#o!!b#o#p!%z#p;'S!!b;'S;=`!'c<%lO!!b&z!#mX$i&jOw!#hwx6cx!^!#h!^!_!$Y!_#o!#h#o#p!$Y#p;'S!#h;'S;=`!$r<%lO!#h`!$]TOw!$Ywx7]x;'S!$Y;'S;=`!$l<%lO!$Y`!$oP;=`<%l!$Y&z!$uP;=`<%l!#h'l!%R]$d`$i&j(WpOY(rYZ&cZr(rrs&cs!^(r!^!_)r!_#O(r#O#P&c#P#o(r#o#p)r#p;'S(r;'S;=`*a<%lO(r!Q!&PZ(WpOY!%zYZ!$YZr!%zrs!$Ysw!%zwx!&rx#O!%z#O#P!$Y#P;'S!%z;'S;=`!']<%lO!%z!Q!&yU$d`(WpOY)rZr)rs#O)r#P;'S)r;'S;=`*Z<%lO)r!Q!'`P;=`<%l!%z'l!'fP;=`<%l!!b/5|!'t_!l/.^$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z#&U!)O_!k!Lf$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z-!n!*[b$i&j(Wp(Z!b(U%&f#q(ChOY%ZYZ&cZr%Zrs&}sw%Zwx(rxz%Zz{!+d{!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW!+o`$i&j(Wp(Z!b#n(ChOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z+;x!,|`$i&j(Wp(Z!br+4YOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z,$U!.Z_!]+Jf$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z07[!/ec$i&j(Wp(Z!b!Q.2^OY%ZYZ&cZr%Zrs&}sw%Zwx(rx!O%Z!O!P!0p!P!Q%Z!Q![!3Y![!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z#%|!0ya$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!O%Z!O!P!2O!P!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z#%|!2Z_![!L^$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad!3eg$i&j(Wp(Z!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![!3Y![!^%Z!^!_*g!_!g%Z!g!h!4|!h#O%Z#O#P&c#P#R%Z#R#S!3Y#S#X%Z#X#Y!4|#Y#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad!5Vg$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx{%Z{|!6n|}%Z}!O!6n!O!Q%Z!Q![!8S![!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S!8S#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad!6wc$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![!8S![!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S!8S#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad!8_c$i&j(Wp(Z!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![!8S![!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S!8S#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z07[!9uf$i&j(Wp(Z!b#o(ChOY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcxz!;Zz{#-}{!P!;Z!P!Q#/d!Q!^!;Z!^!_#(i!_!`#7S!`!a#8i!a!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;Z?O!;fb$i&j(Wp(Z!b!X7`OY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcx!P!;Z!P!Q#&`!Q!^!;Z!^!_#(i!_!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;Z>^!<w`$i&j(Z!b!X7`OY!<nYZ&cZw!<nwx!=yx!P!<n!P!Q!Eq!Q!^!<n!^!_!Gr!_!}!<n!}#O!KS#O#P!Dy#P#o!<n#o#p!Gr#p;'S!<n;'S;=`!L]<%lO!<n<z!>Q^$i&j!X7`OY!=yYZ&cZ!P!=y!P!Q!>|!Q!^!=y!^!_!@c!_!}!=y!}#O!CW#O#P!Dy#P#o!=y#o#p!@c#p;'S!=y;'S;=`!Ek<%lO!=y<z!?Td$i&j!X7`O!^&c!_#W&c#W#X!>|#X#Z&c#Z#[!>|#[#]&c#]#^!>|#^#a&c#a#b!>|#b#g&c#g#h!>|#h#i&c#i#j!>|#j#k!>|#k#m&c#m#n!>|#n#o&c#p;'S&c;'S;=`&w<%lO&c7`!@hX!X7`OY!@cZ!P!@c!P!Q!AT!Q!}!@c!}#O!Ar#O#P!Bq#P;'S!@c;'S;=`!CQ<%lO!@c7`!AYW!X7`#W#X!AT#Z#[!AT#]#^!AT#a#b!AT#g#h!AT#i#j!AT#j#k!AT#m#n!AT7`!AuVOY!ArZ#O!Ar#O#P!B[#P#Q!@c#Q;'S!Ar;'S;=`!Bk<%lO!Ar7`!B_SOY!ArZ;'S!Ar;'S;=`!Bk<%lO!Ar7`!BnP;=`<%l!Ar7`!BtSOY!@cZ;'S!@c;'S;=`!CQ<%lO!@c7`!CTP;=`<%l!@c<z!C][$i&jOY!CWYZ&cZ!^!CW!^!_!Ar!_#O!CW#O#P!DR#P#Q!=y#Q#o!CW#o#p!Ar#p;'S!CW;'S;=`!Ds<%lO!CW<z!DWX$i&jOY!CWYZ&cZ!^!CW!^!_!Ar!_#o!CW#o#p!Ar#p;'S!CW;'S;=`!Ds<%lO!CW<z!DvP;=`<%l!CW<z!EOX$i&jOY!=yYZ&cZ!^!=y!^!_!@c!_#o!=y#o#p!@c#p;'S!=y;'S;=`!Ek<%lO!=y<z!EnP;=`<%l!=y>^!Ezl$i&j(Z!b!X7`OY&}YZ&cZw&}wx&cx!^&}!^!_'}!_#O&}#O#P&c#P#W&}#W#X!Eq#X#Z&}#Z#[!Eq#[#]&}#]#^!Eq#^#a&}#a#b!Eq#b#g&}#g#h!Eq#h#i&}#i#j!Eq#j#k!Eq#k#m&}#m#n!Eq#n#o&}#o#p'}#p;'S&};'S;=`(l<%lO&}8r!GyZ(Z!b!X7`OY!GrZw!Grwx!@cx!P!Gr!P!Q!Hl!Q!}!Gr!}#O!JU#O#P!Bq#P;'S!Gr;'S;=`!J|<%lO!Gr8r!Hse(Z!b!X7`OY'}Zw'}x#O'}#P#W'}#W#X!Hl#X#Z'}#Z#[!Hl#[#]'}#]#^!Hl#^#a'}#a#b!Hl#b#g'}#g#h!Hl#h#i'}#i#j!Hl#j#k!Hl#k#m'}#m#n!Hl#n;'S'};'S;=`(f<%lO'}8r!JZX(Z!bOY!JUZw!JUwx!Arx#O!JU#O#P!B[#P#Q!Gr#Q;'S!JU;'S;=`!Jv<%lO!JU8r!JyP;=`<%l!JU8r!KPP;=`<%l!Gr>^!KZ^$i&j(Z!bOY!KSYZ&cZw!KSwx!CWx!^!KS!^!_!JU!_#O!KS#O#P!DR#P#Q!<n#Q#o!KS#o#p!JU#p;'S!KS;'S;=`!LV<%lO!KS>^!LYP;=`<%l!KS>^!L`P;=`<%l!<n=l!Ll`$i&j(Wp!X7`OY!LcYZ&cZr!Lcrs!=ys!P!Lc!P!Q!Mn!Q!^!Lc!^!_# o!_!}!Lc!}#O#%P#O#P!Dy#P#o!Lc#o#p# o#p;'S!Lc;'S;=`#&Y<%lO!Lc=l!Mwl$i&j(Wp!X7`OY(rYZ&cZr(rrs&cs!^(r!^!_)r!_#O(r#O#P&c#P#W(r#W#X!Mn#X#Z(r#Z#[!Mn#[#](r#]#^!Mn#^#a(r#a#b!Mn#b#g(r#g#h!Mn#h#i(r#i#j!Mn#j#k!Mn#k#m(r#m#n!Mn#n#o(r#o#p)r#p;'S(r;'S;=`*a<%lO(r8Q# vZ(Wp!X7`OY# oZr# ors!@cs!P# o!P!Q#!i!Q!}# o!}#O#$R#O#P!Bq#P;'S# o;'S;=`#$y<%lO# o8Q#!pe(Wp!X7`OY)rZr)rs#O)r#P#W)r#W#X#!i#X#Z)r#Z#[#!i#[#])r#]#^#!i#^#a)r#a#b#!i#b#g)r#g#h#!i#h#i)r#i#j#!i#j#k#!i#k#m)r#m#n#!i#n;'S)r;'S;=`*Z<%lO)r8Q#$WX(WpOY#$RZr#$Rrs!Ars#O#$R#O#P!B[#P#Q# o#Q;'S#$R;'S;=`#$s<%lO#$R8Q#$vP;=`<%l#$R8Q#$|P;=`<%l# o=l#%W^$i&j(WpOY#%PYZ&cZr#%Prs!CWs!^#%P!^!_#$R!_#O#%P#O#P!DR#P#Q!Lc#Q#o#%P#o#p#$R#p;'S#%P;'S;=`#&S<%lO#%P=l#&VP;=`<%l#%P=l#&]P;=`<%l!Lc?O#&kn$i&j(Wp(Z!b!X7`OY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#W%Z#W#X#&`#X#Z%Z#Z#[#&`#[#]%Z#]#^#&`#^#a%Z#a#b#&`#b#g%Z#g#h#&`#h#i%Z#i#j#&`#j#k#&`#k#m%Z#m#n#&`#n#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z9d#(r](Wp(Z!b!X7`OY#(iZr#(irs!Grsw#(iwx# ox!P#(i!P!Q#)k!Q!}#(i!}#O#+`#O#P!Bq#P;'S#(i;'S;=`#,`<%lO#(i9d#)th(Wp(Z!b!X7`OY*gZr*grs'}sw*gwx)rx#O*g#P#W*g#W#X#)k#X#Z*g#Z#[#)k#[#]*g#]#^#)k#^#a*g#a#b#)k#b#g*g#g#h#)k#h#i*g#i#j#)k#j#k#)k#k#m*g#m#n#)k#n;'S*g;'S;=`+Z<%lO*g9d#+gZ(Wp(Z!bOY#+`Zr#+`rs!JUsw#+`wx#$Rx#O#+`#O#P!B[#P#Q#(i#Q;'S#+`;'S;=`#,Y<%lO#+`9d#,]P;=`<%l#+`9d#,cP;=`<%l#(i?O#,o`$i&j(Wp(Z!bOY#,fYZ&cZr#,frs!KSsw#,fwx#%Px!^#,f!^!_#+`!_#O#,f#O#P!DR#P#Q!;Z#Q#o#,f#o#p#+`#p;'S#,f;'S;=`#-q<%lO#,f?O#-tP;=`<%l#,f?O#-zP;=`<%l!;Z07[#.[b$i&j(Wp(Z!b(O0/l!X7`OY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcx!P!;Z!P!Q#&`!Q!^!;Z!^!_#(i!_!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;Z07[#/o_$i&j(Wp(Z!bT0/lOY#/dYZ&cZr#/drs#0nsw#/dwx#4Ox!^#/d!^!_#5}!_#O#/d#O#P#1p#P#o#/d#o#p#5}#p;'S#/d;'S;=`#6|<%lO#/d06j#0w]$i&j(Z!bT0/lOY#0nYZ&cZw#0nwx#1px!^#0n!^!_#3R!_#O#0n#O#P#1p#P#o#0n#o#p#3R#p;'S#0n;'S;=`#3x<%lO#0n05W#1wX$i&jT0/lOY#1pYZ&cZ!^#1p!^!_#2d!_#o#1p#o#p#2d#p;'S#1p;'S;=`#2{<%lO#1p0/l#2iST0/lOY#2dZ;'S#2d;'S;=`#2u<%lO#2d0/l#2xP;=`<%l#2d05W#3OP;=`<%l#1p01O#3YW(Z!bT0/lOY#3RZw#3Rwx#2dx#O#3R#O#P#2d#P;'S#3R;'S;=`#3r<%lO#3R01O#3uP;=`<%l#3R06j#3{P;=`<%l#0n05x#4X]$i&j(WpT0/lOY#4OYZ&cZr#4Ors#1ps!^#4O!^!_#5Q!_#O#4O#O#P#1p#P#o#4O#o#p#5Q#p;'S#4O;'S;=`#5w<%lO#4O00^#5XW(WpT0/lOY#5QZr#5Qrs#2ds#O#5Q#O#P#2d#P;'S#5Q;'S;=`#5q<%lO#5Q00^#5tP;=`<%l#5Q05x#5zP;=`<%l#4O01p#6WY(Wp(Z!bT0/lOY#5}Zr#5}rs#3Rsw#5}wx#5Qx#O#5}#O#P#2d#P;'S#5};'S;=`#6v<%lO#5}01p#6yP;=`<%l#5}07[#7PP;=`<%l#/d)3h#7ab$i&j$Q(Ch(Wp(Z!b!X7`OY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcx!P!;Z!P!Q#&`!Q!^!;Z!^!_#(i!_!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;ZAt#8vb$Z#t$i&j(Wp(Z!b!X7`OY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcx!P!;Z!P!Q#&`!Q!^!;Z!^!_#(i!_!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;Z'Ad#:Zp$i&j(Wp(Z!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!O%Z!O!P!3Y!P!Q%Z!Q![#<_![!^%Z!^!_*g!_!g%Z!g!h!4|!h#O%Z#O#P&c#P#R%Z#R#S#<_#S#U%Z#U#V#?i#V#X%Z#X#Y!4|#Y#b%Z#b#c#>_#c#d#Bq#d#l%Z#l#m#Es#m#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#<jk$i&j(Wp(Z!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!O%Z!O!P!3Y!P!Q%Z!Q![#<_![!^%Z!^!_*g!_!g%Z!g!h!4|!h#O%Z#O#P&c#P#R%Z#R#S#<_#S#X%Z#X#Y!4|#Y#b%Z#b#c#>_#c#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#>j_$i&j(Wp(Z!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#?rd$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q!R#AQ!R!S#AQ!S!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S#AQ#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#A]f$i&j(Wp(Z!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q!R#AQ!R!S#AQ!S!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S#AQ#S#b%Z#b#c#>_#c#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#Bzc$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q!Y#DV!Y!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S#DV#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#Dbe$i&j(Wp(Z!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q!Y#DV!Y!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S#DV#S#b%Z#b#c#>_#c#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#E|g$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![#Ge![!^%Z!^!_*g!_!c%Z!c!i#Ge!i#O%Z#O#P&c#P#R%Z#R#S#Ge#S#T%Z#T#Z#Ge#Z#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#Gpi$i&j(Wp(Z!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![#Ge![!^%Z!^!_*g!_!c%Z!c!i#Ge!i#O%Z#O#P&c#P#R%Z#R#S#Ge#S#T%Z#T#Z#Ge#Z#b%Z#b#c#>_#c#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z*)x#Il_!g$b$i&j$O)Lv(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z)[#Jv_al$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z04f#LS^h#)`#R-<U(Wp(Z!b$n7`OY*gZr*grs'}sw*gwx)rx!P*g!P!Q#MO!Q!^*g!^!_#Mt!_!`$ f!`#O*g#P;'S*g;'S;=`+Z<%lO*g(n#MXX$k&j(Wp(Z!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g(El#M}Z#r(Ch(Wp(Z!bOY*gZr*grs'}sw*gwx)rx!_*g!_!`#Np!`#O*g#P;'S*g;'S;=`+Z<%lO*g(El#NyX$Q(Ch(Wp(Z!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g(El$ oX#s(Ch(Wp(Z!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g*)x$!ga#`*!Y$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`0z!`!a$#l!a#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(K[$#w_#k(Cl$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z*)x$%Vag!*r#s(Ch$f#|$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`$&[!`!a$'f!a#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$&g_#s(Ch$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$'qa#r(Ch$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`!a$(v!a#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$)R`#r(Ch$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(Kd$*`a(r(Ct$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!a%Z!a!b$+e!b#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$+p`$i&j#{(Ch(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z%#`$,}_!|$Ip$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z04f$.X_!S0,v$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(n$/]Z$i&jO!^$0O!^!_$0f!_#i$0O#i#j$0k#j#l$0O#l#m$2^#m#o$0O#o#p$0f#p;'S$0O;'S;=`$4i<%lO$0O(n$0VT_#S$i&jO!^&c!_#o&c#p;'S&c;'S;=`&w<%lO&c#S$0kO_#S(n$0p[$i&jO!Q&c!Q![$1f![!^&c!_!c&c!c!i$1f!i#T&c#T#Z$1f#Z#o&c#o#p$3|#p;'S&c;'S;=`&w<%lO&c(n$1kZ$i&jO!Q&c!Q![$2^![!^&c!_!c&c!c!i$2^!i#T&c#T#Z$2^#Z#o&c#p;'S&c;'S;=`&w<%lO&c(n$2cZ$i&jO!Q&c!Q![$3U![!^&c!_!c&c!c!i$3U!i#T&c#T#Z$3U#Z#o&c#p;'S&c;'S;=`&w<%lO&c(n$3ZZ$i&jO!Q&c!Q![$0O![!^&c!_!c&c!c!i$0O!i#T&c#T#Z$0O#Z#o&c#p;'S&c;'S;=`&w<%lO&c#S$4PR!Q![$4Y!c!i$4Y#T#Z$4Y#S$4]S!Q![$4Y!c!i$4Y#T#Z$4Y#q#r$0f(n$4lP;=`<%l$0O#1[$4z_!Y#)l$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$6U`#x(Ch$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z+;p$7c_$i&j(Wp(Z!b(a+4QOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z07[$8qk$i&j(Wp(Z!b(T,2j$_#t(e$I[OY%ZYZ&cZr%Zrs&}st%Ztu$8buw%Zwx(rx}%Z}!O$:f!O!Q%Z!Q![$8b![!^%Z!^!_*g!_!c%Z!c!}$8b!}#O%Z#O#P&c#P#R%Z#R#S$8b#S#T%Z#T#o$8b#o#p*g#p$g%Z$g;'S$8b;'S;=`$<l<%lO$8b+d$:qk$i&j(Wp(Z!b$_#tOY%ZYZ&cZr%Zrs&}st%Ztu$:fuw%Zwx(rx}%Z}!O$:f!O!Q%Z!Q![$:f![!^%Z!^!_*g!_!c%Z!c!}$:f!}#O%Z#O#P&c#P#R%Z#R#S$:f#S#T%Z#T#o$:f#o#p*g#p$g%Z$g;'S$:f;'S;=`$<f<%lO$:f+d$<iP;=`<%l$:f07[$<oP;=`<%l$8b#Jf$<{X!_#Hb(Wp(Z!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g,#x$=sa(y+JY$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p#q$+e#q;'S%Z;'S;=`+a<%lO%Z)>v$?V_!^(CdvBr$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z?O$@a_!q7`$i&j(Wp(Z!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z07[$Aq|$i&j(Wp(Z!b'|0/l$]#t(T,2j(e$I[OX%ZXY+gYZ&cZ[+g[p%Zpq+gqr%Zrs&}st%ZtuEruw%Zwx(rx}%Z}!OGv!O!Q%Z!Q![Er![!^%Z!^!_*g!_!c%Z!c!}Er!}#O%Z#O#P&c#P#R%Z#R#SEr#S#T%Z#T#oEr#o#p*g#p$f%Z$f$g+g$g#BYEr#BY#BZ$A`#BZ$ISEr$IS$I_$A`$I_$JTEr$JT$JU$A`$JU$KVEr$KV$KW$A`$KW&FUEr&FU&FV$A`&FV;'SEr;'S;=`I|<%l?HTEr?HT?HU$A`?HUOEr07[$D|k$i&j(Wp(Z!b'}0/l$]#t(T,2j(e$I[OY%ZYZ&cZr%Zrs&}st%ZtuEruw%Zwx(rx}%Z}!OGv!O!Q%Z!Q![Er![!^%Z!^!_*g!_!c%Z!c!}Er!}#O%Z#O#P&c#P#R%Z#R#SEr#S#T%Z#T#oEr#o#p*g#p$g%Z$g;'SEr;'S;=`I|<%lOEr",
+	tokenData: "$Fq07[R!bOX%ZXY+gYZ-yZ[+g[]%Z]^.c^p%Zpq+gqr/mrs3cst:_tuEruvJSvwLkwx! Yxy!'iyz!(sz{!)}{|!,q|}!.O}!O!,q!O!P!/Y!P!Q!9j!Q!R#:O!R![#<_![!]#I_!]!^#Jk!^!_#Ku!_!`$![!`!a$$v!a!b$*T!b!c$,r!c!}Er!}#O$-|#O#P$/W#P#Q$4o#Q#R$5y#R#SEr#S#T$7W#T#o$8b#o#p$<r#p#q$=h#q#r$>x#r#s$@U#s$f%Z$f$g+g$g#BYEr#BY#BZ$A`#BZ$ISEr$IS$I_$A`$I_$I|Er$I|$I}$Dk$I}$JO$Dk$JO$JTEr$JT$JU$A`$JU$KVEr$KV$KW$A`$KW&FUEr&FU&FV$A`&FV;'SEr;'S;=`I|<%l?HTEr?HT?HU$A`?HUOEr(n%d_$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z&j&hT$j&jO!^&c!_#o&c#p;'S&c;'S;=`&w<%lO&c&j&zP;=`<%l&c'|'U]$j&j([!bOY&}YZ&cZw&}wx&cx!^&}!^!_'}!_#O&}#O#P&c#P#o&}#o#p'}#p;'S&};'S;=`(l<%lO&}!b(SU([!bOY'}Zw'}x#O'}#P;'S'};'S;=`(f<%lO'}!b(iP;=`<%l'}'|(oP;=`<%l&}'[(y]$j&j(XpOY(rYZ&cZr(rrs&cs!^(r!^!_)r!_#O(r#O#P&c#P#o(r#o#p)r#p;'S(r;'S;=`*a<%lO(rp)wU(XpOY)rZr)rs#O)r#P;'S)r;'S;=`*Z<%lO)rp*^P;=`<%l)r'[*dP;=`<%l(r#S*nX(Xp([!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g#S+^P;=`<%l*g(n+dP;=`<%l%Z07[+rq$j&j(Xp([!b'}0/lOX%ZXY+gYZ&cZ[+g[p%Zpq+gqr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p$f%Z$f$g+g$g#BY%Z#BY#BZ+g#BZ$IS%Z$IS$I_+g$I_$JT%Z$JT$JU+g$JU$KV%Z$KV$KW+g$KW&FU%Z&FU&FV+g&FV;'S%Z;'S;=`+a<%l?HT%Z?HT?HU+g?HUO%Z07[.ST(Y#S$j&j(O0/lO!^&c!_#o&c#p;'S&c;'S;=`&w<%lO&c07[.n_$j&j(Xp([!b(O0/lOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z)3p/x`$j&j!p),Q(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`0z!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW1V`#w(Ch$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`2X!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW2d_#w(Ch$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'At3l_(W':f$j&j([!bOY4kYZ5qZr4krs7nsw4kwx5qx!^4k!^!_8p!_#O4k#O#P5q#P#o4k#o#p8p#p;'S4k;'S;=`:X<%lO4k(^4r_$j&j([!bOY4kYZ5qZr4krs7nsw4kwx5qx!^4k!^!_8p!_#O4k#O#P5q#P#o4k#o#p8p#p;'S4k;'S;=`:X<%lO4k&z5vX$j&jOr5qrs6cs!^5q!^!_6y!_#o5q#o#p6y#p;'S5q;'S;=`7h<%lO5q&z6jT$e`$j&jO!^&c!_#o&c#p;'S&c;'S;=`&w<%lO&c`6|TOr6yrs7]s;'S6y;'S;=`7b<%lO6y`7bO$e``7eP;=`<%l6y&z7kP;=`<%l5q(^7w]$e`$j&j([!bOY&}YZ&cZw&}wx&cx!^&}!^!_'}!_#O&}#O#P&c#P#o&}#o#p'}#p;'S&};'S;=`(l<%lO&}!r8uZ([!bOY8pYZ6yZr8prs9hsw8pwx6yx#O8p#O#P6y#P;'S8p;'S;=`:R<%lO8p!r9oU$e`([!bOY'}Zw'}x#O'}#P;'S'};'S;=`(f<%lO'}!r:UP;=`<%l8p(^:[P;=`<%l4k%9[:hh$j&j(Xp([!bOY%ZYZ&cZq%Zqr<Srs&}st%ZtuCruw%Zwx(rx!^%Z!^!_*g!_!c%Z!c!}Cr!}#O%Z#O#P&c#P#R%Z#R#SCr#S#T%Z#T#oCr#o#p*g#p$g%Z$g;'SCr;'S;=`El<%lOCr(r<__WS$j&j(Xp([!bOY<SYZ&cZr<Srs=^sw<Swx@nx!^<S!^!_Bm!_#O<S#O#P>`#P#o<S#o#pBm#p;'S<S;'S;=`Cl<%lO<S(Q=g]WS$j&j([!bOY=^YZ&cZw=^wx>`x!^=^!^!_?q!_#O=^#O#P>`#P#o=^#o#p?q#p;'S=^;'S;=`@h<%lO=^&n>gXWS$j&jOY>`YZ&cZ!^>`!^!_?S!_#o>`#o#p?S#p;'S>`;'S;=`?k<%lO>`S?XSWSOY?SZ;'S?S;'S;=`?e<%lO?SS?hP;=`<%l?S&n?nP;=`<%l>`!f?xWWS([!bOY?qZw?qwx?Sx#O?q#O#P?S#P;'S?q;'S;=`@b<%lO?q!f@eP;=`<%l?q(Q@kP;=`<%l=^'`@w]WS$j&j(XpOY@nYZ&cZr@nrs>`s!^@n!^!_Ap!_#O@n#O#P>`#P#o@n#o#pAp#p;'S@n;'S;=`Bg<%lO@ntAwWWS(XpOYApZrAprs?Ss#OAp#O#P?S#P;'SAp;'S;=`Ba<%lOAptBdP;=`<%lAp'`BjP;=`<%l@n#WBvYWS(Xp([!bOYBmZrBmrs?qswBmwxApx#OBm#O#P?S#P;'SBm;'S;=`Cf<%lOBm#WCiP;=`<%lBm(rCoP;=`<%l<S%9[C}i$j&j(p%1l(Xp([!bOY%ZYZ&cZr%Zrs&}st%ZtuCruw%Zwx(rx!Q%Z!Q![Cr![!^%Z!^!_*g!_!c%Z!c!}Cr!}#O%Z#O#P&c#P#R%Z#R#SCr#S#T%Z#T#oCr#o#p*g#p$g%Z$g;'SCr;'S;=`El<%lOCr%9[EoP;=`<%lCr07[FRk$j&j(Xp([!b$^#t(U,2j(f$I[OY%ZYZ&cZr%Zrs&}st%ZtuEruw%Zwx(rx}%Z}!OGv!O!Q%Z!Q![Er![!^%Z!^!_*g!_!c%Z!c!}Er!}#O%Z#O#P&c#P#R%Z#R#SEr#S#T%Z#T#oEr#o#p*g#p$g%Z$g;'SEr;'S;=`I|<%lOEr+dHRk$j&j(Xp([!b$^#tOY%ZYZ&cZr%Zrs&}st%ZtuGvuw%Zwx(rx}%Z}!OGv!O!Q%Z!Q![Gv![!^%Z!^!_*g!_!c%Z!c!}Gv!}#O%Z#O#P&c#P#R%Z#R#SGv#S#T%Z#T#oGv#o#p*g#p$g%Z$g;'SGv;'S;=`Iv<%lOGv+dIyP;=`<%lGv07[JPP;=`<%lEr(KWJ_`$j&j(Xp([!b#q(ChOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KWKl_$j&j$R(Ch(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z,#xLva(|+JY$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sv%ZvwM{wx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KWNW`$j&j#{(Ch(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'At! c_(Z';W$j&j(XpOY!!bYZ!#hZr!!brs!#hsw!!bwx!$xx!^!!b!^!_!%z!_#O!!b#O#P!#h#P#o!!b#o#p!%z#p;'S!!b;'S;=`!'c<%lO!!b'l!!i_$j&j(XpOY!!bYZ!#hZr!!brs!#hsw!!bwx!$xx!^!!b!^!_!%z!_#O!!b#O#P!#h#P#o!!b#o#p!%z#p;'S!!b;'S;=`!'c<%lO!!b&z!#mX$j&jOw!#hwx6cx!^!#h!^!_!$Y!_#o!#h#o#p!$Y#p;'S!#h;'S;=`!$r<%lO!#h`!$]TOw!$Ywx7]x;'S!$Y;'S;=`!$l<%lO!$Y`!$oP;=`<%l!$Y&z!$uP;=`<%l!#h'l!%R]$e`$j&j(XpOY(rYZ&cZr(rrs&cs!^(r!^!_)r!_#O(r#O#P&c#P#o(r#o#p)r#p;'S(r;'S;=`*a<%lO(r!Q!&PZ(XpOY!%zYZ!$YZr!%zrs!$Ysw!%zwx!&rx#O!%z#O#P!$Y#P;'S!%z;'S;=`!']<%lO!%z!Q!&yU$e`(XpOY)rZr)rs#O)r#P;'S)r;'S;=`*Z<%lO)r!Q!'`P;=`<%l!%z'l!'fP;=`<%l!!b/5|!'t_!l/.^$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z#&U!)O_!k!Lf$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z-!n!*[b$j&j(Xp([!b(V%&f#r(ChOY%ZYZ&cZr%Zrs&}sw%Zwx(rxz%Zz{!+d{!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW!+o`$j&j(Xp([!b#o(ChOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z+;x!,|`$j&j(Xp([!br+4YOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z,$U!.Z_!]+Jf$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z07[!/ec$j&j(Xp([!b!Q.2^OY%ZYZ&cZr%Zrs&}sw%Zwx(rx!O%Z!O!P!0p!P!Q%Z!Q![!3Y![!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z#%|!0ya$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!O%Z!O!P!2O!P!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z#%|!2Z_![!L^$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad!3eg$j&j(Xp([!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![!3Y![!^%Z!^!_*g!_!g%Z!g!h!4|!h#O%Z#O#P&c#P#R%Z#R#S!3Y#S#X%Z#X#Y!4|#Y#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad!5Vg$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx{%Z{|!6n|}%Z}!O!6n!O!Q%Z!Q![!8S![!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S!8S#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad!6wc$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![!8S![!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S!8S#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad!8_c$j&j(Xp([!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![!8S![!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S!8S#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z07[!9uf$j&j(Xp([!b#p(ChOY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcxz!;Zz{#-}{!P!;Z!P!Q#/d!Q!^!;Z!^!_#(i!_!`#7S!`!a#8i!a!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;Z?O!;fb$j&j(Xp([!b!X7`OY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcx!P!;Z!P!Q#&`!Q!^!;Z!^!_#(i!_!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;Z>^!<w`$j&j([!b!X7`OY!<nYZ&cZw!<nwx!=yx!P!<n!P!Q!Eq!Q!^!<n!^!_!Gr!_!}!<n!}#O!KS#O#P!Dy#P#o!<n#o#p!Gr#p;'S!<n;'S;=`!L]<%lO!<n<z!>Q^$j&j!X7`OY!=yYZ&cZ!P!=y!P!Q!>|!Q!^!=y!^!_!@c!_!}!=y!}#O!CW#O#P!Dy#P#o!=y#o#p!@c#p;'S!=y;'S;=`!Ek<%lO!=y<z!?Td$j&j!X7`O!^&c!_#W&c#W#X!>|#X#Z&c#Z#[!>|#[#]&c#]#^!>|#^#a&c#a#b!>|#b#g&c#g#h!>|#h#i&c#i#j!>|#j#k!>|#k#m&c#m#n!>|#n#o&c#p;'S&c;'S;=`&w<%lO&c7`!@hX!X7`OY!@cZ!P!@c!P!Q!AT!Q!}!@c!}#O!Ar#O#P!Bq#P;'S!@c;'S;=`!CQ<%lO!@c7`!AYW!X7`#W#X!AT#Z#[!AT#]#^!AT#a#b!AT#g#h!AT#i#j!AT#j#k!AT#m#n!AT7`!AuVOY!ArZ#O!Ar#O#P!B[#P#Q!@c#Q;'S!Ar;'S;=`!Bk<%lO!Ar7`!B_SOY!ArZ;'S!Ar;'S;=`!Bk<%lO!Ar7`!BnP;=`<%l!Ar7`!BtSOY!@cZ;'S!@c;'S;=`!CQ<%lO!@c7`!CTP;=`<%l!@c<z!C][$j&jOY!CWYZ&cZ!^!CW!^!_!Ar!_#O!CW#O#P!DR#P#Q!=y#Q#o!CW#o#p!Ar#p;'S!CW;'S;=`!Ds<%lO!CW<z!DWX$j&jOY!CWYZ&cZ!^!CW!^!_!Ar!_#o!CW#o#p!Ar#p;'S!CW;'S;=`!Ds<%lO!CW<z!DvP;=`<%l!CW<z!EOX$j&jOY!=yYZ&cZ!^!=y!^!_!@c!_#o!=y#o#p!@c#p;'S!=y;'S;=`!Ek<%lO!=y<z!EnP;=`<%l!=y>^!Ezl$j&j([!b!X7`OY&}YZ&cZw&}wx&cx!^&}!^!_'}!_#O&}#O#P&c#P#W&}#W#X!Eq#X#Z&}#Z#[!Eq#[#]&}#]#^!Eq#^#a&}#a#b!Eq#b#g&}#g#h!Eq#h#i&}#i#j!Eq#j#k!Eq#k#m&}#m#n!Eq#n#o&}#o#p'}#p;'S&};'S;=`(l<%lO&}8r!GyZ([!b!X7`OY!GrZw!Grwx!@cx!P!Gr!P!Q!Hl!Q!}!Gr!}#O!JU#O#P!Bq#P;'S!Gr;'S;=`!J|<%lO!Gr8r!Hse([!b!X7`OY'}Zw'}x#O'}#P#W'}#W#X!Hl#X#Z'}#Z#[!Hl#[#]'}#]#^!Hl#^#a'}#a#b!Hl#b#g'}#g#h!Hl#h#i'}#i#j!Hl#j#k!Hl#k#m'}#m#n!Hl#n;'S'};'S;=`(f<%lO'}8r!JZX([!bOY!JUZw!JUwx!Arx#O!JU#O#P!B[#P#Q!Gr#Q;'S!JU;'S;=`!Jv<%lO!JU8r!JyP;=`<%l!JU8r!KPP;=`<%l!Gr>^!KZ^$j&j([!bOY!KSYZ&cZw!KSwx!CWx!^!KS!^!_!JU!_#O!KS#O#P!DR#P#Q!<n#Q#o!KS#o#p!JU#p;'S!KS;'S;=`!LV<%lO!KS>^!LYP;=`<%l!KS>^!L`P;=`<%l!<n=l!Ll`$j&j(Xp!X7`OY!LcYZ&cZr!Lcrs!=ys!P!Lc!P!Q!Mn!Q!^!Lc!^!_# o!_!}!Lc!}#O#%P#O#P!Dy#P#o!Lc#o#p# o#p;'S!Lc;'S;=`#&Y<%lO!Lc=l!Mwl$j&j(Xp!X7`OY(rYZ&cZr(rrs&cs!^(r!^!_)r!_#O(r#O#P&c#P#W(r#W#X!Mn#X#Z(r#Z#[!Mn#[#](r#]#^!Mn#^#a(r#a#b!Mn#b#g(r#g#h!Mn#h#i(r#i#j!Mn#j#k!Mn#k#m(r#m#n!Mn#n#o(r#o#p)r#p;'S(r;'S;=`*a<%lO(r8Q# vZ(Xp!X7`OY# oZr# ors!@cs!P# o!P!Q#!i!Q!}# o!}#O#$R#O#P!Bq#P;'S# o;'S;=`#$y<%lO# o8Q#!pe(Xp!X7`OY)rZr)rs#O)r#P#W)r#W#X#!i#X#Z)r#Z#[#!i#[#])r#]#^#!i#^#a)r#a#b#!i#b#g)r#g#h#!i#h#i)r#i#j#!i#j#k#!i#k#m)r#m#n#!i#n;'S)r;'S;=`*Z<%lO)r8Q#$WX(XpOY#$RZr#$Rrs!Ars#O#$R#O#P!B[#P#Q# o#Q;'S#$R;'S;=`#$s<%lO#$R8Q#$vP;=`<%l#$R8Q#$|P;=`<%l# o=l#%W^$j&j(XpOY#%PYZ&cZr#%Prs!CWs!^#%P!^!_#$R!_#O#%P#O#P!DR#P#Q!Lc#Q#o#%P#o#p#$R#p;'S#%P;'S;=`#&S<%lO#%P=l#&VP;=`<%l#%P=l#&]P;=`<%l!Lc?O#&kn$j&j(Xp([!b!X7`OY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#W%Z#W#X#&`#X#Z%Z#Z#[#&`#[#]%Z#]#^#&`#^#a%Z#a#b#&`#b#g%Z#g#h#&`#h#i%Z#i#j#&`#j#k#&`#k#m%Z#m#n#&`#n#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z9d#(r](Xp([!b!X7`OY#(iZr#(irs!Grsw#(iwx# ox!P#(i!P!Q#)k!Q!}#(i!}#O#+`#O#P!Bq#P;'S#(i;'S;=`#,`<%lO#(i9d#)th(Xp([!b!X7`OY*gZr*grs'}sw*gwx)rx#O*g#P#W*g#W#X#)k#X#Z*g#Z#[#)k#[#]*g#]#^#)k#^#a*g#a#b#)k#b#g*g#g#h#)k#h#i*g#i#j#)k#j#k#)k#k#m*g#m#n#)k#n;'S*g;'S;=`+Z<%lO*g9d#+gZ(Xp([!bOY#+`Zr#+`rs!JUsw#+`wx#$Rx#O#+`#O#P!B[#P#Q#(i#Q;'S#+`;'S;=`#,Y<%lO#+`9d#,]P;=`<%l#+`9d#,cP;=`<%l#(i?O#,o`$j&j(Xp([!bOY#,fYZ&cZr#,frs!KSsw#,fwx#%Px!^#,f!^!_#+`!_#O#,f#O#P!DR#P#Q!;Z#Q#o#,f#o#p#+`#p;'S#,f;'S;=`#-q<%lO#,f?O#-tP;=`<%l#,f?O#-zP;=`<%l!;Z07[#.[b$j&j(Xp([!b(P0/l!X7`OY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcx!P!;Z!P!Q#&`!Q!^!;Z!^!_#(i!_!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;Z07[#/o_$j&j(Xp([!bT0/lOY#/dYZ&cZr#/drs#0nsw#/dwx#4Ox!^#/d!^!_#5}!_#O#/d#O#P#1p#P#o#/d#o#p#5}#p;'S#/d;'S;=`#6|<%lO#/d06j#0w]$j&j([!bT0/lOY#0nYZ&cZw#0nwx#1px!^#0n!^!_#3R!_#O#0n#O#P#1p#P#o#0n#o#p#3R#p;'S#0n;'S;=`#3x<%lO#0n05W#1wX$j&jT0/lOY#1pYZ&cZ!^#1p!^!_#2d!_#o#1p#o#p#2d#p;'S#1p;'S;=`#2{<%lO#1p0/l#2iST0/lOY#2dZ;'S#2d;'S;=`#2u<%lO#2d0/l#2xP;=`<%l#2d05W#3OP;=`<%l#1p01O#3YW([!bT0/lOY#3RZw#3Rwx#2dx#O#3R#O#P#2d#P;'S#3R;'S;=`#3r<%lO#3R01O#3uP;=`<%l#3R06j#3{P;=`<%l#0n05x#4X]$j&j(XpT0/lOY#4OYZ&cZr#4Ors#1ps!^#4O!^!_#5Q!_#O#4O#O#P#1p#P#o#4O#o#p#5Q#p;'S#4O;'S;=`#5w<%lO#4O00^#5XW(XpT0/lOY#5QZr#5Qrs#2ds#O#5Q#O#P#2d#P;'S#5Q;'S;=`#5q<%lO#5Q00^#5tP;=`<%l#5Q05x#5zP;=`<%l#4O01p#6WY(Xp([!bT0/lOY#5}Zr#5}rs#3Rsw#5}wx#5Qx#O#5}#O#P#2d#P;'S#5};'S;=`#6v<%lO#5}01p#6yP;=`<%l#5}07[#7PP;=`<%l#/d)3h#7ab$j&j$R(Ch(Xp([!b!X7`OY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcx!P!;Z!P!Q#&`!Q!^!;Z!^!_#(i!_!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;ZAt#8vb$[#t$j&j(Xp([!b!X7`OY!;ZYZ&cZr!;Zrs!<nsw!;Zwx!Lcx!P!;Z!P!Q#&`!Q!^!;Z!^!_#(i!_!}!;Z!}#O#,f#O#P!Dy#P#o!;Z#o#p#(i#p;'S!;Z;'S;=`#-w<%lO!;Z'Ad#:Zp$j&j(Xp([!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!O%Z!O!P!3Y!P!Q%Z!Q![#<_![!^%Z!^!_*g!_!g%Z!g!h!4|!h#O%Z#O#P&c#P#R%Z#R#S#<_#S#U%Z#U#V#?i#V#X%Z#X#Y!4|#Y#b%Z#b#c#>_#c#d#Bq#d#l%Z#l#m#Es#m#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#<jk$j&j(Xp([!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!O%Z!O!P!3Y!P!Q%Z!Q![#<_![!^%Z!^!_*g!_!g%Z!g!h!4|!h#O%Z#O#P&c#P#R%Z#R#S#<_#S#X%Z#X#Y!4|#Y#b%Z#b#c#>_#c#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#>j_$j&j(Xp([!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#?rd$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q!R#AQ!R!S#AQ!S!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S#AQ#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#A]f$j&j(Xp([!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q!R#AQ!R!S#AQ!S!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S#AQ#S#b%Z#b#c#>_#c#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#Bzc$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q!Y#DV!Y!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S#DV#S#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#Dbe$j&j(Xp([!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q!Y#DV!Y!^%Z!^!_*g!_#O%Z#O#P&c#P#R%Z#R#S#DV#S#b%Z#b#c#>_#c#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#E|g$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![#Ge![!^%Z!^!_*g!_!c%Z!c!i#Ge!i#O%Z#O#P&c#P#R%Z#R#S#Ge#S#T%Z#T#Z#Ge#Z#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z'Ad#Gpi$j&j(Xp([!bs'9tOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!Q%Z!Q![#Ge![!^%Z!^!_*g!_!c%Z!c!i#Ge!i#O%Z#O#P&c#P#R%Z#R#S#Ge#S#T%Z#T#Z#Ge#Z#b%Z#b#c#>_#c#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z*)x#Il_!g$b$j&j$P)Lv(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z)[#Jv_al$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z04f#LS^h#)`#R-<U(Xp([!b$o7`OY*gZr*grs'}sw*gwx)rx!P*g!P!Q#MO!Q!^*g!^!_#Mt!_!`$ f!`#O*g#P;'S*g;'S;=`+Z<%lO*g(n#MXX$l&j(Xp([!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g(El#M}Z#s(Ch(Xp([!bOY*gZr*grs'}sw*gwx)rx!_*g!_!`#Np!`#O*g#P;'S*g;'S;=`+Z<%lO*g(El#NyX$R(Ch(Xp([!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g(El$ oX#t(Ch(Xp([!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g*)x$!ga#`*!Y$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`0z!`!a$#l!a#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(K[$#w_#l(Cl$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z*)x$%Vag!*r#t(Ch$g#|$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`$&[!`!a$'f!a#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$&g_#t(Ch$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$'qa#s(Ch$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`!a$(v!a#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$)R`#s(Ch$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(Kd$*`a(s(Ct$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!a%Z!a!b$+e!b#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$+p`$j&j#|(Ch(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z%#`$,}_!|$Ip$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z04f$.X_!S0,v$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(n$/]Z$j&jO!^$0O!^!_$0f!_#i$0O#i#j$0k#j#l$0O#l#m$2^#m#o$0O#o#p$0f#p;'S$0O;'S;=`$4i<%lO$0O(n$0VT_#S$j&jO!^&c!_#o&c#p;'S&c;'S;=`&w<%lO&c#S$0kO_#S(n$0p[$j&jO!Q&c!Q![$1f![!^&c!_!c&c!c!i$1f!i#T&c#T#Z$1f#Z#o&c#o#p$3|#p;'S&c;'S;=`&w<%lO&c(n$1kZ$j&jO!Q&c!Q![$2^![!^&c!_!c&c!c!i$2^!i#T&c#T#Z$2^#Z#o&c#p;'S&c;'S;=`&w<%lO&c(n$2cZ$j&jO!Q&c!Q![$3U![!^&c!_!c&c!c!i$3U!i#T&c#T#Z$3U#Z#o&c#p;'S&c;'S;=`&w<%lO&c(n$3ZZ$j&jO!Q&c!Q![$0O![!^&c!_!c&c!c!i$0O!i#T&c#T#Z$0O#Z#o&c#p;'S&c;'S;=`&w<%lO&c#S$4PR!Q![$4Y!c!i$4Y#T#Z$4Y#S$4]S!Q![$4Y!c!i$4Y#T#Z$4Y#q#r$0f(n$4lP;=`<%l$0O#1[$4z_!Y#)l$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z(KW$6U`#y(Ch$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z+;p$7c_$j&j(Xp([!b(b+4QOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z07[$8qk$j&j(Xp([!b(U,2j$`#t(f$I[OY%ZYZ&cZr%Zrs&}st%Ztu$8buw%Zwx(rx}%Z}!O$:f!O!Q%Z!Q![$8b![!^%Z!^!_*g!_!c%Z!c!}$8b!}#O%Z#O#P&c#P#R%Z#R#S$8b#S#T%Z#T#o$8b#o#p*g#p$g%Z$g;'S$8b;'S;=`$<l<%lO$8b+d$:qk$j&j(Xp([!b$`#tOY%ZYZ&cZr%Zrs&}st%Ztu$:fuw%Zwx(rx}%Z}!O$:f!O!Q%Z!Q![$:f![!^%Z!^!_*g!_!c%Z!c!}$:f!}#O%Z#O#P&c#P#R%Z#R#S$:f#S#T%Z#T#o$:f#o#p*g#p$g%Z$g;'S$:f;'S;=`$<f<%lO$:f+d$<iP;=`<%l$:f07[$<oP;=`<%l$8b#Jf$<{X!_#Hb(Xp([!bOY*gZr*grs'}sw*gwx)rx#O*g#P;'S*g;'S;=`+Z<%lO*g,#x$=sa({+JY$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_!`Ka!`#O%Z#O#P&c#P#o%Z#o#p*g#p#q$+e#q;'S%Z;'S;=`+a<%lO%Z)>v$?V_!^(CdvBr$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z?O$@a_!q7`$j&j(Xp([!bOY%ZYZ&cZr%Zrs&}sw%Zwx(rx!^%Z!^!_*g!_#O%Z#O#P&c#P#o%Z#o#p*g#p;'S%Z;'S;=`+a<%lO%Z07[$Aq|$j&j(Xp([!b'}0/l$^#t(U,2j(f$I[OX%ZXY+gYZ&cZ[+g[p%Zpq+gqr%Zrs&}st%ZtuEruw%Zwx(rx}%Z}!OGv!O!Q%Z!Q![Er![!^%Z!^!_*g!_!c%Z!c!}Er!}#O%Z#O#P&c#P#R%Z#R#SEr#S#T%Z#T#oEr#o#p*g#p$f%Z$f$g+g$g#BYEr#BY#BZ$A`#BZ$ISEr$IS$I_$A`$I_$JTEr$JT$JU$A`$JU$KVEr$KV$KW$A`$KW&FUEr&FU&FV$A`&FV;'SEr;'S;=`I|<%l?HTEr?HT?HU$A`?HUOEr07[$D|k$j&j(Xp([!b(O0/l$^#t(U,2j(f$I[OY%ZYZ&cZr%Zrs&}st%ZtuEruw%Zwx(rx}%Z}!OGv!O!Q%Z!Q![Er![!^%Z!^!_*g!_!c%Z!c!}Er!}#O%Z#O#P&c#P#R%Z#R#SEr#S#T%Z#T#oEr#o#p*g#p$g%Z$g;'SEr;'S;=`I|<%lOEr",
 	tokenizers: [
 		noSemicolon,
 		noSemicolonType,
@@ -4162,32 +4332,33 @@ const parser = LRParser.deserialize({
 		13,
 		14,
 		insertSemicolon,
-		new LocalTokenGroup("$S~RRtu[#O#Pg#S#T#|~_P#o#pb~gOx~~jVO#i!P#i#j!U#j#l!P#l#m!q#m;'S!P;'S;=`#v<%lO!P~!UO!U~~!XS!Q![!e!c!i!e#T#Z!e#o#p#Z~!hR!Q![!q!c!i!q#T#Z!q~!tR!Q![!}!c!i!}#T#Z!}~#QR!Q![!P!c!i!P#T#Z!P~#^R!Q![#g!c!i#g#T#Z#g~#jS!Q![#g!c!i#g#T#Z#g#q#r!P~#yP;=`<%l!P~$RO(c~~", 141, 340),
-		new LocalTokenGroup("j~RQYZXz{^~^O(Q~~aP!P!Qd~iO(R~~", 25, 323)
+		new LocalTokenGroup("$S~RRtu[#O#Pg#S#T#|~_P#o#pb~gOx~~jVO#i!P#i#j!U#j#l!P#l#m!q#m;'S!P;'S;=`#v<%lO!P~!UO!U~~!XS!Q![!e!c!i!e#T#Z!e#o#p#Z~!hR!Q![!q!c!i!q#T#Z!q~!tR!Q![!}!c!i!}#T#Z!}~#QR!Q![!P!c!i!P#T#Z!P~#^R!Q![#g!c!i#g#T#Z#g~#jS!Q![#g!c!i#g#T#Z#g#q#r!P~#yP;=`<%l!P~$RO(d~~", 141, 341),
+		new LocalTokenGroup("j~RQYZXz{^~^O(R~~aP!P!Qd~iO(S~~", 25, 324)
 	],
 	topRules: {
 		"Script": [0, 7],
-		"SingleExpression": [1, 276],
-		"SingleClassItem": [2, 277]
+		"SingleExpression": [1, 277],
+		"SingleClassItem": [2, 278]
 	},
 	dialects: {
 		jsx: 0,
-		ts: 15175
+		ts: 15213
 	},
 	dynamicPrecedences: {
 		"80": 1,
 		"82": 1,
 		"94": 1,
-		"169": 1,
-		"199": 1
+		"170": 1,
+		"200": 1,
+		"360": -1
 	},
 	specialized: [
 		{
-			term: 327,
+			term: 328,
 			get: (value) => spec_identifier[value] || -1
 		},
 		{
-			term: 343,
+			term: 344,
 			get: (value) => spec_word[value] || -1
 		},
 		{
@@ -4195,7 +4366,7 @@ const parser = LRParser.deserialize({
 			get: (value) => spec_LessThan[value] || -1
 		}
 	],
-	tokenPrec: 15201
+	tokenPrec: 15239
 });
 // src/lib/security/time-limit.ts
 function stretch(ms) {
@@ -4441,6 +4612,15 @@ function parseFillingEmptyJsx(path, text) {
 	}
 }
 /**
+* Whether the error is a quote left open on the line before: Lezer ends such a string after the
+* line break, and marks the error there.
+*/
+function afterOpenQuote(text, error) {
+	if (error.from !== error.to || text[error.from - 1] !== "\n") return false;
+	const before = error.node.prevSibling;
+	return before?.name === "String" && before.to === error.from;
+}
+/**
 * Parse errors, one per line at most.
 *
 * Lezer recovers and carries on, so a single mistake often yields a run of
@@ -4481,7 +4661,7 @@ function lezerIssues(path, text) {
 		if (!cursor.type.isError) continue;
 		sure = filled || !isEmptyJsxExpression(parsed.text, cursor.node);
 		if (!sure) break;
-		if (whole || cursor.from < tree.length) lines.add(lineAt$1(starts, cursor.from));
+		if (whole || cursor.from < tree.length) lines.add(lineAt$1(starts, afterOpenQuote(parsed.text, cursor) ? cursor.from - 1 : cursor.from));
 	} while (cursor.next());
 	const sorted = [...lines].sort((a, b) => a - b);
 	const found = sorted.slice(0, MAX_ISSUES$3).map((line) => `parse error at line ${line}`);
@@ -7277,7 +7457,7 @@ function planFramework(files, framework, args, script) {
 	};
 }
 function planBrowserRun(files, script = "test") {
-	let scripts = {};
+	let scripts;
 	try {
 		scripts = JSON.parse(files["package.json"] ?? "{}").scripts ?? {};
 	} catch {
@@ -7537,7 +7717,7 @@ const KEYS$1 = [
 const DB_URL = /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s:/@"'`]+:[^\s@/"'`$]{6,}@([^\s/:"'`?]+)/;
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|db|postgres|mysql|mongo|redis|host\.docker\.internal)$/i;
 /** `apiKey = "…"`, `"secret": "…"`: a name that says secret and a long literal value. Looked at, not held: names lie. */
-const NAMED$1 = /\b(?:api[_-]?key|secret(?:[_-]?key)?|access[_-]?token|auth[_-]?token|password|passwd|client[_-]?secret)\b["']?\s*[:=]\s*["'`]([^"'`\s]{16,})["'`]/i;
+const NAMED$2 = /\b(?:api[_-]?key|secret(?:[_-]?key)?|access[_-]?token|auth[_-]?token|password|passwd|client[_-]?secret)\b["']?\s*[:=]\s*["'`]([^"'`\s]{16,})["'`]/i;
 /** Docs, tests and templates are full of these, on purpose. */
 const PLACEHOLDER = /example|sample|dummy|fake|placeholder|changeme|your[_-]|xxxx|0000000|\*\*\*|<[^<>]*>|\$\{|process\.env|import\.meta\.env/i;
 const ENV_FILE = /(^|\/)\.env(\.[\w.-]+)?$/;
@@ -7650,7 +7830,7 @@ function keysIn(path, before, after) {
 			});
 			continue;
 		}
-		const named = NAMED$1.exec(text);
+		const named = NAMED$2.exec(text);
 		if (named && !PLACEHOLDER.test(named[1]) && /[a-z]/i.test(named[1]) && /\d/.test(named[1])) out.push({
 			level: "look",
 			path,
@@ -8504,6 +8684,399 @@ function projectChecksRow(files, edits, ms) {
 		detail: `Nothing this change adds breaks the project's ${n === 1 ? "check" : `${n} checks`}.`
 	};
 }
+// src/lib/workspace/contract-diff.ts
+/**
+* Deterministic before-vs-after contract diff for edited code files.
+*
+* Flags when an edit shrinks a set of accepted literal values — inline `||` /
+* `&&` comparison chains, array/Set membership checks, Zod enums, switch case
+* lists, and TypeScript literal unions — so a reviewer sees narrowing changes
+* that still compile and pass tests. Surfaces as a warning ("worth a look"),
+* never a hard failure, since narrowing may be intentional.
+*/
+const CODE_PATH = /\.[cm]?[jt]sx?$/i;
+const LITERAL = String.raw`(?:"(?:\\.|[^"\\\n]){0,200}"|'(?:\\.|[^'\\\n]){0,200}'|(?<![\w$.])-?\d{1,30}(?:\.\d{1,30})?)`;
+const EXPR = String.raw`(?<![\w$])[A-Za-z_$][\w$.?]{0,120}(?:\[[^\]]{1,80}\])?`;
+/** One item of a list, on its own: read once, so it may be as long as it likes. */
+const ITEM = /^\s*("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|-?\d+(?:\.\d+)?)\s*$/;
+/** What holds no code: an escaped character, a string, a template. */
+const QUOTED$1 = String.raw`\\.|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\`(?:\\.|[^\`\\])*\``;
+/** How many of the dropped values a row names. */
+const NAMED$1 = 5;
+/** After so many switches without an end, a file is not read for more of them. */
+const MOST_UNCLOSED = 20;
+/** After so many looks for where a value went, the rest of a change counts as dropped. */
+const MOST_LOOKS = 2e5;
+var ContractDiff = class ContractDiff {
+	/** Compare every edited non-test code file before and after for narrowed value sets. */
+	static findings(edits) {
+		const out = [];
+		const context = { files: edits.filter((edit) => CODE_PATH.test(edit.path) && !isTestPath$1(edit.path) && !edit.deleted && !edit.trimmed && Boolean(edit.newText) && edit.oldText !== edit.newText) };
+		for (const edit of edits) {
+			if (!CODE_PATH.test(edit.path) || isTestPath$1(edit.path)) continue;
+			if (!edit.oldText || !edit.newText || edit.oldText === edit.newText) continue;
+			out.push(...ContractDiff.compare(edit.path, edit.oldText, edit.newText, context));
+		}
+		return out;
+	}
+	/** Compare one file's before and after source text. */
+	static compareFile(path, oldText, newText) {
+		return ContractDiff.compare(path, oldText, newText, { files: [{
+			path,
+			oldText,
+			newText
+		}] });
+	}
+	static compare(path, oldText, newText, context) {
+		const before = ContractDiff.groupByKey(ContractDiff.extract(oldText));
+		const after = ContractDiff.groupByKey(ContractDiff.extract(newText));
+		const out = [];
+		const seen = /* @__PURE__ */ new Set();
+		for (const [key, beforeList] of before) {
+			const afterList = after.get(key);
+			if (!afterList || beforeList.length !== afterList.length) continue;
+			for (let i = 0; i < beforeList.length; i++) {
+				const prev = beforeList[i];
+				const next = afterList[i];
+				if (prev.values.size < 2 || next.values.size < 1 || next.values.size >= prev.values.size) continue;
+				if (![...next.values].every((v) => prev.values.has(v))) continue;
+				let dropped = [...prev.values].filter((v) => !next.values.has(v));
+				if (next.key.startsWith("collection:") || next.key.startsWith("includes:")) {
+					const moves = context.moves ??= ContractDiff.moves(context.files);
+					const isMoved = (to) => !(to.path === path && to.key === key && to.index === i) && ContractDiff.continuesList(path, next, to, moves);
+					dropped = dropped.filter((value) => !moves.gained.get(value)?.some(isMoved));
+				}
+				if (dropped.length === 0) continue;
+				const dedupeKey = `${path}|${next.line}|${next.subject}|${dropped.join(",")}`;
+				if (seen.has(dedupeKey)) continue;
+				seen.add(dedupeKey);
+				const more = dropped.length > NAMED$1 ? ` and ${dropped.length - NAMED$1} more` : "";
+				const list = `${dropped.slice(0, NAMED$1).join(", ")}${more}`;
+				out.push({
+					path,
+					subject: next.subject,
+					dropped,
+					line: next.line,
+					what: `dropped ${list} from accepted values for ${next.subject} at line ${next.line}`
+				});
+			}
+		}
+		return out;
+	}
+	/** Only values newly added in this change count as moved; pre-existing lists do not. */
+	static moves(files) {
+		const moves = {
+			gained: /* @__PURE__ */ new Map(),
+			asked: /* @__PURE__ */ new Set(),
+			names: /* @__PURE__ */ new Map(),
+			looks: MOST_LOOKS
+		};
+		const lists = (clean) => ContractDiff.groupByKey([...ContractDiff.extractIncludes(clean), ...ContractDiff.extractCollections(clean)]);
+		const asks = new RegExp(String.raw`(?<![\w$.])([A-Za-z_$][\w$]*)(?=\s*\.\s*(?:includes|has)\s*\(\s*(${EXPR})\s*\))`, "g");
+		for (const file of files) {
+			const clean = ContractDiff.stripComments(file.newText);
+			moves.names.set(file.path, new Set(clean.match(/[A-Za-z_$][\w$]*/g)));
+			for (const [, list, subject] of clean.matchAll(asks)) moves.asked.add(`${list}(${subject})`);
+			const before = lists(ContractDiff.stripComments(file.oldText ?? ""));
+			for (const [key, afterList] of lists(clean)) {
+				const beforeList = before.get(key) ?? [];
+				const all = new Set(beforeList.flatMap((set) => [...set.values]));
+				for (const [index, { subject, values }] of afterList.entries()) {
+					const previous = beforeList.length === afterList.length ? beforeList[index].values : all;
+					const to = {
+						path: file.path,
+						key,
+						index,
+						subject
+					};
+					for (const value of values) {
+						if (previous.has(value)) continue;
+						const gained = moves.gained.get(value);
+						if (gained) gained.push(to);
+						else moves.gained.set(value, [to]);
+					}
+				}
+			}
+		}
+		return moves;
+	}
+	static continuesList(path, from, to, moves) {
+		if (moves.looks-- <= 0) return false;
+		const toNamed = to.key.startsWith("collection:");
+		const fromNamed = from.key.startsWith("collection:");
+		if (toNamed && ContractDiff.isNegativeList(to.subject) && !(fromNamed && ContractDiff.isNegativeList(from.subject))) return false;
+		if (!fromNamed && !toNamed) {
+			if (from.subject !== to.subject) return false;
+		} else if (fromNamed !== toNamed) {
+			const inline = fromNamed ? to : from;
+			const named = fromNamed ? from : to;
+			if (!moves.asked.has(`${named.subject}(${inline.subject})`)) return false;
+		}
+		if (to.path === path) return true;
+		if (!toNamed) return false;
+		if (moves.names.get(path)?.has(to.subject)) return true;
+		if (!fromNamed) return false;
+		for (const names of moves.names.values()) {
+			moves.looks--;
+			if (names.has(from.subject) && names.has(to.subject)) return true;
+		}
+		return false;
+	}
+	static isNegativeList(name) {
+		const negative = [
+			"blocked",
+			"blocklist",
+			"blacklist",
+			"deny",
+			"denied",
+			"denylist",
+			"forbidden",
+			"banned",
+			"disallowed",
+			"excluded",
+			"exclude",
+			"removed",
+			"deprecated",
+			"unsupported",
+			"invalid",
+			"rejected",
+			"disabled"
+		];
+		return name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).some((word) => negative.includes(word));
+	}
+	static groupByKey(sets) {
+		const map = /* @__PURE__ */ new Map();
+		for (const item of sets) {
+			const list = map.get(item.key);
+			if (list) list.push(item);
+			else map.set(item.key, [item]);
+		}
+		return map;
+	}
+	/** Extract deterministic literal-value sets from JS/TS source text. */
+	static extract(text) {
+		const clean = ContractDiff.stripComments(text);
+		return [
+			...ContractDiff.extractChains(clean, "||", "==="),
+			...ContractDiff.extractChains(clean, "||", "=="),
+			...ContractDiff.extractChains(clean, "&&", "!=="),
+			...ContractDiff.extractChains(clean, "&&", "!="),
+			...ContractDiff.extractIncludes(clean),
+			...ContractDiff.extractCollections(clean),
+			...ContractDiff.extractZodEnums(clean),
+			...ContractDiff.extractTypeUnions(clean),
+			...ContractDiff.extractSwitches(clean)
+		];
+	}
+	/** Replace comments with same-length whitespace (preserving newlines and line numbers). */
+	static stripComments(text) {
+		const re = new RegExp(String.raw`${QUOTED$1}|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)`, "g");
+		return text.replace(re, (match) => match.startsWith("//") || match.startsWith("/*") ? match.replace(/[^\n]/g, " ") : match);
+	}
+	/** The line of a place in the text. Asked from top to bottom, so the text is counted once. */
+	static lineCounter(text) {
+		let line = 1;
+		let at = 0;
+		return (index) => {
+			for (; at < index; at++) if (text.charCodeAt(at) === 10) line++;
+			return line;
+		};
+	}
+	static normalizeLiteral(raw) {
+		const trimmed = raw.trim();
+		if (trimmed.startsWith("'") && trimmed.endsWith("'")) return `"${trimmed.slice(1, -1).replace(/\\'/g, "'").replace(/"/g, "\\\"")}"`;
+		return trimmed;
+	}
+	static parseLiteralList(inside) {
+		const trimmed = inside.trim().replace(/,\s*$/, "");
+		if (!trimmed) return null;
+		const parts = ContractDiff.splitTopLevel(trimmed, ",");
+		const values = /* @__PURE__ */ new Set();
+		for (const part of parts) {
+			const m = ITEM.exec(part);
+			if (!m) return null;
+			values.add(ContractDiff.normalizeLiteral(m[1]));
+		}
+		return values.size > 0 ? values : null;
+	}
+	static splitTopLevel(input, sep) {
+		const out = [];
+		let quote = null;
+		let escape = false;
+		let start = 0;
+		for (let i = 0; i < input.length; i++) {
+			const ch = input[i];
+			if (escape) {
+				escape = false;
+				continue;
+			}
+			if (quote) {
+				if (ch === "\\") escape = true;
+				else if (ch === quote) quote = null;
+				continue;
+			}
+			if (ch === "\"" || ch === "'") {
+				quote = ch;
+				continue;
+			}
+			if (ch === sep) {
+				out.push(input.slice(start, i));
+				start = i + 1;
+			}
+		}
+		out.push(input.slice(start));
+		return out;
+	}
+	/** Inline `a === "x" || a === "y"` or `a !== "x" && a !== "y"` chains. */
+	static extractChains(text, joiner, op) {
+		const escapedJoin = joiner === "||" ? "\\|\\|" : "&&";
+		const escapedOp = op.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const opGuard = op.length === 2 ? `${escapedOp}(?!=)` : escapedOp;
+		const clause = `(?:(${EXPR})\\s*${opGuard}\\s*(${LITERAL})|(${LITERAL})\\s*${opGuard}\\s*(${EXPR}))`;
+		const chainRe = new RegExp(`${clause}(?:\\s*${escapedJoin}\\s*${clause})*`, "g");
+		const clauseRe = new RegExp(clause, "g");
+		const lineOf = ContractDiff.lineCounter(text);
+		const out = [];
+		for (const match of text.matchAll(chainRe)) {
+			const raw = match[0];
+			const bySubject = /* @__PURE__ */ new Map();
+			for (const c of raw.matchAll(clauseRe)) {
+				const subject = (c[1] ?? c[4]).trim();
+				const lit = ContractDiff.normalizeLiteral(c[2] ?? c[3]);
+				const set = bySubject.get(subject) ?? /* @__PURE__ */ new Set();
+				set.add(lit);
+				bySubject.set(subject, set);
+			}
+			const line = lineOf(match.index);
+			for (const [subject, values] of bySubject) out.push({
+				key: `chain:${joiner}:${op}:${subject}`,
+				subject,
+				values,
+				line
+			});
+		}
+		return out;
+	}
+	/** `[ "open", "doing" ].includes(expr)` */
+	static extractIncludes(text) {
+		const re = new RegExp(`\\[([^\\[\\]]+)\\]\\s*\\.\\s*includes\\s*\\(\\s*(${EXPR})\\s*\\)`, "g");
+		const lineOf = ContractDiff.lineCounter(text);
+		const out = [];
+		for (const match of text.matchAll(re)) {
+			const values = ContractDiff.parseLiteralList(match[1]);
+			if (!values) continue;
+			const subject = match[2].trim();
+			out.push({
+				key: `includes:${subject}`,
+				subject,
+				values,
+				line: lineOf(match.index)
+			});
+		}
+		return out;
+	}
+	/** `const ALLOWED = ["open", "doing"]` or `new Set(["open", "doing"])` */
+	static extractCollections(text) {
+		const re = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]{1,300})?=\s*(?:new\s+Set\s*\(\s*\[([^[\]]+)\]\s*\)|\[([^[\]]+)\]\s*(?:as\s+const)?)/g;
+		const lineOf = ContractDiff.lineCounter(text);
+		const out = [];
+		for (const match of text.matchAll(re)) {
+			const inside = match[2] ?? match[3];
+			if (!inside) continue;
+			const values = ContractDiff.parseLiteralList(inside);
+			if (!values) continue;
+			const subject = match[1];
+			out.push({
+				key: `collection:${subject}`,
+				subject,
+				values,
+				line: lineOf(match.index)
+			});
+		}
+		return out;
+	}
+	/** `status: z.enum(["open", "doing"])` or `const Status = z.enum(["open", "doing"])` */
+	static extractZodEnums(text) {
+		const re = /(?<![\w$])([A-Za-z_$][\w$]*)\s*(?:=|:)\s*z\.enum\s*\(\s*\[([^[\]]+)\]\s*\)/g;
+		const lineOf = ContractDiff.lineCounter(text);
+		const out = [];
+		for (const match of text.matchAll(re)) {
+			const values = ContractDiff.parseLiteralList(match[2]);
+			if (!values) continue;
+			const subject = match[1];
+			out.push({
+				key: `z.enum:${subject}`,
+				subject,
+				values,
+				line: lineOf(match.index)
+			});
+		}
+		return out;
+	}
+	/** `type Status = "open" | "doing" | "done"` */
+	static extractTypeUnions(text) {
+		const re = new RegExp(`\\btype\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:\\|\\s*)?(${LITERAL}(?:\\s*\\|\\s*${LITERAL})+)\\s*(?:;|\\n|$)`, "g");
+		const lineOf = ContractDiff.lineCounter(text);
+		const out = [];
+		for (const match of text.matchAll(re)) {
+			const parts = ContractDiff.splitTopLevel(match[2], "|");
+			const values = new Set(parts.map((p) => ContractDiff.normalizeLiteral(p)));
+			const subject = match[1];
+			out.push({
+				key: `type:${subject}`,
+				subject,
+				values,
+				line: lineOf(match.index)
+			});
+		}
+		return out;
+	}
+	/** `switch (expr) { case "open": ... case "doing": ... }`, each case with the switch it is in. */
+	static extractSwitches(text) {
+		const head = String.raw`\bswitch\s*\(\s*(${EXPR})\s*\)\s*\{`;
+		const start = new RegExp(head, "g");
+		const inside = new RegExp(String.raw`${head}|\bcase\s+(${LITERAL})\s*:|${QUOTED$1}|[{}]`, "g");
+		const all = [];
+		let neverClosed = 0;
+		while (neverClosed < MOST_UNCLOSED) {
+			const first = start.exec(text);
+			if (!first) break;
+			const found = [];
+			/** The braces open here: each with the switch it belongs to, if any. */
+			const open = [];
+			inside.lastIndex = first.index;
+			do {
+				const token = inside.exec(text);
+				if (!token) break;
+				const [what, subject, value] = token;
+				if (subject !== void 0) {
+					const one = {
+						at: token.index,
+						subject,
+						values: /* @__PURE__ */ new Set()
+					};
+					found.push(one);
+					open.push(one);
+				} else if (value !== void 0) open.at(-1)?.values.add(ContractDiff.normalizeLiteral(value));
+				else if (what === "{") open.push(null);
+				else if (what === "}") open.pop();
+			} while (open.length > 0);
+			if (open.length > 0) {
+				neverClosed++;
+				continue;
+			}
+			all.push(...found);
+			start.lastIndex = inside.lastIndex;
+		}
+		const lineOf = ContractDiff.lineCounter(text);
+		return all.filter(({ values }) => values.size > 0).map(({ at, subject, values }) => ({
+			key: `switch:${subject}`,
+			subject,
+			values,
+			line: lineOf(at)
+		}));
+	}
+};
 // src/lib/editor/theme.ts
 /** Editor chrome + syntax. Hex matches public/theme.html exactly. */
 const EDITOR = {
@@ -9022,7 +9595,8 @@ function changeChecks(input) {
 		detail: "Type-checking with tsc…"
 	} : tsc?.state === "done" ? tscRow(tsc, typed, snapshot) : tsc?.state === "unavailable" ? {
 		...light,
-		detail: `${light.detail} (tsc did not run: ${tsc.reason})`
+		detail: `${light.detail} (tsc did not run: ${tsc.reason})`,
+		unloaded: tsc.unloaded
 	} : light;
 	const preview = render === null ? {
 		id: "preview",
@@ -9064,6 +9638,7 @@ function changeChecks(input) {
 	const tests = tamperedRow(testsRow(verify ?? null, input.browser ?? null), testChanges(files, edits));
 	const safety = safetyRow(safetyFindings(files, edits));
 	const motion = motionRow(edits);
+	const contracts = contractsRow(ContractDiff.findings(edits));
 	const project = projectChecksRow(files, edits, input.projectMs);
 	return [
 		parsesRow,
@@ -9073,6 +9648,7 @@ function changeChecks(input) {
 		tests,
 		safety,
 		...motion ? [motion] : [],
+		...contracts ? [contracts] : [],
 		...project ? [project] : [],
 		...(input.hooks ?? []).map(hookRow),
 		...skillRows(verify ?? null)
@@ -9095,6 +9671,23 @@ function motionRow(edits) {
 		status: "warn",
 		detail: `${look.path} adds motion and no prefers-reduced-motion. With reduced motion, change the content without sliding it.`,
 		path: look.path
+	};
+}
+/**
+* Before-vs-after contract narrowing (`contract-diff.ts`): amber only so the
+* human reviewer decides whether dropping an accepted value was intentional.
+*/
+function contractsRow(findings) {
+	if (findings.length === 0) return null;
+	const line = (f) => `${f.path}: ${f.what}`;
+	const more = findings.length > 1 ? ` (+${findings.length - 1} more)` : "";
+	return {
+		id: "contracts",
+		label: "Contracts",
+		status: "warn",
+		detail: `${line(findings[0])}${more}`,
+		path: findings[0].path,
+		evidence: findings.map(line).join("\n")
 	};
 }
 /**
@@ -9198,7 +9791,8 @@ function hookRow(run) {
 		id,
 		label,
 		status: "skip",
-		detail: `Not run: ${run.reason}`
+		detail: `Not run: ${run.reason}`,
+		unloaded: run.unloaded
 	};
 	if (run.passed) return {
 		id,
@@ -9229,7 +9823,8 @@ function browserRow(browser) {
 		id: "tests",
 		label: "Tests",
 		status: "skip",
-		detail: `Not run: ${browser.reason}`
+		detail: `Not run: ${browser.reason}`,
+		unloaded: browser.unloaded
 	};
 	if (browser.state === "running") return {
 		id: "tests",
@@ -9358,8 +9953,7 @@ function parseErrorLines(found) {
 /** The syntax errors TypeScript's parser reports for `text`. */
 function tsParseIssues(t, path, text) {
 	const file = t.createSourceFile(path, text, t.ScriptTarget.Latest, false, scriptKind(t, path));
-	const found = file.parseDiagnostics;
-	return parseErrorLines((found ?? []).map((diagnostic) => ({
+	return parseErrorLines((file.parseDiagnostics ?? []).map((diagnostic) => ({
 		line: file.getLineAndCharacterOfPosition(diagnostic.start).line + 1,
 		message: t.flattenDiagnosticMessageText(diagnostic.messageText, " ")
 	})));
@@ -9674,7 +10268,9 @@ function libFilesFor(ts, options, read) {
 * Every TypeScript file is in the program, so a change that breaks a caller
 * in another file shows up when that file is asked about.
 */
-function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ new Map(), limits = TSC_LIMITS, installed, rootDir = "", extraShim = "") {
+function checkProject(ts, files, paths, libs, options, cache = /* @__PURE__ */ new Map(), limits = TSC_LIMITS, installed, rootDir = "", 
+/** Declarations added to the shim, such as React Native's globals for its uninstalled packages. */
+extraShim = "") {
 	const roots = Object.keys(files).filter((path) => isTsPath(path) && (!rootDir || path.startsWith(`${rootDir}/`)));
 	const bytes = roots.reduce((n, path) => n + (files[path]?.length ?? 0), 0);
 	if (roots.length > limits.files || bytes > limits.bytes) return {
@@ -9895,7 +10491,9 @@ function ungeneratedNote(name) {
 * package's types is red without them. Null when nothing in the statement comes from such a
 * package, so `catch (e) { e.message }` stays an error.
 */
-function untypedSource(ts, checker, file, start, missing, unbuilt = () => false) {
+function untypedSource(ts, checker, file, start, missing, 
+/** Whether an import, as written in a file, is of a missing file a build makes. */
+unbuilt = () => false) {
 	let node = file;
 	for (;;) {
 		const next = ts.forEachChild(node, (child) => child.getStart(file) <= start && start < child.getEnd() ? child : void 0);
@@ -9984,7 +10582,7 @@ function pathsToCheck(after, changed) {
 	return [...targets, ...importers];
 }
 // src/lib/workspace/tsconfig-for.ts
-const join$10 = (dir, rel) => normalize$1(dir ? `${dir}/${rel}` : rel);
+const join$11 = (dir, rel) => normalize$1(dir ? `${dir}/${rel}` : rel);
 /** `a/./b/../c` → `a/c`, without a leading `./` or `/`. */
 function normalize$1(path) {
 	const out = [];
@@ -10036,8 +10634,8 @@ function referenced(files, config, configPath) {
 	for (const ref of Array.isArray(config.references) ? config.references : []) {
 		const target = ref?.path;
 		if (typeof target !== "string") continue;
-		const path = join$10(dir, target);
-		const file = path.endsWith(".json") ? path : join$10(path, "tsconfig.json");
+		const path = join$11(dir, target);
+		const file = path.endsWith(".json") ? path : join$11(path, "tsconfig.json");
 		if (files[file] !== void 0) out.push(file);
 	}
 	return out;
@@ -10071,6 +10669,18 @@ function resolveSolution(ts, files, configPath, config, path, depth) {
 	}
 	return configPath;
 }
+/**
+* Whether the governing tsconfig at `configPath` includes `path` by its own
+* `files`, `include`, and `exclude`. Solution configs (`files: []` with
+* `references`) only reach here when no referenced config matched, so they
+* exclude the file as `tsc -b` does.
+*/
+function configIncludesPath(ts, files, configPath, path) {
+	const config = readConfig(ts, files, configPath);
+	if (!config) return true;
+	if (isSolution(config)) return false;
+	return configIncludes(config, configPath, path);
+}
 // src/lib/workspace/static-checks.ts
 function issues(result) {
 	if (!result.ok) return {};
@@ -10089,6 +10699,7 @@ function typecheckChange(tsc, before, after, changed, readLib, cache, limits, in
 	const groups = /* @__PURE__ */ new Map();
 	for (const path of paths) {
 		const config = configFor(tsc, after, path);
+		if (config !== null && !configIncludesPath(tsc, after, config, path)) continue;
 		groups.set(config, [...groups.get(config) ?? [], path]);
 	}
 	const afterIssues = {};
@@ -10666,8 +11277,21 @@ function installedFiles(cwd) {
 		}
 	};
 }
-// node_modules/typescript/lib/typescript.js
-var require_typescript = /* @__PURE__ */ require_guards.__commonJSMin(((exports, module) => {
+// packages/agent-check/src/compiler.ts
+/**
+* Which TypeScript compiler checks a project's types. Agent Check bundles two: 5.9, and 6.0 for a
+* project on TypeScript 6 or 7. TypeScript 7 is the native compiler, with no JavaScript API to
+* bundle; 6.0 is the release made to bridge to it, with 7.0's defaults and libraries, so it is the
+* nearest a bundled check can come. A project on 6 checked with 5.9 went red on what 6 allows
+* (the DOM library's iterable `NodeListOf`), and one on 5 checked with 6 would go red on options 6
+* deprecated: so the project's own version decides.
+*
+* In the action and the npm package, 6.0 sits beside the bundle (`ts6/typescript.cjs` and its
+* libraries in `lib6/`) and is only read when a project needs it. From source it is the local
+* `aperture-typescript6` package (packages/agent-check/ts6), which installs it out of the root so
+* the repository's own `tsc` stays 5.9.
+*/
+var import_typescript = /* @__PURE__ */ __toESM((/* @__PURE__ */ __commonJSMin(((exports, module) => {
 	/*! *****************************************************************************
 	Copyright (c) Microsoft Corporation. All rights reserved.
 	Licensed under the Apache License, Version 2.0 (the "License"); you may not use
@@ -13047,9 +13671,8 @@ var require_typescript = /* @__PURE__ */ require_guards.__commonJSMin(((exports,
 		}
 		function countWhere(array, predicate) {
 			let count = 0;
-			if (array !== void 0) for (let i = 0; i < array.length; i++) {
-				const v = array[i];
-				if (predicate(v, i)) count++;
+			if (array !== void 0) {
+				for (let i = 0; i < array.length; i++) if (predicate(array[i], i)) count++;
 			}
 			return count;
 		}
@@ -13209,8 +13832,7 @@ var require_typescript = /* @__PURE__ */ require_guards.__commonJSMin(((exports,
 				let pos = 0;
 				while (start < len) {
 					while (pos < len) {
-						const value = array[pos];
-						key = keyfn(value, pos);
+						key = keyfn(array[pos], pos);
 						if (pos === 0) previousKey = key;
 						else if (key !== previousKey) break;
 						pos++;
@@ -15913,16 +16535,16 @@ ${lanes.join("\n")}
 			NodeFlags3[NodeFlags3["JSDoc"] = 16777216] = "JSDoc";
 			NodeFlags3[NodeFlags3["Ambient"] = 33554432] = "Ambient";
 			NodeFlags3[NodeFlags3["InWithStatement"] = 67108864] = "InWithStatement";
-			NodeFlags3[NodeFlags3["JsonFile"] = 134217728] = "JsonFile";
+			NodeFlags3[NodeFlags3["JsonFile"] = 0x8000000] = "JsonFile";
 			NodeFlags3[NodeFlags3["TypeCached"] = 268435456] = "TypeCached";
 			NodeFlags3[NodeFlags3["Deprecated"] = 536870912] = "Deprecated";
 			NodeFlags3[NodeFlags3["BlockScoped"] = 7] = "BlockScoped";
 			NodeFlags3[NodeFlags3["Constant"] = 6] = "Constant";
 			NodeFlags3[NodeFlags3["ReachabilityCheckFlags"] = 1536] = "ReachabilityCheckFlags";
 			NodeFlags3[NodeFlags3["ReachabilityAndEmitFlags"] = 5632] = "ReachabilityAndEmitFlags";
-			NodeFlags3[NodeFlags3["ContextFlags"] = 101441536] = "ContextFlags";
+			NodeFlags3[NodeFlags3["ContextFlags"] = 0x60be000] = "ContextFlags";
 			NodeFlags3[NodeFlags3["TypeExcludesFlags"] = 81920] = "TypeExcludesFlags";
-			NodeFlags3[NodeFlags3["PermanentlySetIncrementalFlags"] = 12582912] = "PermanentlySetIncrementalFlags";
+			NodeFlags3[NodeFlags3["PermanentlySetIncrementalFlags"] = 0xc00000] = "PermanentlySetIncrementalFlags";
 			NodeFlags3[NodeFlags3["IdentifierHasExtendedUnicodeEscape"] = 256] = "IdentifierHasExtendedUnicodeEscape";
 			NodeFlags3[NodeFlags3["IdentifierIsInJSDocNamespace"] = 4096] = "IdentifierIsInJSDocNamespace";
 			return NodeFlags3;
@@ -15950,11 +16572,11 @@ ${lanes.join("\n")}
 			ModifierFlags3[ModifierFlags3["JSDocPrivate"] = 16777216] = "JSDocPrivate";
 			ModifierFlags3[ModifierFlags3["JSDocProtected"] = 33554432] = "JSDocProtected";
 			ModifierFlags3[ModifierFlags3["JSDocReadonly"] = 67108864] = "JSDocReadonly";
-			ModifierFlags3[ModifierFlags3["JSDocOverride"] = 134217728] = "JSDocOverride";
+			ModifierFlags3[ModifierFlags3["JSDocOverride"] = 0x8000000] = "JSDocOverride";
 			ModifierFlags3[ModifierFlags3["SyntacticOrJSDocModifiers"] = 31] = "SyntacticOrJSDocModifiers";
 			ModifierFlags3[ModifierFlags3["SyntacticOnlyModifiers"] = 65504] = "SyntacticOnlyModifiers";
 			ModifierFlags3[ModifierFlags3["SyntacticModifiers"] = 65535] = "SyntacticModifiers";
-			ModifierFlags3[ModifierFlags3["JSDocCacheOnlyModifiers"] = 260046848] = "JSDocCacheOnlyModifiers";
+			ModifierFlags3[ModifierFlags3["JSDocCacheOnlyModifiers"] = 0xf800000] = "JSDocCacheOnlyModifiers";
 			ModifierFlags3[ModifierFlags3["JSDocOnlyModifiers"] = 65536] = "JSDocOnlyModifiers";
 			ModifierFlags3[ModifierFlags3["NonCacheOnlyModifiers"] = 131071] = "NonCacheOnlyModifiers";
 			ModifierFlags3[ModifierFlags3["HasComputedJSDocModifiers"] = 268435456] = "HasComputedJSDocModifiers";
@@ -16272,7 +16894,7 @@ ${lanes.join("\n")}
 			SymbolFlags3[SymbolFlags3["Optional"] = 16777216] = "Optional";
 			SymbolFlags3[SymbolFlags3["Transient"] = 33554432] = "Transient";
 			SymbolFlags3[SymbolFlags3["Assignment"] = 67108864] = "Assignment";
-			SymbolFlags3[SymbolFlags3["ModuleExports"] = 134217728] = "ModuleExports";
+			SymbolFlags3[SymbolFlags3["ModuleExports"] = 0x8000000] = "ModuleExports";
 			SymbolFlags3[SymbolFlags3["All"] = -1] = "All";
 			SymbolFlags3[SymbolFlags3["Enum"] = 384] = "Enum";
 			SymbolFlags3[SymbolFlags3["Variable"] = 3] = "Variable";
@@ -16418,10 +17040,10 @@ ${lanes.join("\n")}
 			TypeFlags2[TypeFlags2["Conditional"] = 16777216] = "Conditional";
 			TypeFlags2[TypeFlags2["Substitution"] = 33554432] = "Substitution";
 			TypeFlags2[TypeFlags2["NonPrimitive"] = 67108864] = "NonPrimitive";
-			TypeFlags2[TypeFlags2["TemplateLiteral"] = 134217728] = "TemplateLiteral";
+			TypeFlags2[TypeFlags2["TemplateLiteral"] = 0x8000000] = "TemplateLiteral";
 			TypeFlags2[TypeFlags2["StringMapping"] = 268435456] = "StringMapping";
 			TypeFlags2[TypeFlags2["Reserved1"] = 536870912] = "Reserved1";
-			TypeFlags2[TypeFlags2["Reserved2"] = 1073741824] = "Reserved2";
+			TypeFlags2[TypeFlags2["Reserved2"] = 0x40000000] = "Reserved2";
 			TypeFlags2[TypeFlags2["AnyOrUnknown"] = 3] = "AnyOrUnknown";
 			TypeFlags2[TypeFlags2["Nullable"] = 98304] = "Nullable";
 			TypeFlags2[TypeFlags2["Literal"] = 2944] = "Literal";
@@ -16460,7 +17082,7 @@ ${lanes.join("\n")}
 			TypeFlags2[TypeFlags2["IncludesEmptyObject"] = 16777216] = "IncludesEmptyObject";
 			TypeFlags2[TypeFlags2["IncludesInstantiable"] = 33554432] = "IncludesInstantiable";
 			TypeFlags2[TypeFlags2["IncludesConstrainedTypeVariable"] = 536870912] = "IncludesConstrainedTypeVariable";
-			TypeFlags2[TypeFlags2["IncludesError"] = 1073741824] = "IncludesError";
+			TypeFlags2[TypeFlags2["IncludesError"] = 0x40000000] = "IncludesError";
 			TypeFlags2[TypeFlags2["NotPrimitiveUnion"] = 36323331] = "NotPrimitiveUnion";
 			return TypeFlags2;
 		})(TypeFlags || {});
@@ -16487,7 +17109,7 @@ ${lanes.join("\n")}
 			ObjectFlags3[ObjectFlags3["NonInferrableType"] = 262144] = "NonInferrableType";
 			ObjectFlags3[ObjectFlags3["CouldContainTypeVariablesComputed"] = 524288] = "CouldContainTypeVariablesComputed";
 			ObjectFlags3[ObjectFlags3["CouldContainTypeVariables"] = 1048576] = "CouldContainTypeVariables";
-			ObjectFlags3[ObjectFlags3["SingleSignatureType"] = 134217728] = "SingleSignatureType";
+			ObjectFlags3[ObjectFlags3["SingleSignatureType"] = 0x8000000] = "SingleSignatureType";
 			ObjectFlags3[ObjectFlags3["ClassOrInterface"] = 3] = "ClassOrInterface";
 			ObjectFlags3[ObjectFlags3["RequiresWidening"] = 196608] = "RequiresWidening";
 			ObjectFlags3[ObjectFlags3["PropagatingFlags"] = 458752] = "PropagatingFlags";
@@ -16502,7 +17124,7 @@ ${lanes.join("\n")}
 			ObjectFlags3[ObjectFlags3["IsGenericTypeComputed"] = 2097152] = "IsGenericTypeComputed";
 			ObjectFlags3[ObjectFlags3["IsGenericObjectType"] = 4194304] = "IsGenericObjectType";
 			ObjectFlags3[ObjectFlags3["IsGenericIndexType"] = 8388608] = "IsGenericIndexType";
-			ObjectFlags3[ObjectFlags3["IsGenericType"] = 12582912] = "IsGenericType";
+			ObjectFlags3[ObjectFlags3["IsGenericType"] = 0xc00000] = "IsGenericType";
 			ObjectFlags3[ObjectFlags3["ContainsIntersections"] = 16777216] = "ContainsIntersections";
 			ObjectFlags3[ObjectFlags3["IsUnknownLikeUnionComputed"] = 33554432] = "IsUnknownLikeUnionComputed";
 			ObjectFlags3[ObjectFlags3["IsUnknownLikeUnion"] = 67108864] = "IsUnknownLikeUnion";
@@ -16938,10 +17560,10 @@ ${lanes.join("\n")}
 			TransformFlags3[TransformFlags3["ContainsClassFields"] = 16777216] = "ContainsClassFields";
 			TransformFlags3[TransformFlags3["ContainsDecorators"] = 33554432] = "ContainsDecorators";
 			TransformFlags3[TransformFlags3["ContainsPossibleTopLevelAwait"] = 67108864] = "ContainsPossibleTopLevelAwait";
-			TransformFlags3[TransformFlags3["ContainsLexicalSuper"] = 134217728] = "ContainsLexicalSuper";
+			TransformFlags3[TransformFlags3["ContainsLexicalSuper"] = 0x8000000] = "ContainsLexicalSuper";
 			TransformFlags3[TransformFlags3["ContainsUpdateExpressionForIdentifier"] = 268435456] = "ContainsUpdateExpressionForIdentifier";
 			TransformFlags3[TransformFlags3["ContainsPrivateIdentifierInExpression"] = 536870912] = "ContainsPrivateIdentifierInExpression";
-			TransformFlags3[TransformFlags3["HasComputedFlags"] = -2147483648] = "HasComputedFlags";
+			TransformFlags3[TransformFlags3["HasComputedFlags"] = -0x80000000] = "HasComputedFlags";
 			TransformFlags3[TransformFlags3["AssertTypeScript"] = 1] = "AssertTypeScript";
 			TransformFlags3[TransformFlags3["AssertJsx"] = 2] = "AssertJsx";
 			TransformFlags3[TransformFlags3["AssertESNext"] = 4] = "AssertESNext";
@@ -16955,25 +17577,25 @@ ${lanes.join("\n")}
 			TransformFlags3[TransformFlags3["AssertES2015"] = 1024] = "AssertES2015";
 			TransformFlags3[TransformFlags3["AssertGenerator"] = 2048] = "AssertGenerator";
 			TransformFlags3[TransformFlags3["AssertDestructuringAssignment"] = 4096] = "AssertDestructuringAssignment";
-			TransformFlags3[TransformFlags3["OuterExpressionExcludes"] = -2147483648] = "OuterExpressionExcludes";
-			TransformFlags3[TransformFlags3["PropertyAccessExcludes"] = -2147483648] = "PropertyAccessExcludes";
-			TransformFlags3[TransformFlags3["NodeExcludes"] = -2147483648] = "NodeExcludes";
-			TransformFlags3[TransformFlags3["ArrowFunctionExcludes"] = -2072174592] = "ArrowFunctionExcludes";
-			TransformFlags3[TransformFlags3["FunctionExcludes"] = -1937940480] = "FunctionExcludes";
-			TransformFlags3[TransformFlags3["ConstructorExcludes"] = -1937948672] = "ConstructorExcludes";
-			TransformFlags3[TransformFlags3["MethodOrAccessorExcludes"] = -2005057536] = "MethodOrAccessorExcludes";
-			TransformFlags3[TransformFlags3["PropertyExcludes"] = -2013249536] = "PropertyExcludes";
-			TransformFlags3[TransformFlags3["ClassExcludes"] = -2147344384] = "ClassExcludes";
-			TransformFlags3[TransformFlags3["ModuleExcludes"] = -1941676032] = "ModuleExcludes";
+			TransformFlags3[TransformFlags3["OuterExpressionExcludes"] = -0x80000000] = "OuterExpressionExcludes";
+			TransformFlags3[TransformFlags3["PropertyAccessExcludes"] = -0x80000000] = "PropertyAccessExcludes";
+			TransformFlags3[TransformFlags3["NodeExcludes"] = -0x80000000] = "NodeExcludes";
+			TransformFlags3[TransformFlags3["ArrowFunctionExcludes"] = -0x7b82e000] = "ArrowFunctionExcludes";
+			TransformFlags3[TransformFlags3["FunctionExcludes"] = -0x7382a000] = "FunctionExcludes";
+			TransformFlags3[TransformFlags3["ConstructorExcludes"] = -0x7382c000] = "ConstructorExcludes";
+			TransformFlags3[TransformFlags3["MethodOrAccessorExcludes"] = -0x7782c000] = "MethodOrAccessorExcludes";
+			TransformFlags3[TransformFlags3["PropertyExcludes"] = -0x77ffc000] = "PropertyExcludes";
+			TransformFlags3[TransformFlags3["ClassExcludes"] = -0x7ffde000] = "ClassExcludes";
+			TransformFlags3[TransformFlags3["ModuleExcludes"] = -0x73bba000] = "ModuleExcludes";
 			TransformFlags3[TransformFlags3["TypeExcludes"] = -2] = "TypeExcludes";
-			TransformFlags3[TransformFlags3["ObjectLiteralExcludes"] = -2147278848] = "ObjectLiteralExcludes";
-			TransformFlags3[TransformFlags3["ArrayLiteralOrCallOrNewExcludes"] = -2147450880] = "ArrayLiteralOrCallOrNewExcludes";
-			TransformFlags3[TransformFlags3["VariableDeclarationListExcludes"] = -2146893824] = "VariableDeclarationListExcludes";
-			TransformFlags3[TransformFlags3["ParameterExcludes"] = -2147483648] = "ParameterExcludes";
-			TransformFlags3[TransformFlags3["CatchClauseExcludes"] = -2147418112] = "CatchClauseExcludes";
-			TransformFlags3[TransformFlags3["BindingPatternExcludes"] = -2147450880] = "BindingPatternExcludes";
-			TransformFlags3[TransformFlags3["ContainsLexicalThisOrSuper"] = 134234112] = "ContainsLexicalThisOrSuper";
-			TransformFlags3[TransformFlags3["PropertyNamePropagatingFlags"] = 134234112] = "PropertyNamePropagatingFlags";
+			TransformFlags3[TransformFlags3["ObjectLiteralExcludes"] = -0x7ffce000] = "ObjectLiteralExcludes";
+			TransformFlags3[TransformFlags3["ArrayLiteralOrCallOrNewExcludes"] = -0x7fff8000] = "ArrayLiteralOrCallOrNewExcludes";
+			TransformFlags3[TransformFlags3["VariableDeclarationListExcludes"] = -0x7ff70000] = "VariableDeclarationListExcludes";
+			TransformFlags3[TransformFlags3["ParameterExcludes"] = -0x80000000] = "ParameterExcludes";
+			TransformFlags3[TransformFlags3["CatchClauseExcludes"] = -0x7fff0000] = "CatchClauseExcludes";
+			TransformFlags3[TransformFlags3["BindingPatternExcludes"] = -0x7fff8000] = "BindingPatternExcludes";
+			TransformFlags3[TransformFlags3["ContainsLexicalThisOrSuper"] = 0x8004000] = "ContainsLexicalThisOrSuper";
+			TransformFlags3[TransformFlags3["PropertyNamePropagatingFlags"] = 0x8004000] = "PropertyNamePropagatingFlags";
 			return TransformFlags3;
 		})(TransformFlags || {});
 		var SnippetKind = /* @__PURE__ */ ((SnippetKind3) => {
@@ -17118,7 +17740,7 @@ ${lanes.join("\n")}
 			OuterExpressionKinds2[OuterExpressionKinds2["Satisfies"] = 32] = "Satisfies";
 			OuterExpressionKinds2[OuterExpressionKinds2["Assertions"] = 38] = "Assertions";
 			OuterExpressionKinds2[OuterExpressionKinds2["All"] = 63] = "All";
-			OuterExpressionKinds2[OuterExpressionKinds2["ExcludeJSDocTypeAssertion"] = -2147483648] = "ExcludeJSDocTypeAssertion";
+			OuterExpressionKinds2[OuterExpressionKinds2["ExcludeJSDocTypeAssertion"] = -0x80000000] = "ExcludeJSDocTypeAssertion";
 			return OuterExpressionKinds2;
 		})(OuterExpressionKinds || {});
 		var LexicalEnvironmentFlags = /* @__PURE__ */ ((LexicalEnvironmentFlags2) => {
@@ -29662,7 +30284,7 @@ ${lanes.join("\n")}
 		function isTypeReferenceType(node) {
 			return node.kind === 184 || node.kind === 234;
 		}
-		var MAX_SMI_X86 = 1073741823;
+		var MAX_SMI_X86 = 0x3fffffff;
 		function guessIndentation(lines) {
 			let indentation = MAX_SMI_X86;
 			for (const line of lines) {
@@ -29863,8 +30485,7 @@ ${lanes.join("\n")}
 			Debug.assert(names.length === newResolutions.length);
 			for (let i = 0; i < names.length; i++) {
 				const newResolution = newResolutions[i];
-				const entry = names[i];
-				const oldResolution = getOldResolution(entry);
+				const oldResolution = getOldResolution(names[i]);
 				if (oldResolution ? !newResolution || !comparer(oldResolution, newResolution) : newResolution) return true;
 			}
 			return false;
@@ -31115,10 +31736,7 @@ ${lanes.join("\n")}
 			});
 		}
 		function getTsConfigObjectLiteralExpression(tsConfigSourceFile) {
-			if (tsConfigSourceFile && tsConfigSourceFile.statements.length) {
-				const expression = tsConfigSourceFile.statements[0].expression;
-				return tryCast(expression, isObjectLiteralExpression);
-			}
+			if (tsConfigSourceFile && tsConfigSourceFile.statements.length) return tryCast(tsConfigSourceFile.statements[0].expression, isObjectLiteralExpression);
 		}
 		function getTsConfigPropArrayElementValue(tsConfigSourceFile, propKey, elementValue) {
 			return forEachTsConfigPropArray(tsConfigSourceFile, propKey, (property) => isArrayLiteralExpression(property.initializer) ? find(property.initializer.elements, (element) => isStringLiteral(element) && element.text === elementValue) : void 0);
@@ -31469,7 +32087,7 @@ ${lanes.join("\n")}
 			return !!node && !!(node.flags & 524288);
 		}
 		function isInJsonFile(node) {
-			return !!node && !!(node.flags & 134217728);
+			return !!node && !!(node.flags & 0x8000000);
 		}
 		function isSourceFileNotJson(file) {
 			return !isJsonSourceFile(file);
@@ -31972,8 +32590,7 @@ ${lanes.join("\n")}
 				switch (parent2.kind) {
 					case 227:
 						const binaryExpression = parent2;
-						const binaryOperator = binaryExpression.operatorToken.kind;
-						return isAssignmentOperator(binaryOperator) && binaryExpression.left === node ? binaryExpression : void 0;
+						return isAssignmentOperator(binaryExpression.operatorToken.kind) && binaryExpression.left === node ? binaryExpression : void 0;
 					case 225:
 					case 226:
 						const unaryExpression = parent2;
@@ -32076,7 +32693,7 @@ ${lanes.join("\n")}
 			return node;
 		}
 		function skipParentheses(node, excludeJSDocTypeAssertions) {
-			return skipOuterExpressions(node, excludeJSDocTypeAssertions ? -2147483647 : 1);
+			return skipOuterExpressions(node, excludeJSDocTypeAssertions ? -0x7fffffff : 1);
 		}
 		function isDeleteTarget(node) {
 			if (node.kind !== 212 && node.kind !== 213) return false;
@@ -33248,7 +33865,7 @@ ${lanes.join("\n")}
 					if (getJSDocPrivateTagNoCache(node)) flags |= 16777216;
 					if (getJSDocProtectedTagNoCache(node)) flags |= 33554432;
 					if (getJSDocReadonlyTagNoCache(node)) flags |= 67108864;
-					if (getJSDocOverrideTagNoCache(node)) flags |= 134217728;
+					if (getJSDocOverrideTagNoCache(node)) flags |= 0x8000000;
 				}
 				if (getJSDocDeprecatedTagNoCache(node)) flags |= 65536;
 			}
@@ -33258,7 +33875,7 @@ ${lanes.join("\n")}
 			return flags & 65535;
 		}
 		function selectEffectiveModifierFlags(flags) {
-			return flags & 131071 | (flags & 260046848) >>> 23;
+			return flags & 131071 | (flags & 0xf800000) >>> 23;
 		}
 		function getJSDocModifierFlagsNoCache(node) {
 			return selectEffectiveModifierFlags(getRawJSDocModifierFlagsNoCache(node));
@@ -34043,8 +34660,7 @@ ${lanes.join("\n")}
 		function compareRelatedInformation(d1, d2) {
 			if (!d1.relatedInformation && !d2.relatedInformation) return 0;
 			if (d1.relatedInformation && d2.relatedInformation) return compareValues(d2.relatedInformation.length, d1.relatedInformation.length) || forEach(d1.relatedInformation, (d1i, index) => {
-				const d2i = d2.relatedInformation[index];
-				return compareDiagnostics(d1i, d2i);
+				return compareDiagnostics(d1i, d2.relatedInformation[index]);
 			}) || 0;
 			return d1.relatedInformation ? -1 : 1;
 		}
@@ -35116,10 +35732,7 @@ ${lanes.join("\n")}
 		function arrayIsHomogeneous(array, comparer = equateValues) {
 			if (array.length < 2) return true;
 			const first2 = array[0];
-			for (let i = 1, length2 = array.length; i < length2; i++) {
-				const target = array[i];
-				if (!comparer(first2, target)) return false;
-			}
+			for (let i = 1, length2 = array.length; i < length2; i++) if (!comparer(first2, array[i])) return false;
 			return true;
 		}
 		function setTextRangePos(range, pos) {
@@ -37378,7 +37991,7 @@ ${lanes.join("\n")}
 						transformFlags = 1;
 						break;
 					case 108:
-						transformFlags = 134218752;
+						transformFlags = 0x8000400;
 						node.flowNode = void 0;
 						break;
 					case 126:
@@ -40278,7 +40891,7 @@ ${lanes.join("\n")}
 			return propagateChildFlags(node) & -67108865;
 		}
 		function propagatePropertyNameFlagsOfChild(node, transformFlags) {
-			return transformFlags | node.transformFlags & 134234112;
+			return transformFlags | node.transformFlags & 0x8004000;
 		}
 		function propagateChildFlags(child) {
 			if (!child) return 0;
@@ -40298,20 +40911,20 @@ ${lanes.join("\n")}
 			switch (kind) {
 				case 214:
 				case 215:
-				case 210: return -2147450880;
-				case 268: return -1941676032;
-				case 170: return -2147483648;
-				case 220: return -2072174592;
+				case 210: return -0x7fff8000;
+				case 268: return -0x73bba000;
+				case 170: return -0x80000000;
+				case 220: return -0x7b82e000;
 				case 219:
-				case 263: return -1937940480;
-				case 262: return -2146893824;
+				case 263: return -0x7382a000;
+				case 262: return -0x7ff70000;
 				case 264:
-				case 232: return -2147344384;
-				case 177: return -1937948672;
-				case 173: return -2013249536;
+				case 232: return -0x7ffde000;
+				case 177: return -0x7382c000;
+				case 173: return -0x77ffc000;
 				case 175:
 				case 178:
-				case 179: return -2005057536;
+				case 179: return -0x7782c000;
 				case 133:
 				case 150:
 				case 163:
@@ -40329,19 +40942,19 @@ ${lanes.join("\n")}
 				case 182:
 				case 265:
 				case 266: return -2;
-				case 211: return -2147278848;
-				case 300: return -2147418112;
+				case 211: return -0x7ffce000;
+				case 300: return -0x7fff0000;
 				case 207:
-				case 208: return -2147450880;
+				case 208: return -0x7fff8000;
 				case 217:
 				case 239:
 				case 235:
 				case 356:
 				case 218:
-				case 108: return -2147483648;
+				case 108: return -0x80000000;
 				case 212:
-				case 213: return -2147483648;
-				default: return -2147483648;
+				case 213: return -0x80000000;
+				default: return -0x80000000;
 			}
 		}
 		var baseFactory = createBaseNodeFactory();
@@ -42312,7 +42925,7 @@ ${lanes.join("\n")}
 		function isOuterExpression(node, kinds = 63) {
 			switch (node.kind) {
 				case 218:
-					if (kinds & -2147483648 && isJSDocTypeAssertion(node)) return false;
+					if (kinds & -0x80000000 && isJSDocTypeAssertion(node)) return false;
 					return (kinds & 1) !== 0;
 				case 217:
 				case 235: return (kinds & 2) !== 0;
@@ -42698,8 +43311,7 @@ ${lanes.join("\n")}
 			return kind === 95 || kind === 90;
 		}
 		function isExportOrDefaultModifier(node) {
-			const kind = node.kind;
-			return isExportOrDefaultKeywordKind(kind);
+			return isExportOrDefaultKeywordKind(node.kind);
 		}
 		function elideNodes(factory2, nodes) {
 			if (nodes === void 0) return void 0;
@@ -43406,7 +44018,7 @@ ${lanes.join("\n")}
 		}
 		function updateSourceFile(sourceFile, newText, textChangeRange, aggressiveChecks = false) {
 			const newSourceFile = IncrementalParser.updateSourceFile(sourceFile, newText, textChangeRange, aggressiveChecks);
-			newSourceFile.flags |= sourceFile.flags & 12582912;
+			newSourceFile.flags |= sourceFile.flags & 0xc00000;
 			return newSourceFile;
 		}
 		function parseIsolatedJSDocComment(content, start, length2) {
@@ -43567,7 +44179,7 @@ ${lanes.join("\n")}
 						contextFlags = 524288;
 						break;
 					case 6:
-						contextFlags = 134742016;
+						contextFlags = 0x8080000;
 						break;
 					default: contextFlags = 0;
 				}
@@ -44340,7 +44952,7 @@ ${lanes.join("\n")}
 				if (!syntaxCursor || !isReusableParsingContext(parsingContext2) || parseErrorBeforeNextFinishedNode) return;
 				const node = syntaxCursor.currentNode(pos ?? scanner2.getTokenFullStart());
 				if (nodeIsMissing(node) || intersectsIncrementalChange(node) || containsParseError(node)) return;
-				if ((node.flags & 101441536) !== contextFlags) return;
+				if ((node.flags & 0x60be000) !== contextFlags) return;
 				if (!canReuseNode(node, parsingContext2)) return;
 				if (canHaveJSDoc(node) && ((_a = node.jsDoc) == null ? void 0 : _a.jsDocCache)) node.jsDoc.jsDocCache = void 0;
 				return node;
@@ -48640,8 +49252,7 @@ ${lanes.join("\n")}
 			const name = match[1].toLowerCase();
 			const pragma = commentPragmas[name];
 			if (!pragma || !(pragma.kind & kind)) return;
-			const args = match[2];
-			const argument = getNamedPragmaArguments(pragma, args);
+			const argument = getNamedPragmaArguments(pragma, match[2]);
 			if (argument === "fail") return;
 			pragmas.push({
 				name,
@@ -52908,22 +53519,14 @@ ${lanes.join("\n")}
 		}
 		function loadModuleFromExportsOrImports(extensions, state, cache, redirectedReference, moduleName, lookupTable, scope, isImports) {
 			const loadModuleFromTargetExportOrImport = getLoadModuleFromTargetExportOrImport(extensions, state, cache, redirectedReference, moduleName, scope, isImports);
-			if (!endsWith(moduleName, directorySeparator) && !moduleName.includes("*") && hasProperty(lookupTable, moduleName)) {
-				const target = lookupTable[moduleName];
-				return loadModuleFromTargetExportOrImport(target, "", false, moduleName);
-			}
+			if (!endsWith(moduleName, directorySeparator) && !moduleName.includes("*") && hasProperty(lookupTable, moduleName)) return loadModuleFromTargetExportOrImport(lookupTable[moduleName], "", false, moduleName);
 			const expandingKeys = toSorted(filter(getOwnKeys(lookupTable), (k) => hasOneAsterisk(k) || endsWith(k, "/")), comparePatternKeys);
 			for (const potentialTarget of expandingKeys) if (state.features & 16 && matchesPatternWithTrailer(potentialTarget, moduleName)) {
 				const target = lookupTable[potentialTarget];
 				const starPos = potentialTarget.indexOf("*");
 				return loadModuleFromTargetExportOrImport(target, moduleName.substring(potentialTarget.substring(0, starPos).length, moduleName.length - (potentialTarget.length - 1 - starPos)), true, potentialTarget);
-			} else if (endsWith(potentialTarget, "*") && startsWith(moduleName, potentialTarget.substring(0, potentialTarget.length - 1))) {
-				const target = lookupTable[potentialTarget];
-				return loadModuleFromTargetExportOrImport(target, moduleName.substring(potentialTarget.length - 1), true, potentialTarget);
-			} else if (startsWith(moduleName, potentialTarget)) {
-				const target = lookupTable[potentialTarget];
-				return loadModuleFromTargetExportOrImport(target, moduleName.substring(potentialTarget.length), false, potentialTarget);
-			}
+			} else if (endsWith(potentialTarget, "*") && startsWith(moduleName, potentialTarget.substring(0, potentialTarget.length - 1))) return loadModuleFromTargetExportOrImport(lookupTable[potentialTarget], moduleName.substring(potentialTarget.length - 1), true, potentialTarget);
+			else if (startsWith(moduleName, potentialTarget)) return loadModuleFromTargetExportOrImport(lookupTable[potentialTarget], moduleName.substring(potentialTarget.length), false, potentialTarget);
 			function matchesPatternWithTrailer(target, name) {
 				if (endsWith(target, "*")) return false;
 				const starPos = target.indexOf("*");
@@ -52984,8 +53587,7 @@ ${lanes.join("\n")}
 						traceIfEnabled(state, Diagnostics.Entering_conditional_exports);
 						for (const condition of getOwnKeys(target)) if (condition === "default" || state.conditions.includes(condition) || isApplicableVersionedTypesKey(state.conditions, condition)) {
 							traceIfEnabled(state, Diagnostics.Matched_0_condition_1, isImports ? "imports" : "exports", condition);
-							const subTarget = target[condition];
-							const result = loadModuleFromTargetExportOrImport(subTarget, subpath, pattern, key);
+							const result = loadModuleFromTargetExportOrImport(target[condition], subpath, pattern, key);
 							if (result) {
 								traceIfEnabled(state, Diagnostics.Resolved_under_condition_0, condition);
 								traceIfEnabled(state, Diagnostics.Exiting_conditional_exports);
@@ -53554,8 +54156,7 @@ ${lanes.join("\n")}
 					if (isPrivateIdentifier(name)) {
 						const containingClass = getContainingClass(node);
 						if (!containingClass) return;
-						const containingClassSymbol = containingClass.symbol;
-						return getSymbolNameForPrivateIdentifier(containingClassSymbol, name.escapedText);
+						return getSymbolNameForPrivateIdentifier(containingClass.symbol, name.escapedText);
 					}
 					if (isJsxNamespacedName(name)) return getEscapedTextOfJsxNamespacedName(name);
 					return isPropertyNameLiteral(name) ? getEscapedTextOfIdentifierOrLiteral(name) : void 0;
@@ -54375,8 +54976,7 @@ ${lanes.join("\n")}
 						if (isAssignmentOperator(operator) && !isAssignmentTarget(node)) {
 							bindAssignmentTargetFlow(node.left);
 							if (operator === 64 && node.left.kind === 213) {
-								const elementAccess = node.left;
-								if (isNarrowableOperand(elementAccess.expression)) currentFlow = createFlowMutation(256, currentFlow, node);
+								if (isNarrowableOperand(node.left.expression)) currentFlow = createFlowMutation(256, currentFlow, node);
 							}
 						}
 					}
@@ -54907,7 +55507,7 @@ ${lanes.join("\n")}
 						const expr = node;
 						if (currentFlow && isNarrowableReference(expr)) expr.flowNode = currentFlow;
 						if (isSpecialPropertyDeclaration(expr)) bindSpecialPropertyDeclaration(expr);
-						if (isInJSFile(expr) && file.commonJsModuleIndicator && isModuleExportsAccessExpression(expr) && !lookupSymbolForName(blockScopeContainer, "module")) declareSymbol(file.locals, void 0, expr.expression, 134217729, 111550);
+						if (isInJSFile(expr) && file.commonJsModuleIndicator && isModuleExportsAccessExpression(expr) && !lookupSymbolForName(blockScopeContainer, "module")) declareSymbol(file.locals, void 0, expr.expression, 0x8000001, 111550);
 						break;
 					case 227:
 						switch (getAssignmentDeclarationKind(node)) {
@@ -55606,10 +56206,7 @@ ${lanes.join("\n")}
 					visitType(getTypeOfSymbol(symbol));
 					if (symbol.exports) symbol.exports.forEach(visitSymbol);
 					forEach(symbol.declarations, (d) => {
-						if (d.type && d.type.kind === 187) {
-							const query = d.type;
-							visitSymbol(getResolvedSymbol(getFirstIdentifier2(query.exprName)));
-						}
+						if (d.type && d.type.kind === 187) visitSymbol(getResolvedSymbol(getFirstIdentifier2(d.type.exprName)));
 					});
 					return false;
 				}
@@ -56123,8 +56720,7 @@ ${lanes.join("\n")}
 			} else if (Array.isArray(exports2)) return forEach(exports2, (e) => tryGetModuleNameFromExportsOrImports(options, host, targetFilePath, packageDirectory, packageName, e, conditions, mode, isImports, preferTsExtension));
 			else if (typeof exports2 === "object" && exports2 !== null) {
 				for (const key of getOwnKeys(exports2)) if (key === "default" || conditions.indexOf(key) >= 0 || isApplicableVersionedTypesKey(conditions, key)) {
-					const subTarget = exports2[key];
-					const result = tryGetModuleNameFromExportsOrImports(options, host, targetFilePath, packageDirectory, packageName, subTarget, conditions, mode, isImports, preferTsExtension);
+					const result = tryGetModuleNameFromExportsOrImports(options, host, targetFilePath, packageDirectory, packageName, exports2[key], conditions, mode, isImports, preferTsExtension);
 					if (result) return result;
 				}
 			}
@@ -56384,43 +56980,43 @@ ${lanes.join("\n")}
 			TypeFacts3[TypeFacts3["IsUndefined"] = 16777216] = "IsUndefined";
 			TypeFacts3[TypeFacts3["IsNull"] = 33554432] = "IsNull";
 			TypeFacts3[TypeFacts3["IsUndefinedOrNull"] = 50331648] = "IsUndefinedOrNull";
-			TypeFacts3[TypeFacts3["All"] = 134217727] = "All";
+			TypeFacts3[TypeFacts3["All"] = 0x7ffffff] = "All";
 			TypeFacts3[TypeFacts3["BaseStringStrictFacts"] = 3735041] = "BaseStringStrictFacts";
-			TypeFacts3[TypeFacts3["BaseStringFacts"] = 12582401] = "BaseStringFacts";
-			TypeFacts3[TypeFacts3["StringStrictFacts"] = 16317953] = "StringStrictFacts";
-			TypeFacts3[TypeFacts3["StringFacts"] = 16776705] = "StringFacts";
-			TypeFacts3[TypeFacts3["EmptyStringStrictFacts"] = 12123649] = "EmptyStringStrictFacts";
-			TypeFacts3[TypeFacts3["EmptyStringFacts"] = 12582401] = "EmptyStringFacts";
+			TypeFacts3[TypeFacts3["BaseStringFacts"] = 0xbffe01] = "BaseStringFacts";
+			TypeFacts3[TypeFacts3["StringStrictFacts"] = 0xf8fe01] = "StringStrictFacts";
+			TypeFacts3[TypeFacts3["StringFacts"] = 0xfffe01] = "StringFacts";
+			TypeFacts3[TypeFacts3["EmptyStringStrictFacts"] = 0xb8fe01] = "EmptyStringStrictFacts";
+			TypeFacts3[TypeFacts3["EmptyStringFacts"] = 0xbffe01] = "EmptyStringFacts";
 			TypeFacts3[TypeFacts3["NonEmptyStringStrictFacts"] = 7929345] = "NonEmptyStringStrictFacts";
-			TypeFacts3[TypeFacts3["NonEmptyStringFacts"] = 16776705] = "NonEmptyStringFacts";
+			TypeFacts3[TypeFacts3["NonEmptyStringFacts"] = 0xfffe01] = "NonEmptyStringFacts";
 			TypeFacts3[TypeFacts3["BaseNumberStrictFacts"] = 3734786] = "BaseNumberStrictFacts";
-			TypeFacts3[TypeFacts3["BaseNumberFacts"] = 12582146] = "BaseNumberFacts";
-			TypeFacts3[TypeFacts3["NumberStrictFacts"] = 16317698] = "NumberStrictFacts";
-			TypeFacts3[TypeFacts3["NumberFacts"] = 16776450] = "NumberFacts";
-			TypeFacts3[TypeFacts3["ZeroNumberStrictFacts"] = 12123394] = "ZeroNumberStrictFacts";
-			TypeFacts3[TypeFacts3["ZeroNumberFacts"] = 12582146] = "ZeroNumberFacts";
+			TypeFacts3[TypeFacts3["BaseNumberFacts"] = 0xbffd02] = "BaseNumberFacts";
+			TypeFacts3[TypeFacts3["NumberStrictFacts"] = 0xf8fd02] = "NumberStrictFacts";
+			TypeFacts3[TypeFacts3["NumberFacts"] = 0xfffd02] = "NumberFacts";
+			TypeFacts3[TypeFacts3["ZeroNumberStrictFacts"] = 0xb8fd02] = "ZeroNumberStrictFacts";
+			TypeFacts3[TypeFacts3["ZeroNumberFacts"] = 0xbffd02] = "ZeroNumberFacts";
 			TypeFacts3[TypeFacts3["NonZeroNumberStrictFacts"] = 7929090] = "NonZeroNumberStrictFacts";
-			TypeFacts3[TypeFacts3["NonZeroNumberFacts"] = 16776450] = "NonZeroNumberFacts";
+			TypeFacts3[TypeFacts3["NonZeroNumberFacts"] = 0xfffd02] = "NonZeroNumberFacts";
 			TypeFacts3[TypeFacts3["BaseBigIntStrictFacts"] = 3734276] = "BaseBigIntStrictFacts";
-			TypeFacts3[TypeFacts3["BaseBigIntFacts"] = 12581636] = "BaseBigIntFacts";
-			TypeFacts3[TypeFacts3["BigIntStrictFacts"] = 16317188] = "BigIntStrictFacts";
-			TypeFacts3[TypeFacts3["BigIntFacts"] = 16775940] = "BigIntFacts";
-			TypeFacts3[TypeFacts3["ZeroBigIntStrictFacts"] = 12122884] = "ZeroBigIntStrictFacts";
-			TypeFacts3[TypeFacts3["ZeroBigIntFacts"] = 12581636] = "ZeroBigIntFacts";
+			TypeFacts3[TypeFacts3["BaseBigIntFacts"] = 0xbffb04] = "BaseBigIntFacts";
+			TypeFacts3[TypeFacts3["BigIntStrictFacts"] = 0xf8fb04] = "BigIntStrictFacts";
+			TypeFacts3[TypeFacts3["BigIntFacts"] = 0xfffb04] = "BigIntFacts";
+			TypeFacts3[TypeFacts3["ZeroBigIntStrictFacts"] = 0xb8fb04] = "ZeroBigIntStrictFacts";
+			TypeFacts3[TypeFacts3["ZeroBigIntFacts"] = 0xbffb04] = "ZeroBigIntFacts";
 			TypeFacts3[TypeFacts3["NonZeroBigIntStrictFacts"] = 7928580] = "NonZeroBigIntStrictFacts";
-			TypeFacts3[TypeFacts3["NonZeroBigIntFacts"] = 16775940] = "NonZeroBigIntFacts";
+			TypeFacts3[TypeFacts3["NonZeroBigIntFacts"] = 0xfffb04] = "NonZeroBigIntFacts";
 			TypeFacts3[TypeFacts3["BaseBooleanStrictFacts"] = 3733256] = "BaseBooleanStrictFacts";
-			TypeFacts3[TypeFacts3["BaseBooleanFacts"] = 12580616] = "BaseBooleanFacts";
-			TypeFacts3[TypeFacts3["BooleanStrictFacts"] = 16316168] = "BooleanStrictFacts";
-			TypeFacts3[TypeFacts3["BooleanFacts"] = 16774920] = "BooleanFacts";
-			TypeFacts3[TypeFacts3["FalseStrictFacts"] = 12121864] = "FalseStrictFacts";
-			TypeFacts3[TypeFacts3["FalseFacts"] = 12580616] = "FalseFacts";
+			TypeFacts3[TypeFacts3["BaseBooleanFacts"] = 0xbff708] = "BaseBooleanFacts";
+			TypeFacts3[TypeFacts3["BooleanStrictFacts"] = 0xf8f708] = "BooleanStrictFacts";
+			TypeFacts3[TypeFacts3["BooleanFacts"] = 0xfff708] = "BooleanFacts";
+			TypeFacts3[TypeFacts3["FalseStrictFacts"] = 0xb8f708] = "FalseStrictFacts";
+			TypeFacts3[TypeFacts3["FalseFacts"] = 0xbff708] = "FalseFacts";
 			TypeFacts3[TypeFacts3["TrueStrictFacts"] = 7927560] = "TrueStrictFacts";
-			TypeFacts3[TypeFacts3["TrueFacts"] = 16774920] = "TrueFacts";
+			TypeFacts3[TypeFacts3["TrueFacts"] = 0xfff708] = "TrueFacts";
 			TypeFacts3[TypeFacts3["SymbolStrictFacts"] = 7925520] = "SymbolStrictFacts";
-			TypeFacts3[TypeFacts3["SymbolFacts"] = 16772880] = "SymbolFacts";
+			TypeFacts3[TypeFacts3["SymbolFacts"] = 0xffef10] = "SymbolFacts";
 			TypeFacts3[TypeFacts3["ObjectStrictFacts"] = 7888800] = "ObjectStrictFacts";
-			TypeFacts3[TypeFacts3["ObjectFacts"] = 16736160] = "ObjectFacts";
+			TypeFacts3[TypeFacts3["ObjectFacts"] = 0xff5fa0] = "ObjectFacts";
 			TypeFacts3[TypeFacts3["FunctionStrictFacts"] = 7880640] = "FunctionStrictFacts";
 			TypeFacts3[TypeFacts3["FunctionFacts"] = 16728e3] = "FunctionFacts";
 			TypeFacts3[TypeFacts3["VoidFacts"] = 9830144] = "VoidFacts";
@@ -56431,7 +57027,7 @@ ${lanes.join("\n")}
 			TypeFacts3[TypeFacts3["UnknownFacts"] = 83886079] = "UnknownFacts";
 			TypeFacts3[TypeFacts3["AllTypeofNE"] = 556800] = "AllTypeofNE";
 			TypeFacts3[TypeFacts3["OrFactsMask"] = 8256] = "OrFactsMask";
-			TypeFacts3[TypeFacts3["AndFactsMask"] = 134209471] = "AndFactsMask";
+			TypeFacts3[TypeFacts3["AndFactsMask"] = 0x7ffdfbf] = "AndFactsMask";
 			return TypeFacts3;
 		})(TypeFacts || {});
 		var typeofNEFacts = new Map(Object.entries({
@@ -57367,8 +57963,7 @@ ${lanes.join("\n")}
 				return diagnostic;
 			}
 			function getVerbatimModuleSyntaxErrorMessage(node) {
-				const fileName = getSourceFileOfNode(node).fileName;
-				if (fileExtensionIsOneOf(fileName, [".cts", ".cjs"])) return Diagnostics.ECMAScript_imports_and_exports_cannot_be_written_in_a_CommonJS_file_under_verbatimModuleSyntax;
+				if (fileExtensionIsOneOf(getSourceFileOfNode(node).fileName, [".cts", ".cjs"])) return Diagnostics.ECMAScript_imports_and_exports_cannot_be_written_in_a_CommonJS_file_under_verbatimModuleSyntax;
 				else return Diagnostics.ECMAScript_imports_and_exports_cannot_be_written_in_a_CommonJS_file_under_verbatimModuleSyntax_Adjust_the_type_field_in_the_nearest_package_json_to_make_this_file_an_ECMAScript_module_or_adjust_your_verbatimModuleSyntax_module_and_moduleResolution_settings_in_TypeScript;
 			}
 			function addErrorOrSuggestion(isError, diagnostic) {
@@ -57812,8 +58407,7 @@ ${lanes.join("\n")}
 							return true;
 						}
 						if (location === container && !isStatic(location)) {
-							const instanceType = getDeclaredTypeOfSymbol(classSymbol).thisType;
-							if (getPropertyOfType(instanceType, name)) {
+							if (getPropertyOfType(getDeclaredTypeOfSymbol(classSymbol).thisType, name)) {
 								error2(errorLocation, Diagnostics.Cannot_find_name_0_Did_you_mean_the_instance_member_this_0, diagnosticName(nameArg));
 								return true;
 							}
@@ -58494,10 +59088,7 @@ ${lanes.join("\n")}
 			}
 			function resolveExternalModule(location, moduleReference, moduleNotFoundError, errorNode, isForAugmentation = false) {
 				var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
-				if (errorNode && startsWith(moduleReference, "@types/")) {
-					const diag2 = Diagnostics.Cannot_import_type_declaration_files_Consider_importing_0_instead_of_1;
-					error2(errorNode, diag2, removePrefix(moduleReference, "@types/"), moduleReference);
-				}
+				if (errorNode && startsWith(moduleReference, "@types/")) error2(errorNode, Diagnostics.Cannot_import_type_declaration_files_Consider_importing_0_instead_of_1, removePrefix(moduleReference, "@types/"), moduleReference);
 				const ambientModule = tryFindAmbientModule(moduleReference, true);
 				if (ambientModule) return ambientModule;
 				const currentSourceFile = getSourceFileOfNode(location);
@@ -58563,10 +59154,8 @@ ${lanes.join("\n")}
 				}
 				if (!errorNode) return;
 				if (resolvedModule && !resolutionExtensionIsTSOrJson(resolvedModule.extension) && resolutionDiagnostic === void 0 || resolutionDiagnostic === Diagnostics.Could_not_find_a_declaration_file_for_module_0_1_implicitly_has_an_any_type) {
-					if (isForAugmentation) {
-						const diag2 = Diagnostics.Invalid_module_name_in_augmentation_Module_0_resolves_to_an_untyped_module_at_1_which_cannot_be_augmented;
-						error2(errorNode, diag2, moduleReference, resolvedModule.resolvedFileName);
-					} else errorOnImplicitAnyModule(noImplicitAny && !!moduleNotFoundError, errorNode, currentSourceFile, mode, resolvedModule, moduleReference);
+					if (isForAugmentation) error2(errorNode, Diagnostics.Invalid_module_name_in_augmentation_Module_0_resolves_to_an_untyped_module_at_1_which_cannot_be_augmented, moduleReference, resolvedModule.resolvedFileName);
+					else errorOnImplicitAnyModule(noImplicitAny && !!moduleNotFoundError, errorNode, currentSourceFile, mode, resolvedModule, moduleReference);
 					return;
 				}
 				if (moduleNotFoundError) {
@@ -59780,7 +60369,7 @@ ${lanes.join("\n")}
 						const indexTypeNode = typeToTypeNodeHelper(indexedType, context);
 						return factory.createTypeOperatorNode(143, indexTypeNode);
 					}
-					if (type.flags & 134217728) {
+					if (type.flags & 0x8000000) {
 						const texts = type.texts;
 						const types = type.types;
 						const templateHead = factory.createTemplateHead(texts[0]);
@@ -59977,14 +60566,8 @@ ${lanes.join("\n")}
 								context.approximateLength += 2;
 								return setEmitFlags(factory.createTypeLiteralNode(void 0), 1);
 							}
-							if (resolved.callSignatures.length === 1 && !resolved.constructSignatures.length) {
-								const signature = resolved.callSignatures[0];
-								return signatureToSignatureDeclarationHelper(signature, 185, context);
-							}
-							if (resolved.constructSignatures.length === 1 && !resolved.callSignatures.length) {
-								const signature = resolved.constructSignatures[0];
-								return signatureToSignatureDeclarationHelper(signature, 186, context);
-							}
+							if (resolved.callSignatures.length === 1 && !resolved.constructSignatures.length) return signatureToSignatureDeclarationHelper(resolved.callSignatures[0], 185, context);
+							if (resolved.constructSignatures.length === 1 && !resolved.callSignatures.length) return signatureToSignatureDeclarationHelper(resolved.constructSignatures[0], 186, context);
 						}
 						const abstractSignatures = filter(resolved.constructSignatures, (signature) => !!(signature.flags & 4));
 						if (some(abstractSignatures)) {
@@ -60065,8 +60648,7 @@ ${lanes.join("\n")}
 									if (isReferenceToType2(type2, getGlobalIterableType(false)) || isReferenceToType2(type2, getGlobalIterableIteratorType(false)) || isReferenceToType2(type2, getGlobalAsyncIterableType(false)) || isReferenceToType2(type2, getGlobalAsyncIterableIteratorType(false))) {
 										if (!type2.node || !isTypeReferenceNode(type2.node) || !type2.node.typeArguments || type2.node.typeArguments.length < typeParameterCount) while (typeParameterCount > 0) {
 											const typeArgument = typeArguments[typeParameterCount - 1];
-											const typeParameter = type2.target.typeParameters[typeParameterCount - 1];
-											const defaultType = getDefaultFromTypeParameter(typeParameter);
+											const defaultType = getDefaultFromTypeParameter(type2.target.typeParameters[typeParameterCount - 1]);
 											if (!defaultType || !isTypeIdenticalTo(typeArgument, defaultType)) break;
 											typeParameterCount--;
 										}
@@ -60503,10 +61085,7 @@ ${lanes.join("\n")}
 							}
 						});
 						if (context.flags & 4 && some(typeParameters)) cleanupTypeParams = pushFakeScope2("typeParams", (add) => {
-							for (const typeParam of typeParameters ?? emptyArray) {
-								const typeParamName = typeParameterToName(typeParam, context).escapedText;
-								add(typeParamName, typeParam.symbol);
-							}
+							for (const typeParam of typeParameters ?? emptyArray) add(typeParameterToName(typeParam, context).escapedText, typeParam.symbol);
 						});
 					}
 					return () => {
@@ -61410,8 +61989,7 @@ ${lanes.join("\n")}
 					function serializeTypeAlias(symbol, symbolName2, modifierFlags) {
 						var _a2;
 						const aliasType = getDeclaredTypeOfTypeAlias(symbol);
-						const typeParams = getSymbolLinks(symbol).typeParameters;
-						const typeParamDecls = map(typeParams, (p) => typeParameterToDeclaration(p, context));
+						const typeParamDecls = map(getSymbolLinks(symbol).typeParameters, (p) => typeParameterToDeclaration(p, context));
 						const jsdocAliasDecl = (_a2 = symbol.declarations) == null ? void 0 : _a2.find(isJSDocTypeAlias);
 						const commentText = getTextOfJSDocComment(jsdocAliasDecl ? jsdocAliasDecl.comment || jsdocAliasDecl.parent.comment : void 0);
 						const restoreFlags = saveRestoreFlags(context);
@@ -62225,8 +62803,7 @@ ${lanes.join("\n")}
 							pushIfUnique(result, resultNode);
 						}
 						if (isInternalModuleImportEqualsDeclaration(declaration)) {
-							const internalModuleReference = declaration.moduleReference;
-							const importSymbol = resolveName(declaration, getFirstIdentifier(internalModuleReference).escapedText, 901119, void 0, false);
+							const importSymbol = resolveName(declaration, getFirstIdentifier(declaration.moduleReference).escapedText, 901119, void 0, false);
 							if (importSymbol && visited) {
 								if (tryAddToSet(visited, getSymbolId(importSymbol))) buildVisibleNodeList(importSymbol.declarations);
 							}
@@ -62442,10 +63019,7 @@ ${lanes.join("\n")}
 					const indexType = getIndexType(getNonNullableTypeIfNeeded(checkExpression(declaration.parent.parent.expression, checkMode)));
 					return indexType.flags & 4456448 ? getExtractStringType(indexType) : stringType;
 				}
-				if (isVariableDeclaration(declaration) && declaration.parent.parent.kind === 251) {
-					const forOfStatement = declaration.parent.parent;
-					return checkRightHandSideOfForOf(forOfStatement) || anyType;
-				}
+				if (isVariableDeclaration(declaration) && declaration.parent.parent.kind === 251) return checkRightHandSideOfForOf(declaration.parent.parent) || anyType;
 				if (isBindingPattern(declaration.parent)) return getTypeForBindingElement(declaration);
 				const isProperty = isPropertyDeclaration(declaration) && !hasAccessorModifier(declaration) || isPropertySignature(declaration) || isJSDocPropertyTag(declaration);
 				const isOptional = includeOptionality && isOptionalDeclaration(declaration);
@@ -62846,7 +63420,7 @@ ${lanes.join("\n")}
 			function getTypeOfVariableOrParameterOrPropertyWorker(symbol) {
 				if (symbol.flags & 4194304) return getTypeOfPrototypeProperty(symbol);
 				if (symbol === requireSymbol) return anyType;
-				if (symbol.flags & 134217728 && symbol.valueDeclaration) {
+				if (symbol.flags & 0x8000000 && symbol.valueDeclaration) {
 					const fileSymbol = getSymbolOfDeclaration(getSourceFileOfNode(symbol.valueDeclaration));
 					const result = createSymbol(fileSymbol.flags, "exports");
 					result.declarations = fileSymbol.declarations ? fileSymbol.declarations.slice() : [];
@@ -63818,10 +64392,7 @@ ${lanes.join("\n")}
 					if (names) {
 						const duplicates = [];
 						const uniqueNames = /* @__PURE__ */ new Set();
-						for (let i = 0; i < names.length; i++) {
-							const name = names[i];
-							if (!tryAddToSet(uniqueNames, name)) duplicates.push(i);
-						}
+						for (let i = 0; i < names.length; i++) if (!tryAddToSet(uniqueNames, names[i])) duplicates.push(i);
 						const counters = /* @__PURE__ */ new Map();
 						for (const i of duplicates) {
 							let counter = counters.get(names[i]) ?? 1;
@@ -64068,7 +64639,7 @@ ${lanes.join("\n")}
 				setStructuredTypeMembers(type, members, emptyArray, emptyArray, emptyArray);
 				if (symbol.flags & 32) {
 					const baseConstructorType = getBaseConstructorTypeOfClass(getDeclaredTypeOfClassOrInterface(symbol));
-					if (baseConstructorType.flags & 11272192) {
+					if (baseConstructorType.flags & 0xac0000) {
 						members = createSymbolTable(getNamedOrIndexSignatureMembers(members));
 						addInheritedMembers(members, getPropertiesOfType(baseConstructorType));
 					} else if (baseConstructorType === anyType) baseConstructorIndexInfo = anyBaseTypeIndexInfo;
@@ -64157,7 +64728,7 @@ ${lanes.join("\n")}
 			function forEachMappedTypePropertyKeyTypeAndIndexSignatureKeyType(type, include, stringsOnly, cb) {
 				for (const prop of getPropertiesOfType(type)) cb(getLiteralTypeFromProperty(prop, include));
 				if (type.flags & 1) cb(stringType);
-				else for (const info of getIndexInfosOfType(type)) if (!stringsOnly || info.keyType.flags & 134217732) cb(info.keyType);
+				else for (const info of getIndexInfosOfType(type)) if (!stringsOnly || info.keyType.flags & 0x8000004) cb(info.keyType);
 			}
 			function resolveMappedTypeMembers(type) {
 				const members = createSymbolTable();
@@ -64501,7 +65072,7 @@ ${lanes.join("\n")}
 						return t.flags & 1048576 && baseTypes.length === types.length ? getUnionType(baseTypes) : t.flags & 2097152 && baseTypes.length ? getIntersectionType(baseTypes) : void 0;
 					}
 					if (t.flags & 4194304) return stringNumberSymbolType;
-					if (t.flags & 134217728) {
+					if (t.flags & 0x8000000) {
 						const types = t.types;
 						const constraints = mapDefined(types, getBaseConstraint);
 						return constraints.length === types.length ? getTemplateLiteralType(t.texts, constraints) : stringType;
@@ -65208,7 +65779,7 @@ ${lanes.join("\n")}
 				if (!signature.isolatedSignatureType) {
 					const kind = (_a = signature.declaration) == null ? void 0 : _a.kind;
 					const isConstructor = kind === void 0 || kind === 177 || kind === 181 || kind === 186;
-					const type = createObjectType(134217744, (_b = signature.declaration) == null ? void 0 : _b.symbol);
+					const type = createObjectType(0x8000010, (_b = signature.declaration) == null ? void 0 : _b.symbol);
 					type.members = emptySymbols;
 					type.properties = emptyArray;
 					type.callSignatures = !isConstructor ? [signature] : emptyArray;
@@ -66163,7 +66734,7 @@ ${lanes.join("\n")}
 					if (flags & 465829888) includes |= 33554432;
 					if (flags & 2097152 && getObjectFlags(type) & 67108864) includes |= 536870912;
 					if (type === wildcardType) includes |= 8388608;
-					if (isErrorType(type)) includes |= 1073741824;
+					if (isErrorType(type)) includes |= 0x40000000;
 					if (!strictNullChecks && flags & 98304) {
 						if (!(getObjectFlags(type) & 65536)) includes |= 4194304;
 					} else {
@@ -66246,7 +66817,7 @@ ${lanes.join("\n")}
 				}
 			}
 			function isTypeMatchedByTemplateLiteralOrStringMapping(type, template) {
-				return template.flags & 134217728 ? isTypeMatchedByTemplateLiteralType(type, template) : isMemberOfStringMapping(type, template);
+				return template.flags & 0x8000000 ? isTypeMatchedByTemplateLiteralType(type, template) : isMemberOfStringMapping(type, template);
 			}
 			function removeConstrainedTypeVariables(types) {
 				const typeVariables = [];
@@ -66309,7 +66880,7 @@ ${lanes.join("\n")}
 				let typeSet = [];
 				const includes = addTypesToUnion(typeSet, 0, types);
 				if (unionReduction !== 0) {
-					if (includes & 3) return includes & 1 ? includes & 8388608 ? wildcardType : includes & 1073741824 ? errorType : anyType : unknownType;
+					if (includes & 3) return includes & 1 ? includes & 8388608 ? wildcardType : includes & 0x40000000 ? errorType : anyType : unknownType;
 					if (includes & 32768) {
 						if (typeSet.length >= 2 && typeSet[0] === undefinedType && typeSet[1] === missingType) orderedRemoveItemAt(typeSet, 1);
 					}
@@ -66396,7 +66967,7 @@ ${lanes.join("\n")}
 				} else {
 					if (flags & 3) {
 						if (type === wildcardType) includes |= 8388608;
-						if (isErrorType(type)) includes |= 1073741824;
+						if (isErrorType(type)) includes |= 0x40000000;
 					} else if (strictNullChecks || !(flags & 98304)) {
 						if (type === missingType) {
 							includes |= 262144;
@@ -66493,7 +67064,7 @@ ${lanes.join("\n")}
 				if (includes & 131072) return contains(typeSet, silentNeverType) ? silentNeverType : neverType;
 				if (strictNullChecks && includes & 98304 && includes & 84410368 || includes & 67108864 && includes & 402783228 || includes & 402653316 && includes & 67238776 || includes & 296 && includes & 469891796 || includes & 2112 && includes & 469889980 || includes & 12288 && includes & 469879804 || includes & 49152 && includes & 469842940) return neverType;
 				if (includes & 402653184 && includes & 128 && extractRedundantTemplateLiterals(typeSet)) return neverType;
-				if (includes & 1) return includes & 8388608 ? wildcardType : includes & 1073741824 ? errorType : anyType;
+				if (includes & 1) return includes & 8388608 ? wildcardType : includes & 0x40000000 ? errorType : anyType;
 				if (!strictNullChecks && includes & 98304) return includes & 16777216 ? neverType : includes & 32768 ? undefinedType : nullType;
 				if (includes & 4 && includes & 402653312 || includes & 8 && includes & 256 || includes & 64 && includes & 2048 || includes & 4096 && includes & 8192 || includes & 16384 && includes & 32768 || includes & 16777216 && includes & 470302716) {
 					if (!(flags & 1)) removeRedundantSupertypes(typeSet, includes);
@@ -66587,7 +67158,7 @@ ${lanes.join("\n")}
 					const types = map(node.types, getTypeFromTypeNode);
 					const emptyIndex = types.length === 2 ? types.indexOf(emptyTypeLiteralType) : -1;
 					const t = emptyIndex >= 0 ? types[1 - emptyIndex] : unknownType;
-					links.resolvedType = getIntersectionType(types, !!(t.flags & 76 || t.flags & 134217728 && isPatternLiteralType(t)) ? 1 : 0, aliasSymbol, getTypeArgumentsForAliasSymbol(aliasSymbol));
+					links.resolvedType = getIntersectionType(types, !!(t.flags & 76 || t.flags & 0x8000000 && isPatternLiteralType(t)) ? 1 : 0, aliasSymbol, getTypeArgumentsForAliasSymbol(aliasSymbol));
 				}
 				return links.resolvedType;
 			}
@@ -66628,7 +67199,7 @@ ${lanes.join("\n")}
 				const typeVariable = getTypeParameterFromMappedType(mappedType);
 				return isDistributive(getNameTypeFromMappedType(mappedType) || typeVariable);
 				function isDistributive(type) {
-					return type.flags & 470810623 ? true : type.flags & 16777216 ? type.root.isDistributive && type.checkType === typeVariable : type.flags & 137363456 ? every(type.types, isDistributive) : type.flags & 8388608 ? isDistributive(type.objectType) && isDistributive(type.indexType) : type.flags & 33554432 ? isDistributive(type.baseType) && isDistributive(type.constraint) : type.flags & 268435456 ? isDistributive(type.type) : false;
+					return type.flags & 470810623 ? true : type.flags & 16777216 ? type.root.isDistributive && type.checkType === typeVariable : type.flags & 0x8300000 ? every(type.types, isDistributive) : type.flags & 8388608 ? isDistributive(type.objectType) && isDistributive(type.indexType) : type.flags & 33554432 ? isDistributive(type.baseType) && isDistributive(type.constraint) : type.flags & 268435456 ? isDistributive(type.type) : false;
 				}
 			}
 			function getLiteralTypeFromPropertyName(name) {
@@ -66718,7 +67289,7 @@ ${lanes.join("\n")}
 						if (t.flags & 101248) {
 							text += getTemplateStringForType(t) || "";
 							text += texts2[i + 1];
-						} else if (t.flags & 134217728) {
+						} else if (t.flags & 0x8000000) {
 							text += t.texts[0];
 							if (!addSpans(t.texts, t.types)) return false;
 							text += texts2[i + 1];
@@ -66735,13 +67306,13 @@ ${lanes.join("\n")}
 				return type.flags & 128 ? type.value : type.flags & 256 ? "" + type.value : type.flags & 2048 ? pseudoBigIntToString(type.value) : type.flags & 98816 ? type.intrinsicName : void 0;
 			}
 			function createTemplateLiteralType(texts, types) {
-				const type = createType(134217728);
+				const type = createType(0x8000000);
 				type.texts = texts;
 				type.types = types;
 				return type;
 			}
 			function getStringMappingType(symbol, type) {
-				return type.flags & 1179648 ? mapType(type, (t) => getStringMappingType(symbol, t)) : type.flags & 128 ? getStringLiteralType(applyStringMapping(symbol, type.value)) : type.flags & 134217728 ? getTemplateLiteralType(...applyTemplateStringMapping(symbol, type.texts, type.types)) : type.flags & 268435456 && symbol === type.symbol ? type : type.flags & 268435461 || isGenericIndexType(type) ? getStringMappingTypeForGenericType(symbol, type) : isPatternLiteralPlaceholderType(type) ? getStringMappingTypeForGenericType(symbol, getTemplateLiteralType(["", ""], [type])) : type;
+				return type.flags & 1179648 ? mapType(type, (t) => getStringMappingType(symbol, t)) : type.flags & 128 ? getStringLiteralType(applyStringMapping(symbol, type.value)) : type.flags & 0x8000000 ? getTemplateLiteralType(...applyTemplateStringMapping(symbol, type.texts, type.types)) : type.flags & 268435456 && symbol === type.symbol ? type : type.flags & 268435461 || isGenericIndexType(type) ? getStringMappingTypeForGenericType(symbol, type) : isPatternLiteralPlaceholderType(type) ? getStringMappingTypeForGenericType(symbol, getTemplateLiteralType(["", ""], [type])) : type;
 			}
 			function applyStringMapping(symbol, str) {
 				switch (intrinsicTypeKinds.get(symbol.escapedName)) {
@@ -66932,7 +67503,7 @@ ${lanes.join("\n")}
 				return !!(type.flags & 77) || isPatternLiteralType(type);
 			}
 			function isPatternLiteralType(type) {
-				return !!(type.flags & 134217728) && every(type.types, isPatternLiteralPlaceholderType) || !!(type.flags & 268435456) && isPatternLiteralPlaceholderType(type.type);
+				return !!(type.flags & 0x8000000) && every(type.types, isPatternLiteralPlaceholderType) || !!(type.flags & 268435456) && isPatternLiteralPlaceholderType(type.type);
 			}
 			function isGenericStringLikeType(type) {
 				return !!(type.flags & 402653184) && !isPatternLiteralType(type);
@@ -66949,11 +67520,11 @@ ${lanes.join("\n")}
 			function getGenericObjectFlags(type) {
 				if (type.flags & 3145728) {
 					if (!(type.objectFlags & 2097152)) type.objectFlags |= 2097152 | reduceLeft(type.types, (flags, t) => flags | getGenericObjectFlags(t), 0);
-					return type.objectFlags & 12582912;
+					return type.objectFlags & 0xc00000;
 				}
 				if (type.flags & 33554432) {
 					if (!(type.objectFlags & 2097152)) type.objectFlags |= 2097152 | getGenericObjectFlags(type.baseType) | getGenericObjectFlags(type.constraint);
-					return type.objectFlags & 12582912;
+					return type.objectFlags & 0xc00000;
 				}
 				return (type.flags & 58982400 || isGenericMappedType(type) || isGenericTupleType(type) ? 4194304 : 0) | (type.flags & 63176704 || isGenericStringLikeType(type) ? 8388608 : 0);
 			}
@@ -67737,7 +68308,7 @@ ${lanes.join("\n")}
 					let result = target.instantiations.get(id);
 					if (!result) {
 						let newMapper = createTypeMapper(typeParameters, typeArguments);
-						if (target.objectFlags & 134217728 && mapper) newMapper = combineTypeMappers(newMapper, mapper);
+						if (target.objectFlags & 0x8000000 && mapper) newMapper = combineTypeMappers(newMapper, mapper);
 						result = target.objectFlags & 4 ? createDeferredTypeReference(type.target, type.node, newMapper, newAliasSymbol, newAliasTypeArguments) : target.objectFlags & 32 ? instantiateMappedType(target, newMapper, newAliasSymbol, newAliasTypeArguments) : instantiateAnonymousType(target, newMapper, newAliasSymbol, newAliasTypeArguments);
 						target.instantiations.set(id, result);
 						const resultObjectFlags = getObjectFlags(result);
@@ -67768,8 +68339,7 @@ ${lanes.join("\n")}
 						case 198: return !!tp.isThisType;
 						case 80: return !tp.isThisType && isPartOfTypeNode(node2) && maybeTypeParameterReference(node2) && getTypeFromTypeNodeWorker(node2) === tp;
 						case 187:
-							const entityName = node2.exprName;
-							const firstIdentifier = getFirstIdentifier(entityName);
+							const firstIdentifier = getFirstIdentifier(node2.exprName);
 							if (!isThisIdentifier(firstIdentifier)) {
 								const firstIdentifierSymbol = getResolvedSymbol(firstIdentifier);
 								const tpDeclaration = tp.symbol.declarations[0];
@@ -67928,7 +68498,7 @@ ${lanes.join("\n")}
 					return flags & 2097152 || origin && origin.flags & 2097152 ? getIntersectionType(newTypes, 0, newAliasSymbol, newAliasTypeArguments) : getUnionType(newTypes, 1, newAliasSymbol, newAliasTypeArguments);
 				}
 				if (flags & 4194304) return getIndexType(instantiateType(type.type, mapper));
-				if (flags & 134217728) return getTemplateLiteralType(type.texts, instantiateTypes(type.types, mapper));
+				if (flags & 0x8000000) return getTemplateLiteralType(type.texts, instantiateTypes(type.types, mapper));
 				if (flags & 268435456) return getStringMappingType(type.symbol, instantiateType(type.type, mapper));
 				if (flags & 8388608) {
 					const newAliasSymbol = aliasSymbol || type.aliasSymbol;
@@ -68092,8 +68662,7 @@ ${lanes.join("\n")}
 				})) {
 					const resultObj = errorOutputContainer || {};
 					checkTypeAssignableTo(source, target, node, headMessage, containingMessageChain, resultObj);
-					const diagnostic = resultObj.errors[resultObj.errors.length - 1];
-					addRelatedInfo(diagnostic, createDiagnosticForNode(node, signatures === constructSignatures ? Diagnostics.Did_you_mean_to_use_new_with_this_expression : Diagnostics.Did_you_mean_to_call_this_expression));
+					addRelatedInfo(resultObj.errors[resultObj.errors.length - 1], createDiagnosticForNode(node, signatures === constructSignatures ? Diagnostics.Did_you_mean_to_use_new_with_this_expression : Diagnostics.Did_you_mean_to_call_this_expression));
 					return true;
 				}
 				return false;
@@ -68234,8 +68803,7 @@ ${lanes.join("\n")}
 				if (!length(node.children)) return;
 				let memberOffset = 0;
 				for (let i = 0; i < node.children.length; i++) {
-					const child = node.children[i];
-					const elem = getElaborationElementForJsxChild(child, getNumberLiteralType(i - memberOffset), getInvalidTextDiagnostic);
+					const elem = getElaborationElementForJsxChild(node.children[i], getNumberLiteralType(i - memberOffset), getInvalidTextDiagnostic);
 					if (elem) yield elem;
 					else memberOffset++;
 				}
@@ -68297,8 +68865,7 @@ ${lanes.join("\n")}
 							if (errorOutputContainer && errorOutputContainer.skipLogging) (errorOutputContainer.errors || (errorOutputContainer.errors = [])).push(diag2);
 						}
 					} else if (nonArrayLikeTargetParts !== neverType) {
-						const child = validChildren[0];
-						const elem = getElaborationElementForJsxChild(child, childrenNameType, getInvalidTextualChildDiagnostic);
+						const elem = getElaborationElementForJsxChild(validChildren[0], childrenNameType, getInvalidTextualChildDiagnostic);
 						if (elem) result = elaborateElementwise(function* () {
 							yield elem;
 						}(), source, target, relation, containingMessageChain, errorOutputContainer) || result;
@@ -69336,7 +69903,7 @@ ${lanes.join("\n")}
 								if (result2 &= isRelatedTo(source2.constraint, target2.constraint, 3, false)) return result2;
 							}
 						}
-						if (sourceFlags & 134217728) {
+						if (sourceFlags & 0x8000000) {
 							if (arrayIsEqualTo(source2.texts, target2.texts)) {
 								const sourceTypes = source2.types;
 								const targetTypes = target2.types;
@@ -69454,8 +70021,8 @@ ${lanes.join("\n")}
 								if (result2) return result2;
 							}
 						}
-					} else if (targetFlags & 134217728) {
-						if (sourceFlags & 134217728) {
+					} else if (targetFlags & 0x8000000) {
+						if (sourceFlags & 0x8000000) {
 							if (relation === comparableRelation) return templateLiteralTypesDefinitelyUnrelated(source2, target2) ? 0 : -1;
 							instantiateType(source2, reportUnreliableMapper);
 						}
@@ -69485,8 +70052,8 @@ ${lanes.join("\n")}
 							const nameType = getNameTypeFromMappedType(mappedType);
 							if (result2 = isRelatedTo(nameType && isMappedTypeWithKeyofConstraintDeclaration(mappedType) ? getApparentMappedTypeKeys(nameType, mappedType) : nameType || getConstraintTypeFromMappedType(mappedType), target2, 1, reportErrors2)) return result2;
 						}
-					} else if (sourceFlags & 134217728 && !(targetFlags & 524288)) {
-						if (!(targetFlags & 134217728)) {
+					} else if (sourceFlags & 0x8000000 && !(targetFlags & 524288)) {
+						if (!(targetFlags & 0x8000000)) {
 							const constraint = getBaseConstraintOfType(source2);
 							if (constraint && constraint !== source2 && (result2 = isRelatedTo(constraint, target2, 1, reportErrors2))) return result2;
 						}
@@ -70012,7 +70579,7 @@ ${lanes.join("\n")}
 					const constraint = getConstraintOfType(type);
 					if (constraint && constraint !== type) return typeCouldHaveTopLevelSingletonTypes(constraint);
 				}
-				return isUnitType(type) || !!(type.flags & 134217728) || !!(type.flags & 268435456);
+				return isUnitType(type) || !!(type.flags & 0x8000000) || !!(type.flags & 268435456);
 			}
 			function getExactOptionalUnassignableProperties(source, target) {
 				if (isTupleType(source) && isTupleType(target)) return emptyArray;
@@ -70876,7 +71443,7 @@ ${lanes.join("\n")}
 			function couldContainTypeVariables(type) {
 				const objectFlags = getObjectFlags(type);
 				if (objectFlags & 524288) return !!(objectFlags & 1048576);
-				const result = !!(type.flags & 465829888 || type.flags & 524288 && !isNonGenericTopLevelType(type) && (objectFlags & 4 && (type.node || some(getTypeArguments(type), couldContainTypeVariables)) || objectFlags & 16 && type.symbol && type.symbol.flags & 14384 && type.symbol.declarations || objectFlags & 12583968) || type.flags & 3145728 && !(type.flags & 1024) && !isNonGenericTopLevelType(type) && some(type.types, couldContainTypeVariables));
+				const result = !!(type.flags & 465829888 || type.flags & 524288 && !isNonGenericTopLevelType(type) && (objectFlags & 4 && (type.node || some(getTypeArguments(type), couldContainTypeVariables)) || objectFlags & 16 && type.symbol && type.symbol.flags & 14384 && type.symbol.declarations || objectFlags & 0xc00420) || type.flags & 3145728 && !(type.flags & 1024) && !isNonGenericTopLevelType(type) && some(type.types, couldContainTypeVariables));
 				if (type.flags & 3899393) type.objectFlags |= 524288 | (result ? 1048576 : 0);
 				return result;
 			}
@@ -71019,7 +71586,7 @@ ${lanes.join("\n")}
 			}
 			function isMemberOfStringMapping(source, target) {
 				if (target.flags & 1) return true;
-				if (target.flags & 134217732) return isTypeAssignableTo(source, target);
+				if (target.flags & 0x8000004) return isTypeAssignableTo(source, target);
 				if (target.flags & 268435456) {
 					const mappingStack = [];
 					while (target.flags & 268435456) {
@@ -71035,16 +71602,16 @@ ${lanes.join("\n")}
 				if (target.flags & 4 || isTypeAssignableTo(source, target)) return true;
 				if (source.flags & 128) {
 					const value = source.value;
-					return !!(target.flags & 8 && isValidNumberString(value, false) || target.flags & 64 && isValidBigIntString(value, false) || target.flags & 98816 && value === target.intrinsicName || target.flags & 268435456 && isMemberOfStringMapping(source, target) || target.flags & 134217728 && isTypeMatchedByTemplateLiteralType(source, target));
+					return !!(target.flags & 8 && isValidNumberString(value, false) || target.flags & 64 && isValidBigIntString(value, false) || target.flags & 98816 && value === target.intrinsicName || target.flags & 268435456 && isMemberOfStringMapping(source, target) || target.flags & 0x8000000 && isTypeMatchedByTemplateLiteralType(source, target));
 				}
-				if (source.flags & 134217728) {
+				if (source.flags & 0x8000000) {
 					const texts = source.texts;
 					return texts.length === 2 && texts[0] === "" && texts[1] === "" && isTypeAssignableTo(source.types[0], target);
 				}
 				return false;
 			}
 			function inferTypesFromTemplateLiteralType(source, target) {
-				return source.flags & 128 ? inferFromLiteralPartsToTemplateLiteral([source.value], emptyArray, target) : source.flags & 134217728 ? arrayIsEqualTo(source.texts, target.texts) ? map(source.types, (s, i) => {
+				return source.flags & 128 ? inferFromLiteralPartsToTemplateLiteral([source.value], emptyArray, target) : source.flags & 0x8000000 ? arrayIsEqualTo(source.texts, target.texts) ? map(source.types, (s, i) => {
 					return isTypeAssignableTo(getBaseConstraintOrType(s), getBaseConstraintOrType(target.types[i])) ? s : getStringLikeTypeForType(s);
 				}) : inferFromLiteralPartsToTemplateLiteral(source.texts, source.types, target) : void 0;
 			}
@@ -71213,7 +71780,7 @@ ${lanes.join("\n")}
 					else if (source.flags & 1048576) {
 						const sourceTypes = source.types;
 						for (const sourceType of sourceTypes) inferFromTypes(sourceType, target);
-					} else if (target.flags & 134217728) inferToTemplateLiteralType(source, target);
+					} else if (target.flags & 0x8000000) inferToTemplateLiteralType(source, target);
 					else {
 						source = getReducedType(source);
 						if (isGenericMappedType(source) && isGenericMappedType(target)) invokeOnce(source, target, inferFromGenericMappedTypes);
@@ -71387,7 +71954,7 @@ ${lanes.join("\n")}
 									const str = source2.value;
 									if (allTypeFlags & 296 && !isValidNumberString(str, true)) allTypeFlags &= -297;
 									if (allTypeFlags & 2112 && !isValidBigIntString(str, true)) allTypeFlags &= -2113;
-									const matchingType = reduceLeft(constraintTypes, (left, right) => !(right.flags & allTypeFlags) ? left : left.flags & 4 ? left : right.flags & 4 ? source2 : left.flags & 134217728 ? left : right.flags & 134217728 && isTypeMatchedByTemplateLiteralType(source2, right) ? source2 : left.flags & 268435456 ? left : right.flags & 268435456 && str === applyStringMapping(right.symbol, str) ? source2 : left.flags & 128 ? left : right.flags & 128 && right.value === str ? right : left.flags & 8 ? left : right.flags & 8 ? getNumberLiteralType(+str) : left.flags & 32 ? left : right.flags & 32 ? getNumberLiteralType(+str) : left.flags & 256 ? left : right.flags & 256 && right.value === +str ? right : left.flags & 64 ? left : right.flags & 64 ? parseBigIntLiteralType(str) : left.flags & 2048 ? left : right.flags & 2048 && pseudoBigIntToString(right.value) === str ? right : left.flags & 16 ? left : right.flags & 16 ? str === "true" ? trueType : str === "false" ? falseType : booleanType : left.flags & 512 ? left : right.flags & 512 && right.intrinsicName === str ? right : left.flags & 32768 ? left : right.flags & 32768 && right.intrinsicName === str ? right : left.flags & 65536 ? left : right.flags & 65536 && right.intrinsicName === str ? right : left, neverType);
+									const matchingType = reduceLeft(constraintTypes, (left, right) => !(right.flags & allTypeFlags) ? left : left.flags & 4 ? left : right.flags & 4 ? source2 : left.flags & 0x8000000 ? left : right.flags & 0x8000000 && isTypeMatchedByTemplateLiteralType(source2, right) ? source2 : left.flags & 268435456 ? left : right.flags & 268435456 && str === applyStringMapping(right.symbol, str) ? source2 : left.flags & 128 ? left : right.flags & 128 && right.value === str ? right : left.flags & 8 ? left : right.flags & 8 ? getNumberLiteralType(+str) : left.flags & 32 ? left : right.flags & 32 ? getNumberLiteralType(+str) : left.flags & 256 ? left : right.flags & 256 && right.value === +str ? right : left.flags & 64 ? left : right.flags & 64 ? parseBigIntLiteralType(str) : left.flags & 2048 ? left : right.flags & 2048 && pseudoBigIntToString(right.value) === str ? right : left.flags & 16 ? left : right.flags & 16 ? str === "true" ? trueType : str === "false" ? falseType : booleanType : left.flags & 512 ? left : right.flags & 512 && right.intrinsicName === str ? right : left.flags & 32768 ? left : right.flags & 32768 && right.intrinsicName === str ? right : left.flags & 65536 ? left : right.flags & 65536 && right.intrinsicName === str ? right : left, neverType);
 									if (!(matchingType.flags & 131072)) {
 										inferFromTypes(matchingType, target2);
 										continue;
@@ -71876,32 +72443,32 @@ ${lanes.join("\n")}
 			function getTypeFactsWorker(type, callerOnlyNeeds) {
 				if (type.flags & 467927040) type = getBaseConstraintOfType(type) || unknownType;
 				const flags = type.flags;
-				if (flags & 268435460) return strictNullChecks ? 16317953 : 16776705;
-				if (flags & 134217856) {
+				if (flags & 268435460) return strictNullChecks ? 0xf8fe01 : 0xfffe01;
+				if (flags & 0x8000080) {
 					const isEmpty = flags & 128 && type.value === "";
-					return strictNullChecks ? isEmpty ? 12123649 : 7929345 : isEmpty ? 12582401 : 16776705;
+					return strictNullChecks ? isEmpty ? 0xb8fe01 : 7929345 : isEmpty ? 0xbffe01 : 0xfffe01;
 				}
-				if (flags & 40) return strictNullChecks ? 16317698 : 16776450;
+				if (flags & 40) return strictNullChecks ? 0xf8fd02 : 0xfffd02;
 				if (flags & 256) {
 					const isZero = type.value === 0;
-					return strictNullChecks ? isZero ? 12123394 : 7929090 : isZero ? 12582146 : 16776450;
+					return strictNullChecks ? isZero ? 0xb8fd02 : 7929090 : isZero ? 0xbffd02 : 0xfffd02;
 				}
-				if (flags & 64) return strictNullChecks ? 16317188 : 16775940;
+				if (flags & 64) return strictNullChecks ? 0xf8fb04 : 0xfffb04;
 				if (flags & 2048) {
 					const isZero = isZeroBigInt(type);
-					return strictNullChecks ? isZero ? 12122884 : 7928580 : isZero ? 12581636 : 16775940;
+					return strictNullChecks ? isZero ? 0xb8fb04 : 7928580 : isZero ? 0xbffb04 : 0xfffb04;
 				}
-				if (flags & 16) return strictNullChecks ? 16316168 : 16774920;
-				if (flags & 528) return strictNullChecks ? type === falseType || type === regularFalseType ? 12121864 : 7927560 : type === falseType || type === regularFalseType ? 12580616 : 16774920;
+				if (flags & 16) return strictNullChecks ? 0xf8f708 : 0xfff708;
+				if (flags & 528) return strictNullChecks ? type === falseType || type === regularFalseType ? 0xb8f708 : 7927560 : type === falseType || type === regularFalseType ? 0xbff708 : 0xfff708;
 				if (flags & 524288) {
 					if ((callerOnlyNeeds & (strictNullChecks ? 83427327 : 83886079)) === 0) return 0;
-					return getObjectFlags(type) & 16 && isEmptyObjectType(type) ? strictNullChecks ? 83427327 : 83886079 : isFunctionObjectType(type) ? strictNullChecks ? 7880640 : 16728e3 : strictNullChecks ? 7888800 : 16736160;
+					return getObjectFlags(type) & 16 && isEmptyObjectType(type) ? strictNullChecks ? 83427327 : 83886079 : isFunctionObjectType(type) ? strictNullChecks ? 7880640 : 16728e3 : strictNullChecks ? 7888800 : 0xff5fa0;
 				}
 				if (flags & 16384) return 9830144;
 				if (flags & 32768) return 26607360;
 				if (flags & 65536) return 42917664;
-				if (flags & 12288) return strictNullChecks ? 7925520 : 16772880;
-				if (flags & 67108864) return strictNullChecks ? 7888800 : 16736160;
+				if (flags & 12288) return strictNullChecks ? 7925520 : 0xffef10;
+				if (flags & 67108864) return strictNullChecks ? 7888800 : 0xff5fa0;
 				if (flags & 131072) return 0;
 				if (flags & 1048576) return reduceLeft(type.types, (facts, t) => facts | getTypeFactsWorker(t, callerOnlyNeeds), 0);
 				if (flags & 2097152) return getIntersectionTypeFacts(type, callerOnlyNeeds);
@@ -71910,13 +72477,13 @@ ${lanes.join("\n")}
 			function getIntersectionTypeFacts(type, callerOnlyNeeds) {
 				const ignoreObjects = maybeTypeOfKind(type, 402784252);
 				let oredFacts = 0;
-				let andedFacts = 134217727;
+				let andedFacts = 0x7ffffff;
 				for (const t of type.types) if (!(ignoreObjects && t.flags & 524288)) {
 					const f = getTypeFactsWorker(t, callerOnlyNeeds);
 					oredFacts |= f;
 					andedFacts &= f;
 				}
-				return oredFacts & 8256 | andedFacts & 134209471;
+				return oredFacts & 8256 | andedFacts & 0x7ffdfbf;
 			}
 			function getTypeWithFacts(type, include) {
 				return filterType(type, (t) => hasTypeFacts(t, include));
@@ -72125,7 +72692,7 @@ ${lanes.join("\n")}
 				return filterType(type, (t) => (t.flags & kind) !== 0);
 			}
 			function replacePrimitivesWithLiterals(typeWithPrimitives, typeWithLiterals) {
-				if (maybeTypeOfKind(typeWithPrimitives, 134217804) && maybeTypeOfKind(typeWithLiterals, 402655616)) return mapType(typeWithPrimitives, (t) => t.flags & 4 ? extractTypesOfKind(typeWithLiterals, 402653316) : isPatternLiteralType(t) && !maybeTypeOfKind(typeWithLiterals, 402653188) ? extractTypesOfKind(typeWithLiterals, 128) : t.flags & 8 ? extractTypesOfKind(typeWithLiterals, 264) : t.flags & 64 ? extractTypesOfKind(typeWithLiterals, 2112) : t);
+				if (maybeTypeOfKind(typeWithPrimitives, 0x800004c) && maybeTypeOfKind(typeWithLiterals, 402655616)) return mapType(typeWithPrimitives, (t) => t.flags & 4 ? extractTypesOfKind(typeWithLiterals, 402653316) : isPatternLiteralType(t) && !maybeTypeOfKind(typeWithLiterals, 402653188) ? extractTypesOfKind(typeWithLiterals, 128) : t.flags & 8 ? extractTypesOfKind(typeWithLiterals, 264) : t.flags & 64 ? extractTypesOfKind(typeWithLiterals, 2112) : t);
 				return typeWithPrimitives;
 			}
 			function isIncomplete(flowType) {
@@ -72884,8 +73451,7 @@ ${lanes.join("\n")}
 						if (assumeTrue && strictNullChecks && optionalChainContainsReference(left, reference)) return getAdjustedTypeWithFacts(type, 2097152);
 						return type;
 					}
-					const right = expr.right;
-					const rightType = getTypeOfExpression(right);
+					const rightType = getTypeOfExpression(expr.right);
 					if (!isTypeDerivedFrom(rightType, globalObjectType)) return type;
 					const signature = getEffectsSignature(expr);
 					const predicate = signature && getTypePredicateOfSignature(signature);
@@ -73228,10 +73794,7 @@ ${lanes.join("\n")}
 					}
 					if (isJsxOpeningFragment(node)) {
 						const entity = getJsxFactoryEntity(getSourceFileOfNode(node));
-						if (entity) {
-							const localJsxNamespace = getFirstIdentifier(entity).escapedText;
-							resolveName(jsxFactoryLocation, localJsxNamespace, shouldFactoryRefErr ? 111551 : 111167, jsxFactoryRefErr, true);
-						}
+						if (entity) resolveName(jsxFactoryLocation, getFirstIdentifier(entity).escapedText, shouldFactoryRefErr ? 111551 : 111167, jsxFactoryRefErr, true);
 					}
 				}
 			}
@@ -73354,8 +73917,7 @@ ${lanes.join("\n")}
 								const parentTypeConstraint = parentType && mapType(parentType, getBaseConstraintOrType);
 								links.flags &= -4194305;
 								if (parentTypeConstraint && parentTypeConstraint.flags & 1048576 && !(rootDeclaration.kind === 170 && isSomeSymbolAssigned(rootDeclaration))) {
-									const pattern = declaration.parent;
-									const narrowedType = getFlowTypeOfReference(pattern, parentTypeConstraint, parentTypeConstraint, void 0, location.flowNode);
+									const narrowedType = getFlowTypeOfReference(declaration.parent, parentTypeConstraint, parentTypeConstraint, void 0, location.flowNode);
 									if (narrowedType.flags & 131072) return neverType;
 									return getBindingElementTypeFromParentType(declaration, narrowedType, true);
 								}
@@ -73452,7 +74014,7 @@ ${lanes.join("\n")}
 				let flowContainer = getControlFlowContainer(node);
 				const isOuterVariable = flowContainer !== declarationContainer;
 				const isSpreadDestructuringAssignmentTarget = node.parent && node.parent.parent && isSpreadAssignment(node.parent) && isDestructuringAssignmentTarget(node.parent.parent);
-				const isModuleExports = symbol.flags & 134217728;
+				const isModuleExports = symbol.flags & 0x8000000;
 				const typeIsAutomatic = type === autoType || type === autoArrayType;
 				const isAutomaticTypeInNonNull = typeIsAutomatic && node.parent.kind === 236;
 				while (flowContainer !== declarationContainer && (flowContainer.kind === 219 || flowContainer.kind === 220 || isObjectLiteralOrClassExpressionMethodOrAccessor(flowContainer)) && (isConstantVariable(localOrExportSymbol) && type !== autoArrayType || isParameterOrMutableLocalVariable(localOrExportSymbol) && isPastLastAssignment(localOrExportSymbol, node))) flowContainer = getControlFlowContainer(flowContainer);
@@ -74828,7 +75390,7 @@ ${lanes.join("\n")}
 			}
 			function isValidSpreadType(type) {
 				const t = removeDefinitelyFalsyTypes(mapType(type, getBaseConstraintOrType));
-				return !!(t.flags & 126615553 || t.flags & 3145728 && every(t.types, isValidSpreadType));
+				return !!(t.flags & 0x78c0001 || t.flags & 3145728 && every(t.types, isValidSpreadType));
 			}
 			function checkJsxSelfClosingElementDeferred(node) {
 				checkJsxOpeningLikeElementOrOpeningFragment(node);
@@ -74902,8 +75464,7 @@ ${lanes.join("\n")}
 							if (contextualType && checkMode & 2 && !(checkMode & 4) && isContextSensitive(attributeDecl)) {
 								const inferenceContext = getInferenceContext(attributes);
 								Debug.assert(inferenceContext);
-								const inferenceNode = attributeDecl.initializer.expression;
-								addIntraExpressionInferenceSite(inferenceContext, inferenceNode, exprType);
+								addIntraExpressionInferenceSite(inferenceContext, attributeDecl.initializer.expression, exprType);
 							}
 						} else {
 							Debug.assert(attributeDecl.kind === 294);
@@ -75082,8 +75643,7 @@ ${lanes.join("\n")}
 			function getIntrinsicAttributesTypeFromStringLiteralType(type, location) {
 				const intrinsicElementsType = getJsxType(JsxNames.IntrinsicElements, location);
 				if (!isErrorType(intrinsicElementsType)) {
-					const stringLiteralTypeName = type.value;
-					const intrinsicProp = getPropertyOfType(intrinsicElementsType, escapeLeadingUnderscores(stringLiteralTypeName));
+					const intrinsicProp = getPropertyOfType(intrinsicElementsType, escapeLeadingUnderscores(type.value));
 					if (intrinsicProp) return getTypeOfSymbol(intrinsicProp);
 					const indexSignatureType = getIndexTypeOfType(intrinsicElementsType, stringType);
 					if (indexSignatureType) return indexSignatureType;
@@ -76099,7 +76659,7 @@ ${lanes.join("\n")}
 						}
 					}
 					if (!hasFirstParamSignatures) return true;
-					let absoluteMinArgCount = Infinity;
+					let absoluteMinArgCount = 1e400;
 					for (const tagSig of tagCallSignatures) {
 						const tagRequiredArgCount = getMinArgumentCount(tagSig);
 						if (tagRequiredArgCount < absoluteMinArgCount) absoluteMinArgCount = tagRequiredArgCount;
@@ -76117,7 +76677,7 @@ ${lanes.join("\n")}
 				}
 			}
 			function getEffectiveCheckNode(argument) {
-				return skipOuterExpressions(argument, isInJSFile(argument) ? -2147483615 : 33);
+				return skipOuterExpressions(argument, isInJSFile(argument) ? -0x7fffffdf : 33);
 			}
 			function getSignatureApplicabilityError(node, args, signature, relation, checkMode, reportErrors2, containingMessageChain) {
 				const errorOutputContainer = {
@@ -76134,10 +76694,7 @@ ${lanes.join("\n")}
 				const thisType = getThisTypeOfSignature(signature);
 				if (thisType && thisType !== voidType && !(isNewExpression(node) || isCallExpression(node) && isSuperProperty(node.expression))) {
 					const thisArgumentNode = getThisArgumentOfCall(node);
-					const thisArgumentType = getThisArgumentType(thisArgumentNode);
-					const errorNode = reportErrors2 ? thisArgumentNode || node : void 0;
-					const headMessage2 = Diagnostics.The_this_context_of_type_0_is_not_assignable_to_method_s_this_of_type_1;
-					if (!checkTypeRelatedTo(thisArgumentType, thisType, relation, errorNode, headMessage2, containingMessageChain, errorOutputContainer)) {
+					if (!checkTypeRelatedTo(getThisArgumentType(thisArgumentNode), thisType, relation, reportErrors2 ? thisArgumentNode || node : void 0, Diagnostics.The_this_context_of_type_0_is_not_assignable_to_method_s_this_of_type_1, containingMessageChain, errorOutputContainer)) {
 						Debug.assert(!reportErrors2 || !!errorOutputContainer.errors, "this parameter should have errors when reporting errors");
 						return errorOutputContainer.errors || emptyArray;
 					}
@@ -76358,15 +76915,15 @@ ${lanes.join("\n")}
 					}
 					return createDiagnosticForNodeArray(getSourceFileOfNode(node), typeArguments, Diagnostics.Expected_0_type_arguments_but_got_1, min2 < max ? min2 + "-" + max : min2, argCount);
 				}
-				let belowArgCount = -Infinity;
-				let aboveArgCount = Infinity;
+				let belowArgCount = -1e400;
+				let aboveArgCount = 1e400;
 				for (const sig of signatures) {
 					const min2 = getMinTypeArgumentCount(sig.typeParameters);
 					const max = length(sig.typeParameters);
 					if (min2 > argCount) aboveArgCount = Math.min(aboveArgCount, min2);
 					else if (max < argCount) belowArgCount = Math.max(belowArgCount, max);
 				}
-				if (belowArgCount !== -Infinity && aboveArgCount !== Infinity) {
+				if (belowArgCount !== -1e400 && aboveArgCount !== 1e400) {
 					if (headMessage) {
 						let chain = chainDiagnosticMessages(void 0, Diagnostics.No_overload_expects_0_type_arguments_but_overloads_do_exist_that_expect_either_1_or_2_type_arguments, argCount, belowArgCount, aboveArgCount);
 						chain = chainDiagnosticMessages(chain, headMessage);
@@ -76375,11 +76932,11 @@ ${lanes.join("\n")}
 					return createDiagnosticForNodeArray(getSourceFileOfNode(node), typeArguments, Diagnostics.No_overload_expects_0_type_arguments_but_overloads_do_exist_that_expect_either_1_or_2_type_arguments, argCount, belowArgCount, aboveArgCount);
 				}
 				if (headMessage) {
-					let chain = chainDiagnosticMessages(void 0, Diagnostics.Expected_0_type_arguments_but_got_1, belowArgCount === -Infinity ? aboveArgCount : belowArgCount, argCount);
+					let chain = chainDiagnosticMessages(void 0, Diagnostics.Expected_0_type_arguments_but_got_1, belowArgCount === -1e400 ? aboveArgCount : belowArgCount, argCount);
 					chain = chainDiagnosticMessages(chain, headMessage);
 					return createDiagnosticForNodeArrayFromMessageChain(getSourceFileOfNode(node), typeArguments, chain);
 				}
-				return createDiagnosticForNodeArray(getSourceFileOfNode(node), typeArguments, Diagnostics.Expected_0_type_arguments_but_got_1, belowArgCount === -Infinity ? aboveArgCount : belowArgCount, argCount);
+				return createDiagnosticForNodeArray(getSourceFileOfNode(node), typeArguments, Diagnostics.Expected_0_type_arguments_but_got_1, belowArgCount === -1e400 ? aboveArgCount : belowArgCount, argCount);
 			}
 			function resolveCall(node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage) {
 				const isTaggedTemplate = node.kind === 216;
@@ -76736,8 +77293,7 @@ ${lanes.join("\n")}
 				if (!length(baseTypes)) return false;
 				const firstBase = baseTypes[0];
 				if (firstBase.flags & 2097152) {
-					const types = firstBase.types;
-					const mixinFlags = findMixins(types);
+					const mixinFlags = findMixins(firstBase.types);
 					let i = 0;
 					for (const intersectionMember of firstBase.types) {
 						if (!mixinFlags[i]) {
@@ -77427,9 +77983,7 @@ ${lanes.join("\n")}
 				if (isTupleType(restType)) {
 					const tupleType = restType.target;
 					const index = pos - paramCount;
-					const associatedName = (_a = tupleType.labeledElementDeclarations) == null ? void 0 : _a[index];
-					const elementFlags = tupleType.elementFlags[index];
-					return getTupleElementLabel(associatedName, index, elementFlags, restParameter);
+					return getTupleElementLabel((_a = tupleType.labeledElementDeclarations) == null ? void 0 : _a[index], index, tupleType.elementFlags[index], restParameter);
 				}
 				return restParameter.escapedName;
 			}
@@ -78131,8 +78685,7 @@ ${lanes.join("\n")}
 					const writableType = writableProp && getTypeOfSymbol(writableProp);
 					if (!writableType || writableType === falseType || writableType === regularFalseType) return true;
 					if (writableProp && writableProp.valueDeclaration && isPropertyAssignment(writableProp.valueDeclaration)) {
-						const initializer = writableProp.valueDeclaration.initializer;
-						const rawOriginalType = checkExpression(initializer);
+						const rawOriginalType = checkExpression(writableProp.valueDeclaration.initializer);
 						if (rawOriginalType === falseType || rawOriginalType === regularFalseType) return true;
 					}
 					return false;
@@ -78303,7 +78856,7 @@ ${lanes.join("\n")}
 						return getUnaryResultType(operandType);
 					case 54:
 						checkTruthinessOfType(operandType, node.operand);
-						const facts = getTypeFacts(operandType, 12582912);
+						const facts = getTypeFacts(operandType, 0xc00000);
 						return facts === 4194304 ? falseType : facts === 8388608 ? trueType : booleanType;
 					case 46:
 					case 47:
@@ -78831,8 +79384,7 @@ ${lanes.join("\n")}
 					case 28:
 						if (!compilerOptions.allowUnreachableCode && isSideEffectFree(left) && !isIndirectCall(left.parent)) {
 							const sf = getSourceFileOfNode(left);
-							const sourceText = sf.text;
-							const start = skipTrivia(sourceText, left.pos);
+							const start = skipTrivia(sf.text, left.pos);
 							if (!sf.parseDiagnostics.some((diag2) => {
 								if (diag2.code !== Diagnostics.JSX_expressions_must_have_one_parent_element.code) return false;
 								return textSpanContainsPosition(diag2, start);
@@ -79030,7 +79582,7 @@ ${lanes.join("\n")}
 				return stringType;
 			}
 			function isTemplateLiteralContextualType(type) {
-				return !!(type.flags & 134217856 || type.flags & 58982400 && maybeTypeOfKind(getBaseConstraintOfType(type) || unknownType, 402653316));
+				return !!(type.flags & 0x8000080 || type.flags & 58982400 && maybeTypeOfKind(getBaseConstraintOfType(type) || unknownType, 402653316));
 			}
 			function getContextNode2(node) {
 				if (isJsxAttributes(node) && !isJsxSelfClosingElement(node.parent)) return node.parent.parent;
@@ -79133,10 +79685,7 @@ ${lanes.join("\n")}
 			}
 			function isLiteralOfContextualType(candidateType, contextualType) {
 				if (contextualType) {
-					if (contextualType.flags & 3145728) {
-						const types = contextualType.types;
-						return some(types, (t) => isLiteralOfContextualType(candidateType, t));
-					}
+					if (contextualType.flags & 3145728) return some(contextualType.types, (t) => isLiteralOfContextualType(candidateType, t));
 					if (contextualType.flags & 58982400) {
 						const constraint = getBaseConstraintOfType(contextualType) || unknownType;
 						return maybeTypeOfKind(constraint, 4) && maybeTypeOfKind(candidateType, 128) || maybeTypeOfKind(constraint, 8) && maybeTypeOfKind(candidateType, 256) || maybeTypeOfKind(constraint, 64) && maybeTypeOfKind(candidateType, 2048) || maybeTypeOfKind(constraint, 4096) && maybeTypeOfKind(candidateType, 8192) || isLiteralOfContextualType(candidateType, constraint);
@@ -79616,9 +80165,7 @@ ${lanes.join("\n")}
 							case "length":
 							case "caller":
 							case "arguments": if (useDefineForClassFields) break;
-							case "prototype":
-								const message = Diagnostics.Static_property_0_conflicts_with_built_in_property_Function_0_of_constructor_function_1;
-								error2(memberNameNode, message, memberName, getNameOfSymbolAsWritten(getSymbolOfDeclaration(node)));
+							case "prototype": error2(memberNameNode, Diagnostics.Static_property_0_conflicts_with_built_in_property_Function_0_of_constructor_function_1, memberName, getNameOfSymbolAsWritten(getSymbolOfDeclaration(node)));
 						}
 					}
 				}
@@ -81243,7 +81790,7 @@ ${lanes.join("\n")}
 					else if (!isTypeAssignableTo(getIndexTypeOrString(rightType), leftType)) error2(varExpr, Diagnostics.The_left_hand_side_of_a_for_in_statement_must_be_of_type_string_or_any);
 					else checkReferenceExpression(varExpr, Diagnostics.The_left_hand_side_of_a_for_in_statement_must_be_a_variable_or_a_property_access, Diagnostics.The_left_hand_side_of_a_for_in_statement_may_not_be_an_optional_property_access);
 				}
-				if (rightType === neverType || !isTypeAssignableToKind(rightType, 126091264)) error2(node.expression, Diagnostics.The_right_hand_side_of_a_for_in_statement_must_be_of_type_any_an_object_type_or_a_type_parameter_but_here_has_type_0, typeToString(rightType));
+				if (rightType === neverType || !isTypeAssignableToKind(rightType, 0x7840000)) error2(node.expression, Diagnostics.The_right_hand_side_of_a_for_in_statement_must_be_of_type_any_an_object_type_or_a_type_parameter_but_here_has_type_0, typeToString(rightType));
 				checkSourceElement(node.statement);
 				if (node.locals) registerForUnusedIdentifiersCheck(node);
 			}
@@ -81542,14 +82089,8 @@ ${lanes.join("\n")}
 				if (isTypeAny(type)) return anyIterationTypes;
 				const cachedTypes2 = getCachedIterationTypes(type, "iterationTypesOfIteratorResult");
 				if (cachedTypes2) return cachedTypes2;
-				if (isReferenceToType2(type, getGlobalIteratorYieldResultType(false))) {
-					const yieldType2 = getTypeArguments(type)[0];
-					return setCachedIterationTypes(type, "iterationTypesOfIteratorResult", createIterationTypes(yieldType2, void 0, void 0));
-				}
-				if (isReferenceToType2(type, getGlobalIteratorReturnResultType(false))) {
-					const returnType2 = getTypeArguments(type)[0];
-					return setCachedIterationTypes(type, "iterationTypesOfIteratorResult", createIterationTypes(void 0, returnType2, void 0));
-				}
+				if (isReferenceToType2(type, getGlobalIteratorYieldResultType(false))) return setCachedIterationTypes(type, "iterationTypesOfIteratorResult", createIterationTypes(getTypeArguments(type)[0], void 0, void 0));
+				if (isReferenceToType2(type, getGlobalIteratorReturnResultType(false))) return setCachedIterationTypes(type, "iterationTypesOfIteratorResult", createIterationTypes(void 0, getTypeArguments(type)[0], void 0));
 				const yieldIteratorResult = filterType(type, isYieldIteratorResult);
 				const yieldType = yieldIteratorResult !== neverType ? getTypeOfPropertyOfType(yieldIteratorResult, "value") : void 0;
 				const returnIteratorResult = filterType(type, isReturnIteratorResult);
@@ -81701,8 +82242,7 @@ ${lanes.join("\n")}
 				const sourceFile = getSourceFileOfNode(node);
 				if (!hasParseDiagnostics(sourceFile)) {
 					const start = getSpanOfTokenAtPosition(sourceFile, node.pos).start;
-					const end = node.statement.pos;
-					grammarErrorAtPos(sourceFile, start, end - start, Diagnostics.The_with_statement_is_not_supported_All_symbols_in_a_with_block_will_have_type_any);
+					grammarErrorAtPos(sourceFile, start, node.statement.pos - start, Diagnostics.The_with_statement_is_not_supported_All_symbols_in_a_with_block_will_have_type_any);
 				}
 			}
 			function checkSwitchStatement(node) {
@@ -83033,8 +83573,7 @@ ${lanes.join("\n")}
 					if (isJSDocNonNullableType(node) || isJSDocNullableType(node)) {
 						const token = tokenToString(isJSDocNonNullableType(node) ? 54 : 58);
 						const diagnostic = node.postfix ? Diagnostics._0_at_the_end_of_a_type_is_not_valid_TypeScript_syntax_Did_you_mean_to_write_1 : Diagnostics._0_at_the_start_of_a_type_is_not_valid_TypeScript_syntax_Did_you_mean_to_write_1;
-						const typeNode = node.type;
-						const type = getTypeFromTypeNode(typeNode);
+						const type = getTypeFromTypeNode(node.type);
 						grammarErrorOnNode(node, diagnostic, token, typeToString(isJSDocNullableType(node) && !(type === neverType || type === voidType) ? getUnionType(append([type, undefinedType], node.postfix ? void 0 : nullType)) : type));
 					} else grammarErrorOnNode(node, Diagnostics.JSDoc_types_can_only_be_used_inside_documentation_comments);
 				}
@@ -85305,10 +85844,7 @@ ${lanes.join("\n")}
 				const nodeArguments = node.arguments;
 				if (!(100 <= moduleKind && moduleKind <= 199) && moduleKind !== 99 && moduleKind !== 200) {
 					checkGrammarForDisallowedTrailingComma(nodeArguments);
-					if (nodeArguments.length > 1) {
-						const importAttributesArgument = nodeArguments[1];
-						return grammarErrorOnNode(importAttributesArgument, Diagnostics.Dynamic_imports_only_support_a_second_argument_when_the_module_option_is_set_to_esnext_node16_node18_node20_nodenext_or_preserve);
-					}
+					if (nodeArguments.length > 1) return grammarErrorOnNode(nodeArguments[1], Diagnostics.Dynamic_imports_only_support_a_second_argument_when_the_module_option_is_set_to_esnext_node16_node18_node20_nodenext_or_preserve);
 				}
 				if (nodeArguments.length === 0 || nodeArguments.length > 2) return grammarErrorOnNode(node, Diagnostics.Dynamic_imports_can_only_accept_a_module_specifier_and_an_optional_set_of_attributes_as_arguments);
 				const spreadElement = find(nodeArguments, isSpreadElement);
@@ -88291,8 +88827,7 @@ ${lanes.join("\n")}
 							if (isArray(result)) addRange(statements, result);
 							else statements.push(result);
 						}
-						const moduleBlock = getInnerMostModuleDeclarationFromDottedModule(node).body;
-						statementsLocation = moveRangePos(moduleBlock.statements, -1);
+						statementsLocation = moveRangePos(getInnerMostModuleDeclarationFromDottedModule(node).body.statements, -1);
 					}
 				}
 				insertStatementsAfterStandardPrologue(statements, endLexicalEnvironment());
@@ -88551,7 +89086,7 @@ ${lanes.join("\n")}
 				}
 			}
 			function visitor(node) {
-				if (!(node.transformFlags & 16777216) && !(node.transformFlags & 134234112)) return node;
+				if (!(node.transformFlags & 16777216) && !(node.transformFlags & 0x8004000)) return node;
 				switch (node.kind) {
 					case 264: return visitClassDeclaration(node);
 					case 232: return visitClassExpression(node);
@@ -89120,7 +89655,7 @@ ${lanes.join("\n")}
 							facts |= 8;
 							if (!(facts & 1)) facts |= 2;
 						}
-						if (shouldTransformSuperInStaticInitializers && member.transformFlags & 134217728) {
+						if (shouldTransformSuperInStaticInitializers && member.transformFlags & 0x8000000) {
 							if (!(facts & 1)) facts |= 6;
 						}
 					}
@@ -89316,7 +89851,7 @@ ${lanes.join("\n")}
 				let syntheticStaticBlock;
 				if (!shouldTransformPrivateElementsOrClassStaticBlocks && some(pendingExpressions)) {
 					let statement = factory2.createExpressionStatement(factory2.inlineExpressions(pendingExpressions));
-					if (statement.transformFlags & 134234112) {
+					if (statement.transformFlags & 0x8004000) {
 						const temp = factory2.createTempVariable(hoistVariableDeclaration);
 						const arrow = factory2.createArrowFunction(void 0, void 0, [], void 0, void 0, factory2.createBlock([statement]));
 						prologue = factory2.createAssignment(temp, arrow);
@@ -89374,11 +89909,8 @@ ${lanes.join("\n")}
 					statementsOut.push(factory2.updateTryStatement(superStatement, factory2.updateBlock(superStatement.tryBlock, tryBlockStatements), visitNode(superStatement.catchClause, visitor, isCatchClause), visitNode(superStatement.finallyBlock, visitor, isBlock)));
 				} else {
 					addRange(statementsOut, visitNodes2(statementsIn, visitor, isStatement, superStatementIndex, 1));
-					while (statementOffset < statementsIn.length) {
-						const statement = statementsIn[statementOffset];
-						if (isParameterPropertyDeclaration(getOriginalNode(statement), constructor)) statementOffset++;
-						else break;
-					}
+					while (statementOffset < statementsIn.length) if (isParameterPropertyDeclaration(getOriginalNode(statementsIn[statementOffset]), constructor)) statementOffset++;
+					else break;
 					addRange(statementsOut, initializerStatements);
 				}
 				addRange(statementsOut, visitNodes2(statementsIn, visitor, isStatement, statementOffset));
@@ -89409,11 +89941,8 @@ ${lanes.join("\n")}
 					const superStatementIndices = findSuperStatementIndexPath(constructor.body.statements, statementOffset);
 					if (superStatementIndices.length) transformConstructorBodyWorker(statements, constructor.body.statements, statementOffset, superStatementIndices, 0, initializerStatements, constructor);
 					else {
-						while (statementOffset < constructor.body.statements.length) {
-							const statement = constructor.body.statements[statementOffset];
-							if (isParameterPropertyDeclaration(getOriginalNode(statement), constructor)) statementOffset++;
-							else break;
-						}
+						while (statementOffset < constructor.body.statements.length) if (isParameterPropertyDeclaration(getOriginalNode(constructor.body.statements[statementOffset]), constructor)) statementOffset++;
+						else break;
 						addRange(statements, initializerStatements);
 						addRange(statements, visitNodes2(constructor.body.statements, visitor, isStatement, statementOffset));
 					}
@@ -90493,7 +91022,7 @@ ${lanes.join("\n")}
 				}
 			}
 			function shouldVisitNode(node) {
-				return !!(node.transformFlags & 33554432) || !!classThis && !!(node.transformFlags & 16384) || !!classThis && !!classSuper && !!(node.transformFlags & 134217728);
+				return !!(node.transformFlags & 33554432) || !!classThis && !!(node.transformFlags & 16384) || !!classThis && !!classSuper && !!(node.transformFlags & 0x8000000);
 			}
 			function visitor(node) {
 				if (!shouldVisitNode(node)) return node;
@@ -91632,9 +92161,6 @@ ${lanes.join("\n")}
 					case 178:
 					case 179:
 					case 177: return node;
-					case 170:
-					case 209:
-					case 261: break;
 					case 80: if (lexicalArgumentsBinding && resolver.isArgumentsLocalBinding(node)) return lexicalArgumentsBinding;
 				}
 				return visitEachChild(node, argumentsVisitor, context);
@@ -92778,8 +93304,7 @@ ${lanes.join("\n")}
 				return visitEachChild(node, visitor, context);
 			}
 			function transformLogicalAssignment(binaryExpression) {
-				const operator = binaryExpression.operatorToken;
-				const nonAssignmentOperator = getNonAssignmentOperatorForCompoundAssignment(operator.kind);
+				const nonAssignmentOperator = getNonAssignmentOperatorForCompoundAssignment(binaryExpression.operatorToken.kind);
 				let left = skipParentheses(visitNode(binaryExpression.left, visitor, isLeftHandSideExpression));
 				let assignmentTarget = left;
 				const right = skipParentheses(visitNode(binaryExpression.right, visitor, isExpression));
@@ -92838,8 +93363,7 @@ ${lanes.join("\n")}
 					addRange(topLevelStatements, visitArray(node.statements, visitor, isStatement, 0, prologueCount));
 					let pos = prologueCount;
 					while (pos < node.statements.length) {
-						const statement = node.statements[pos];
-						if (getUsingKind(statement) !== 0) {
+						if (getUsingKind(node.statements[pos]) !== 0) {
 							if (pos > prologueCount) addRange(topLevelStatements, visitNodes2(node.statements, visitor, isStatement, prologueCount, pos - prologueCount));
 							break;
 						}
@@ -94030,7 +94554,7 @@ ${lanes.join("\n")}
 			}
 			function containsSuperCall(node) {
 				if (isSuperCall(node)) return true;
-				if (!(node.transformFlags & 134217728)) return false;
+				if (!(node.transformFlags & 0x8000000)) return false;
 				switch (node.kind) {
 					case 220:
 					case 219:
@@ -94144,7 +94668,7 @@ ${lanes.join("\n")}
 				return body;
 			}
 			function simplifyConstructorInlineSuperReturn(body, original) {
-				for (const statement of original.statements) if (statement.transformFlags & 134217728 && !getSuperCallFromStatement(statement)) return body;
+				for (const statement of original.statements) if (statement.transformFlags & 0x8000000 && !getSuperCallFromStatement(statement)) return body;
 				const canElideThisCapturingVariable = !(original.transformFlags & 16384) && !(hierarchyFacts & 65536) && !(hierarchyFacts & 131072);
 				for (let i = body.statements.length - 1; i > 0; i--) {
 					const statement = body.statements[i];
@@ -94194,7 +94718,7 @@ ${lanes.join("\n")}
 			}
 			function simplifyConstructorElideUnusedThisCapture(body, original) {
 				if (original.transformFlags & 16384 || hierarchyFacts & 65536 || hierarchyFacts & 131072) return body;
-				for (const statement of original.statements) if (statement.transformFlags & 134217728 && !getSuperCallFromStatement(statement)) return body;
+				for (const statement of original.statements) if (statement.transformFlags & 0x8000000 && !getSuperCallFromStatement(statement)) return body;
 				return factory2.updateBlock(body, visitNodes2(body.statements, elideUnusedThisCaptureWorker, isStatement));
 			}
 			function injectSuperPresenceCheckWorker(node) {
@@ -94618,8 +95142,7 @@ ${lanes.join("\n")}
 				return !((hierarchyFacts & 64) !== 0 || isCapturedInFunction && isDeclaredInLoop && (hierarchyFacts & 512) !== 0) && (hierarchyFacts & 4096) === 0 && (!resolver.isDeclarationWithCollidingName(node) || isDeclaredInLoop && !isCapturedInFunction && (hierarchyFacts & 6144) === 0);
 			}
 			function visitVariableDeclarationInLetDeclarationList(node) {
-				const name = node.name;
-				if (isBindingPattern(name)) return visitVariableDeclaration(node);
+				if (isBindingPattern(node.name)) return visitVariableDeclaration(node);
 				if (!node.initializer && shouldEmitExplicitInitializerForLetDeclaration(node)) return factory2.updateVariableDeclaration(node, node.name, void 0, void 0, factory2.createVoidZero());
 				return visitEachChild(node, visitor, context);
 			}
@@ -96191,8 +96714,7 @@ ${lanes.join("\n")}
 				}
 				const exception = peekBlock();
 				Debug.assert(exception.state < 1);
-				const endLabel = exception.endLabel;
-				emitBreak(endLabel);
+				emitBreak(exception.endLabel);
 				const catchLabel = defineLabel();
 				markLabel(catchLabel);
 				exception.state = 1;
@@ -96205,8 +96727,7 @@ ${lanes.join("\n")}
 				Debug.assert(peekBlockKind() === 0);
 				const exception = peekBlock();
 				Debug.assert(exception.state < 2);
-				const endLabel = exception.endLabel;
-				emitBreak(endLabel);
+				emitBreak(exception.endLabel);
 				const finallyLabel = defineLabel();
 				markLabel(finallyLabel);
 				exception.state = 2;
@@ -99311,8 +99832,7 @@ ${lanes.join("\n")}
 				}
 				errorNameNode = node.name;
 				Debug.assert(hasDynamicName(node));
-				const entityName = node.name.expression;
-				checkEntityNameVisibility(entityName, enclosingDeclaration);
+				checkEntityNameVisibility(node.name.expression, enclosingDeclaration);
 				if (!suppressNewDiagnosticContexts) getSymbolAccessibilityDiagnostic = oldDiag;
 				errorNameNode = void 0;
 			}
@@ -101102,8 +101622,7 @@ ${lanes.join("\n")}
 				emitInitializer(node.initializer, node.name.end, node, parenthesizer.parenthesizeExpressionForDisallowedComma);
 			}
 			function emitArrayLiteralExpression(node) {
-				const elements = node.elements;
-				emitExpressionList(node, elements, 8914 | (node.multiLine ? 65536 : 0), parenthesizer.parenthesizeExpressionForDisallowedComma);
+				emitExpressionList(node, node.elements, 8914 | (node.multiLine ? 65536 : 0), parenthesizer.parenthesizeExpressionForDisallowedComma);
 			}
 			function emitObjectLiteralExpression(node) {
 				pushNameGenerationScope(node);
@@ -101891,16 +102410,14 @@ ${lanes.join("\n")}
 				writeKeyword(node.token === 132 ? "assert" : "with");
 				writePunctuation(":");
 				writeSpace();
-				const elements = node.elements;
-				emitList(node, elements, 526226);
+				emitList(node, node.elements, 526226);
 				writeSpace();
 				writePunctuation("}");
 			}
 			function emitImportAttributes(node) {
 				emitTokenWithComment(node.token, node.pos, writeKeyword, node);
 				writeSpace();
-				const elements = node.elements;
-				emitList(node, elements, 526226);
+				emitList(node, node.elements, 526226);
 			}
 			function emitImportAttribute(node) {
 				emit(node.name);
@@ -102479,7 +102996,6 @@ ${lanes.join("\n")}
 			}
 			function writeDelimiter(format) {
 				switch (format & 60) {
-					case 0: break;
 					case 16:
 						writePunctuation(",");
 						break;
@@ -102990,7 +103506,7 @@ ${lanes.join("\n")}
 					}
 				}
 				while (true) {
-					const count = tempFlags2 & 268435455;
+					const count = tempFlags2 & 0xfffffff;
 					tempFlags2++;
 					if (count !== 8 && count !== 13) {
 						const name = count < 26 ? "_" + String.fromCharCode(97 + count) : "_" + (count - 26);
@@ -103477,8 +103993,7 @@ ${lanes.join("\n")}
 				if (result) {
 					const baseName = getBaseNameOfFileName(dirPath);
 					const canonicalizedBaseName = getCanonicalFileName(baseName);
-					const canonicalizedDirectories = result.sortedAndCanonicalizedDirectories;
-					if (insertSorted(canonicalizedDirectories, canonicalizedBaseName, compareStringsCaseSensitive)) result.directories.push(baseName);
+					if (insertSorted(result.sortedAndCanonicalizedDirectories, canonicalizedBaseName, compareStringsCaseSensitive)) result.directories.push(baseName);
 				}
 				host.createDirectory(dirPath);
 			}
@@ -103960,8 +104475,7 @@ ${lanes.join("\n")}
 			const errorMessage = `${diagnosticCategoryName(diagnostic)} TS${diagnostic.code}: ${flattenDiagnosticMessageText(diagnostic.messageText, host.getNewLine())}${host.getNewLine()}`;
 			if (diagnostic.file) {
 				const { line, character } = getLineAndCharacterOfPosition(diagnostic.file, diagnostic.start);
-				const fileName = diagnostic.file.fileName;
-				return `${convertToRelativePath(fileName, host.getCurrentDirectory(), (fileName2) => host.getCanonicalFileName(fileName2))}(${line + 1},${character + 1}): ` + errorMessage;
+				return `${convertToRelativePath(diagnostic.file.fileName, host.getCurrentDirectory(), (fileName2) => host.getCanonicalFileName(fileName2))}(${line + 1},${character + 1}): ` + errorMessage;
 			}
 			return errorMessage;
 		}
@@ -104897,8 +105411,7 @@ ${lanes.join("\n")}
 			}
 			function canReuseProjectReferences() {
 				return !forEachProjectReference(oldProgram.getProjectReferences(), oldProgram.getResolvedProjectReferences(), (oldResolvedRef, parent2, index) => {
-					const newRef = (parent2 ? parent2.commandLine.projectReferences : projectReferences)[index];
-					const newResolvedRef = parseProjectReferenceConfigFile(newRef);
+					const newResolvedRef = parseProjectReferenceConfigFile((parent2 ? parent2.commandLine.projectReferences : projectReferences)[index]);
 					if (oldResolvedRef) return !newResolvedRef || newResolvedRef.sourceFile !== oldResolvedRef.sourceFile || !arrayIsEqualTo(oldResolvedRef.commandLine.fileNames, newResolvedRef.commandLine.fileNames);
 					else return newResolvedRef !== void 0;
 				}, (oldProjectReferences, parent2) => {
@@ -104960,7 +105473,7 @@ ${lanes.join("\n")}
 							collectExternalModuleReferences(newSourceFile);
 							if (!arrayIsEqualTo(oldSourceFile.imports, newSourceFile.imports, moduleNameIsEqualTo)) structureIsReused = 1;
 							else if (!arrayIsEqualTo(oldSourceFile.moduleAugmentations, newSourceFile.moduleAugmentations, moduleNameIsEqualTo)) structureIsReused = 1;
-							else if ((oldSourceFile.flags & 12582912) !== (newSourceFile.flags & 12582912)) structureIsReused = 1;
+							else if ((oldSourceFile.flags & 0xc00000) !== (newSourceFile.flags & 0xc00000)) structureIsReused = 1;
 							else if (!arrayIsEqualTo(oldSourceFile.typeReferenceDirectives, newSourceFile.typeReferenceDirectives, fileReferenceIsEqualTo)) structureIsReused = 1;
 						}
 						modifiedSourceFiles.push(newSourceFile);
@@ -106592,8 +107105,7 @@ ${lanes.join("\n")}
 			};
 			function filePreprocessingLibreferenceDiagnostic(program, { reason }) {
 				const { file, pos, end } = getReferencedFileLocation(program, reason);
-				const libReference = file.libReferenceDirectives[reason.index];
-				const libName = getLibNameFromLibReference(libReference);
+				const libName = getLibNameFromLibReference(file.libReferenceDirectives[reason.index]);
 				const suggestion = getSpellingSuggestion(removeSuffix(removePrefix(libName, "lib."), ".d.ts"), libs, identity);
 				return createFileDiagnostic(file, Debug.checkDefined(pos), Debug.checkDefined(end) - pos, suggestion ? Diagnostics.Cannot_find_lib_definition_for_0_Did_you_mean_1 : Diagnostics.Cannot_find_lib_definition_for_0, libName, suggestion);
 			}
@@ -106837,8 +107349,7 @@ ${lanes.join("\n")}
 				if (sourceFile.referencedFiles && sourceFile.referencedFiles.length > 0) for (const referencedFile of sourceFile.referencedFiles) addReferencedFile(getReferencedFileFromFileName(program, referencedFile.fileName, sourceFileDirectory, getCanonicalFileName));
 				program.forEachResolvedTypeReferenceDirective(({ resolvedTypeReferenceDirective }) => {
 					if (!resolvedTypeReferenceDirective) return;
-					const fileName = resolvedTypeReferenceDirective.resolvedFileName;
-					addReferencedFile(getReferencedFileFromFileName(program, fileName, sourceFileDirectory, getCanonicalFileName));
+					addReferencedFile(getReferencedFileFromFileName(program, resolvedTypeReferenceDirective.resolvedFileName, sourceFileDirectory, getCanonicalFileName));
 				}, sourceFile);
 				if (sourceFile.moduleAugmentations.length) {
 					const checker = program.getTypeChecker();
@@ -113978,12 +114489,9 @@ ${lanes.join("\n")}
 			return candidate && findRightmostToken(candidate, sourceFile);
 		}
 		function findRightmostChildNodeWithTokens(children, exclusiveStartPosition, sourceFile, parentKind) {
-			for (let i = exclusiveStartPosition - 1; i >= 0; i--) {
-				const child = children[i];
-				if (isWhiteSpaceOnlyJsxText(child)) {
-					if (i === 0 && (parentKind === 12 || parentKind === 286)) Debug.fail("`JsxText` tokens should not be the first child of `JsxElement | JsxSelfClosingElement`");
-				} else if (nodeHasTokens(children[i], sourceFile)) return children[i];
-			}
+			for (let i = exclusiveStartPosition - 1; i >= 0; i--) if (isWhiteSpaceOnlyJsxText(children[i])) {
+				if (i === 0 && (parentKind === 12 || parentKind === 286)) Debug.fail("`JsxText` tokens should not be the first child of `JsxElement | JsxSelfClosingElement`");
+			} else if (nodeHasTokens(children[i], sourceFile)) return children[i];
 		}
 		function isInString(sourceFile, position, previousToken = findPrecedingToken(position, sourceFile)) {
 			if (previousToken && isStringTextContainingNode(previousToken)) {
@@ -114765,8 +115273,7 @@ ${lanes.join("\n")}
 		}
 		function copyComments(sourceNode, targetNode) {
 			const sourceFile = sourceNode.getSourceFile();
-			const text = sourceFile.text;
-			if (hasLeadingLineBreak(sourceNode, text)) copyLeadingComments(sourceNode, targetNode, sourceFile);
+			if (hasLeadingLineBreak(sourceNode, sourceFile.text)) copyLeadingComments(sourceNode, targetNode, sourceFile);
 			else copyTrailingAsLeadingComments(sourceNode, targetNode, sourceFile);
 			copyTrailingComments(sourceNode, targetNode, sourceFile);
 		}
@@ -118072,10 +118579,7 @@ interface Symbol {
 				names.push(name);
 			}
 			names.push(entityName);
-			for (let i = names.length - 1; i > 0; i--) {
-				const name = names[i];
-				startNode(targetNode, name);
-			}
+			for (let i = names.length - 1; i > 0; i--) startNode(targetNode, names[i]);
 			return [names.length - 1, names[0]];
 		}
 		function startNode(node, name) {
@@ -119663,8 +120167,7 @@ interface Symbol {
 			const { statements } = file;
 			let startNodeIndex = findIndex(statements, (s) => s.end > range.pos);
 			if (startNodeIndex === -1) return void 0;
-			const startStatement = statements[startNodeIndex];
-			const overloadRangeToMove = getOverloadRangeToMove(file, startStatement);
+			const overloadRangeToMove = getOverloadRangeToMove(file, statements[startNodeIndex]);
 			if (overloadRangeToMove) startNodeIndex = overloadRangeToMove.start;
 			let endNodeIndex = findIndex(statements, (s) => s.end >= range.end, startNodeIndex);
 			if (endNodeIndex !== -1 && range.end <= statements[endNodeIndex].getStart()) endNodeIndex--;
@@ -121801,8 +122304,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 				newFunction = factory.createFunctionDeclaration(range.facts & 4 ? [factory.createToken(134)] : void 0, range.facts & 2 ? factory.createToken(42) : void 0, functionName, typeParameters, parameters, returnType, body);
 			}
 			const changeTracker = ts_textChanges_exports.ChangeTracker.fromContext(context);
-			const minInsertionPos = (isReadonlyArray(range.range) ? last(range.range) : range.range).end;
-			const nodeToInsertBefore = getNodeToInsertFunctionBefore(minInsertionPos, scope);
+			const nodeToInsertBefore = getNodeToInsertFunctionBefore((isReadonlyArray(range.range) ? last(range.range) : range.range).end, scope);
 			if (nodeToInsertBefore) changeTracker.insertNodeBefore(context.file, nodeToInsertBefore, newFunction, true);
 			else changeTracker.insertNodeAtEndOfScope(context.file, scope, newFunction);
 			importAdder.writeFixes(changeTracker);
@@ -121890,8 +122392,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 				const newVariable = factory.createPropertyDeclaration(modifiers, localNameText, void 0, variableType, initializer);
 				let localReference = factory.createPropertyAccessExpression(rangeFacts & 32 ? factory.createIdentifier(scope.name.getText()) : factory.createThis(), factory.createIdentifier(localNameText));
 				if (isInJSXContent(node)) localReference = factory.createJsxExpression(void 0, localReference);
-				const maxInsertionPos = node.pos;
-				const nodeToInsertBefore = getNodeToInsertPropertyBefore(maxInsertionPos, scope);
+				const nodeToInsertBefore = getNodeToInsertPropertyBefore(node.pos, scope);
 				changeTracker.insertNodeBefore(context.file, nodeToInsertBefore, newVariable, true);
 				changeTracker.replaceNode(context.file, node, localReference);
 			} else {
@@ -122125,8 +122626,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 			if (expression === void 0) {
 				const statements = targetRange.range;
 				const start = first(statements).getStart();
-				const end = last(statements).end;
-				expressionDiagnostic = createFileDiagnostic(sourceFile, start, end - start, Messages.expressionExpected);
+				expressionDiagnostic = createFileDiagnostic(sourceFile, start, last(statements).end - start, Messages.expressionExpected);
 			} else if (checker.getTypeAtLocation(expression).flags & 147456) expressionDiagnostic = createDiagnosticForNode(expression, Messages.uselessConstantType);
 			for (const scope of scopes) {
 				usagesPerScope.push({
@@ -122638,7 +123138,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 		function createNode(kind, pos, end, parent2) {
 			const node = isNodeKind(kind) ? new NodeObject(kind, pos, end) : kind === 80 ? new IdentifierObject(80, pos, end) : kind === 81 ? new PrivateIdentifierObject(81, pos, end) : new TokenObject(kind, pos, end);
 			node.parent = parent2;
-			node.flags = parent2.flags & 101441536;
+			node.flags = parent2.flags & 0x60be000;
 			return node;
 		}
 		var NodeObject = class {
@@ -124904,8 +125404,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 						case 242: if (isFunctionBlock(node2.parent)) return textSpan(node2);
 						case 300: return spanInNode(lastOrUndefined(node2.parent.statements));
 						case 270:
-							const caseBlock = node2.parent;
-							const lastClause = lastOrUndefined(caseBlock.clauses);
+							const lastClause = lastOrUndefined(node2.parent.clauses);
 							if (lastClause) return spanInNode(lastOrUndefined(lastClause.statements));
 							return;
 						case 207:
@@ -126125,10 +126624,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 				if (symbol.exports) symbol.exports.forEach((member) => {
 					if (member.name === "prototype" && member.declarations) {
 						const firstDeclaration = member.declarations[0];
-						if (member.declarations.length === 1 && isPropertyAccessExpression(firstDeclaration) && isBinaryExpression(firstDeclaration.parent) && firstDeclaration.parent.operatorToken.kind === 64 && isObjectLiteralExpression(firstDeclaration.parent.right)) {
-							const prototypes = firstDeclaration.parent.right;
-							createClassElement(prototypes.symbol, void 0, memberElements);
-						}
+						if (member.declarations.length === 1 && isPropertyAccessExpression(firstDeclaration) && isBinaryExpression(firstDeclaration.parent) && firstDeclaration.parent.operatorToken.kind === 64 && isObjectLiteralExpression(firstDeclaration.parent.right)) createClassElement(firstDeclaration.parent.right.symbol, void 0, memberElements);
 					} else createClassElement(member, [factory.createToken(126)], memberElements);
 				});
 				if (symbol.members) symbol.members.forEach((member, key) => {
@@ -126581,10 +127077,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 			const types = [];
 			let name;
 			if (isFunctionLikeDeclaration(funcNode)) {
-				if (funcNode.parameters.length > 0) {
-					const param = funcNode.parameters[0].name;
-					name = getMappedBindingNameOrDefault(param);
-				}
+				if (funcNode.parameters.length > 0) name = getMappedBindingNameOrDefault(funcNode.parameters[0].name);
 			} else if (isIdentifier(funcNode)) name = getMapEntryOrDefault(funcNode);
 			else if (isPropertyAccessExpression(funcNode) && isIdentifier(funcNode.name)) name = getMapEntryOrDefault(funcNode.name);
 			if (!name || "identifier" in name && name.identifier.text === "undefined") return;
@@ -128737,8 +129230,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 				if (resolvedModule === void 0) return void 0;
 				const moduleSourceFile = program.getSourceFile(resolvedModule.resolvedFileName);
 				if (moduleSourceFile === void 0 || isSourceFileFromLibrary(program, moduleSourceFile)) return void 0;
-				const moduleSymbol = moduleSourceFile.symbol;
-				const locals = (_b = tryCast(moduleSymbol.valueDeclaration, canHaveLocals)) == null ? void 0 : _b.locals;
+				const locals = (_b = tryCast(moduleSourceFile.symbol.valueDeclaration, canHaveLocals)) == null ? void 0 : _b.locals;
 				if (locals === void 0) return void 0;
 				const localSymbol = locals.get(token.escapedText);
 				if (localSymbol === void 0) return void 0;
@@ -129431,7 +129923,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 		}
 		function tryGetValueFromType(context, checker, importAdder, quotePreference, type, enclosingDeclaration) {
 			if (type.flags & 3) return createUndefined();
-			if (type.flags & 134217732) return factory.createStringLiteral("", quotePreference === 0);
+			if (type.flags & 0x8000004) return factory.createStringLiteral("", quotePreference === 0);
 			if (type.flags & 8) return factory.createNumericLiteral(0);
 			if (type.flags & 64) return factory.createBigIntLiteral("0n");
 			if (type.flags & 16) return factory.createFalse();
@@ -129729,8 +130221,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 		function tryGetImportedPackageName(sourceFile, pos) {
 			const moduleSpecifierText = tryCast(getTokenAtPosition(sourceFile, pos), isStringLiteral);
 			if (!moduleSpecifierText) return void 0;
-			const moduleName = moduleSpecifierText.text;
-			const { packageName } = parsePackageName(moduleName);
+			const { packageName } = parsePackageName(moduleSpecifierText.text);
 			return isExternalModuleNameRelative(packageName) ? void 0 : packageName;
 		}
 		function getTypesPackageNameToInstall(packageName, host, diagCode) {
@@ -130690,7 +131181,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 				const modifiers = [];
 				if ((_a = expandoFunc.modifiers) == null ? void 0 : _a.some((modifier) => modifier.kind === 95)) modifiers.push(factory.createModifier(95));
 				modifiers.push(factory.createModifier(138));
-				const namespace = factory.createModuleDeclaration(modifiers, expandoFunc.name, factory.createModuleBlock(newProperties), 101441696);
+				const namespace = factory.createModuleDeclaration(modifiers, expandoFunc.name, factory.createModuleBlock(newProperties), 0x60be0a0);
 				changeTracker.insertNodeAfter(sourceFile, expandoFunc, namespace);
 				return [Diagnostics.Annotate_types_of_properties_expando_function_in_a_namespace];
 			}
@@ -132057,8 +132548,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 					if (!some(signatures)) break;
 					if (declarations.length === 1) {
 						Debug.assert(signatures.length === 1, "One declaration implies one signature");
-						const signature = signatures[0];
-						outputMethod(quotePreference, signature, modifiers, createName(declarationName), createBody(body, quotePreference, ambient));
+						outputMethod(quotePreference, signatures[0], modifiers, createName(declarationName), createBody(body, quotePreference, ambient));
 						break;
 					}
 					for (const signature of signatures) {
@@ -132560,8 +133050,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 			const targetKind = Diagnostics.This_expression_is_not_callable.code === context.errorCode ? 214 : 215;
 			const node = findAncestor(getTokenAtPosition(sourceFile, context.span.start), (a) => a.kind === targetKind);
 			if (!node) return [];
-			const expr = node.expression;
-			return getImportCodeFixesForExpression(context, expr);
+			return getImportCodeFixesForExpression(context, node.expression);
 		}
 		registerCodeFix({
 			errorCodes: [
@@ -132580,8 +133069,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 			getCodeActions: getActionsForInvalidImportLocation
 		});
 		function getActionsForInvalidImportLocation(context) {
-			const sourceFile = context.sourceFile;
-			const node = findAncestor(getTokenAtPosition(sourceFile, context.span.start), (a) => a.getStart() === context.span.start && a.getEnd() === context.span.start + context.span.length);
+			const node = findAncestor(getTokenAtPosition(context.sourceFile, context.span.start), (a) => a.getStart() === context.span.start && a.getEnd() === context.span.start + context.span.length);
 			if (!node) return [];
 			return getImportCodeFixesForExpression(context, node);
 		}
@@ -133638,9 +134126,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 		}
 		function typeNodeToExpression(typeNode, languageVersion, quotePreference) {
 			switch (typeNode.kind) {
-				case 184:
-					const typeName = typeNode.typeName;
-					return entityNameToExpression(typeName, languageVersion, quotePreference);
+				case 184: return entityNameToExpression(typeNode.typeName, languageVersion, quotePreference);
 				case 200:
 					const objectExpression = typeNodeToExpression(typeNode.objectType, languageVersion, quotePreference);
 					const indexExpression = typeNodeToExpression(typeNode.indexType, languageVersion, quotePreference);
@@ -135132,9 +135618,8 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 					switch (tokenKind) {
 						case 28: switch (containingNodeKind) {
 							case 214:
-							case 215: {
-								const expression = contextToken.parent.expression;
-								if (getLineAndCharacterOfPosition(sourceFile, expression.end).line !== getLineAndCharacterOfPosition(sourceFile, position).line) return {
+							case 215:
+								if (getLineAndCharacterOfPosition(sourceFile, contextToken.parent.expression.end).line !== getLineAndCharacterOfPosition(sourceFile, position).line) return {
 									defaultCommitCharacters: noCommaCommitCharacters,
 									isNewIdentifierLocation: true
 								};
@@ -135142,7 +135627,6 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 									defaultCommitCharacters: allCommitCharacters,
 									isNewIdentifierLocation: true
 								};
-							}
 							case 227: return {
 								defaultCommitCharacters: noCommaCommitCharacters,
 								isNewIdentifierLocation: true
@@ -135164,9 +135648,8 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 						}
 						case 21: switch (containingNodeKind) {
 							case 214:
-							case 215: {
-								const expression = contextToken.parent.expression;
-								if (getLineAndCharacterOfPosition(sourceFile, expression.end).line !== getLineAndCharacterOfPosition(sourceFile, position).line) return {
+							case 215:
+								if (getLineAndCharacterOfPosition(sourceFile, contextToken.parent.expression.end).line !== getLineAndCharacterOfPosition(sourceFile, position).line) return {
 									defaultCommitCharacters: noCommaCommitCharacters,
 									isNewIdentifierLocation: true
 								};
@@ -135174,7 +135657,6 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 									defaultCommitCharacters: allCommitCharacters,
 									isNewIdentifierLocation: true
 								};
-							}
 							case 218: return {
 								defaultCommitCharacters: noCommaCommitCharacters,
 								isNewIdentifierLocation: true
@@ -136651,10 +137133,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 		function getPatternFromFirstMatchingCondition(target, conditions) {
 			if (typeof target === "string") return target;
 			if (target && typeof target === "object" && !isArray(target)) {
-				for (const condition in target) if (condition === "default" || conditions.includes(condition) || isApplicableVersionedTypesKey(conditions, condition)) {
-					const pattern = target[condition];
-					return getPatternFromFirstMatchingCondition(pattern, conditions);
-				}
+				for (const condition in target) if (condition === "default" || conditions.includes(condition) || isApplicableVersionedTypesKey(conditions, condition)) return getPatternFromFirstMatchingCondition(target[condition], conditions);
 			}
 		}
 		function getFragmentDirectory(fragment) {
@@ -138156,7 +138635,7 @@ ${newComment.split("\n").map((c) => ` * ${c}`).join("\n")}
 					}
 					return topMost;
 				}, {
-					depth: Infinity,
+					depth: 1e400,
 					declarationNames: []
 				}).declarationNames;
 				function getDepth(declaration) {
@@ -140516,8 +140995,7 @@ ${content}
 			});
 			const coalescedImports = [];
 			for (const attribute in importGroupsByAttributes) {
-				const importGroupSameAttrs = importGroupsByAttributes[attribute];
-				const { importWithoutClause, typeOnlyImports, regularImports } = getCategorizedImports(importGroupSameAttrs);
+				const { importWithoutClause, typeOnlyImports, regularImports } = getCategorizedImports(importGroupsByAttributes[attribute]);
 				if (importWithoutClause) coalescedImports.push(importWithoutClause);
 				for (const group2 of [regularImports, typeOnlyImports]) {
 					const isTypeOnly = group2 === typeOnlyImports;
@@ -140644,9 +141122,9 @@ ${content}
 				};
 			}
 			const bestDiff = {
-				first: Infinity,
-				last: Infinity,
-				inline: Infinity
+				first: 1e400,
+				last: 1e400,
+				inline: 1e400
 			};
 			const bestComparer = {
 				first: comparersToTest[0],
@@ -140690,7 +141168,7 @@ ${content}
 		}
 		function detectCaseSensitivityBySort(originalGroups, comparersToTest) {
 			let bestComparer;
-			let bestDiff = Infinity;
+			let bestDiff = 1e400;
 			for (const curComparer of comparersToTest) {
 				let diffOfCurrentComparer = 0;
 				for (const listToSort of originalGroups) {
@@ -140732,11 +141210,10 @@ ${content}
 			const caseFirst = preferences.organizeImportsCaseFirst ?? false;
 			const numeric = preferences.organizeImportsNumericCollation ?? false;
 			const accents = preferences.organizeImportsAccentCollation ?? true;
-			const sensitivity = ignoreCase ? accents ? "accent" : "base" : accents ? "variant" : "case";
 			return new Intl.Collator(resolvedLocale, {
 				usage: "sort",
 				caseFirst: caseFirst || "false",
-				sensitivity,
+				sensitivity: ignoreCase ? accents ? "accent" : "base" : accents ? "variant" : "case",
 				numeric
 			}).compare;
 		}
@@ -144714,9 +145191,8 @@ ${options.prefix}` : "\n" : options.prefix
 		function formatOnOpeningCurly(position, sourceFile, formatContext) {
 			const openingCurly = findImmediatelyPrecedingTokenOfKind(position, 19, sourceFile);
 			if (!openingCurly) return [];
-			const curlyBraceRange = openingCurly.parent;
 			return formatSpan({
-				pos: getLineStartPositionForPosition(findOutermostNodeWithinListLevel(curlyBraceRange).getStart(sourceFile), sourceFile),
+				pos: getLineStartPositionForPosition(findOutermostNodeWithinListLevel(openingCurly.parent).getStart(sourceFile), sourceFile),
 				end: position
 			}, sourceFile, formatContext, 4);
 		}
@@ -145044,10 +145520,7 @@ ${options.prefix}` : "\n" : options.prefix
 						} else consumeTokenAndAdvanceScanner(tokenInfo, parent2, parentDynamicIndentation, parent2);
 					}
 					let inheritedIndentation = -1;
-					for (let i = 0; i < nodes.length; i++) {
-						const child = nodes[i];
-						inheritedIndentation = processChildNode(child, inheritedIndentation, node, listDynamicIndentation, startLine, startLine, true, i === 0);
-					}
+					for (let i = 0; i < nodes.length; i++) inheritedIndentation = processChildNode(nodes[i], inheritedIndentation, node, listDynamicIndentation, startLine, startLine, true, i === 0);
 					const listEndToken = getCloseTokenForOpenToken(listStartToken);
 					if (listEndToken !== 0 && formattingScanner.isOnToken() && formattingScanner.getTokenFullStart() < originalRange.end) {
 						let tokenInfo = formattingScanner.readTokenInfo(parent2);
@@ -145238,9 +145711,7 @@ ${options.prefix}` : "\n" : options.prefix
 				if (startPos < originalRange.end) trimTrailingWitespacesForPositions(startPos, originalRange.end, previousRange);
 			}
 			function trimTrailingWitespacesForPositions(startPos, endPos, previousRange2) {
-				const startLine = sourceFile.getLineAndCharacterOfPosition(startPos).line;
-				const endLine = sourceFile.getLineAndCharacterOfPosition(endPos).line;
-				trimTrailingWhitespacesForLines(startLine, endLine + 1, previousRange2);
+				trimTrailingWhitespacesForLines(sourceFile.getLineAndCharacterOfPosition(startPos).line, sourceFile.getLineAndCharacterOfPosition(endPos).line + 1, previousRange2);
 			}
 			function recordDelete(start, len) {
 				if (len) edits.push(createTextChangeFromStartLength(start, len, ""));
@@ -145533,8 +146004,7 @@ ${options.prefix}` : "\n" : options.prefix
 					if (!currentNode) return false;
 					const currentIndex = parent2.arguments.indexOf(currentNode);
 					if (currentIndex === 0) return false;
-					const previousNode = parent2.arguments[currentIndex - 1];
-					if (childStartLine === getLineAndCharacterOfPosition(sourceFile, previousNode.getEnd()).line) return true;
+					if (childStartLine === getLineAndCharacterOfPosition(sourceFile, parent2.arguments[currentIndex - 1].getEnd()).line) return true;
 				}
 				return false;
 			}
@@ -145606,8 +146076,7 @@ ${options.prefix}` : "\n" : options.prefix
 			}
 			function deriveActualIndentationFromList(list, index, sourceFile, options) {
 				Debug.assert(index >= 0 && index < list.length);
-				const node = list[index];
-				let lineAndCharacter = getStartLineAndCharacterForNode(node, sourceFile);
+				let lineAndCharacter = getStartLineAndCharacterForNode(list[index], sourceFile);
 				for (let i = index - 1; i >= 0; i--) {
 					if (list[i].kind === 28) continue;
 					if (sourceFile.getLineAndCharacterOfPosition(list[i].end).line !== lineAndCharacter.line) return findColumnForFirstNonWhitespaceCharacterInLine(lineAndCharacter, sourceFile, options);
@@ -148170,10 +148639,7 @@ ${options.prefix}` : "\n" : options.prefix
 		}
 		function createBinder2(overloads, binder2) {
 			return (args) => {
-				for (let i = 0; hasProperty(overloads, `${i}`) && hasProperty(binder2, `${i}`); i++) {
-					const fn = binder2[i];
-					if (fn(args)) return i;
-				}
+				for (let i = 0; hasProperty(overloads, `${i}`) && hasProperty(binder2, `${i}`); i++) if ((0, binder2[i])(args)) return i;
 			};
 		}
 		function buildOverload(name) {
@@ -149117,8 +149583,7 @@ ${options.prefix}` : "\n" : options.prefix
 				const svc = this.tryUseScriptVersionCache();
 				if (svc) return svc.lineToTextSpan(line);
 				const lineMap = this.getLineMap();
-				const start = lineMap[line];
-				return createTextSpanFromBounds(start, line + 1 < lineMap.length ? lineMap[line + 1] : this.text.length);
+				return createTextSpanFromBounds(lineMap[line], line + 1 < lineMap.length ? lineMap[line + 1] : this.text.length);
 			}
 			/**
 			* @param line 1 based index
@@ -152881,8 +153346,7 @@ ${options.prefix}` : "\n" : options.prefix
 			reloadFileNamesOfParsedConfig(configFileName, config) {
 				if (config.updateLevel === void 0) return config.parsedCommandLine;
 				Debug.assert(config.updateLevel === 1);
-				const configFileSpecs = config.parsedCommandLine.options.configFile.configFileSpecs;
-				const fileNames = getFileNamesFromConfigSpecs(configFileSpecs, getDirectoryPath(configFileName), config.parsedCommandLine.options, config.cachedDirectoryStructureHost, this.hostConfiguration.extraFileExtensions);
+				const fileNames = getFileNamesFromConfigSpecs(config.parsedCommandLine.options.configFile.configFileSpecs, getDirectoryPath(configFileName), config.parsedCommandLine.options, config.cachedDirectoryStructureHost, this.hostConfiguration.extraFileExtensions);
 				config.parsedCommandLine = {
 					...config.parsedCommandLine,
 					fileNames
@@ -160291,22 +160755,7 @@ Additional information: BADCLIENT: Bad error code, ${badCode} not found in range
 			if (typeof module !== "undefined" && module.exports) module.exports = v;
 		}
 	});
-}));
-// packages/agent-check/src/compiler.ts
-/**
-* Which TypeScript compiler checks a project's types. Agent Check bundles two: 5.9, and 6.0 for a
-* project on TypeScript 6 or 7. TypeScript 7 is the native compiler, with no JavaScript API to
-* bundle; 6.0 is the release made to bridge to it, with 7.0's defaults and libraries, so it is the
-* nearest a bundled check can come. A project on 6 checked with 5.9 went red on what 6 allows
-* (the DOM library's iterable `NodeListOf`), and one on 5 checked with 6 would go red on options 6
-* deprecated: so the project's own version decides.
-*
-* In the action and the npm package, 6.0 sits beside the bundle (`ts6/typescript.js` and its
-* libraries in `lib6/`) and is only read when a project needs it. From source it is the local
-* `aperture-typescript6` package (packages/agent-check/ts6), which installs it out of the root so
-* the repository's own `tsc` stays 5.9.
-*/
-var import_typescript = /* @__PURE__ */ require_guards.__toESM(require_typescript(), 1);
+})))(), 1);
 function hereDir() {
 	if (typeof __dirname === "string") return __dirname;
 	return (0, node_path.dirname)((0, node_url.fileURLToPath)(require("url").pathToFileURL(__filename).href));
@@ -160418,18 +160867,31 @@ function sixLibDir() {
 	const inside = (0, node_module.createRequire)(load().resolve(SIX));
 	return (0, node_path.dirname)(inside.resolve("typescript/lib/lib.d.ts"));
 }
+/** Resolves the compiler APIs from CommonJS modules and their default-export wrappers. */
+var CompilerModules = class {
+	static resolve(module) {
+		let current = module;
+		const seen = /* @__PURE__ */ new Set();
+		while (current !== null && (typeof current === "object" || typeof current === "function") && !seen.has(current)) {
+			seen.add(current);
+			const candidate = current;
+			if (typeof candidate.version === "string" && typeof candidate.parseConfigFileTextToJson === "function" && typeof candidate.createProgram === "function" && typeof candidate.createSourceFile === "function") return current;
+			current = candidate.default;
+		}
+		return null;
+	}
+};
 /** TypeScript 6.0, or null when this build does not carry it. */
 function typescriptSix() {
 	if (six !== void 0) return six;
 	try {
-		const local = (0, node_path.join)(hereDir(), "ts6", "typescript.js");
-		const mod = load()((0, node_fs.existsSync)(local) ? local : SIX);
-		const ts6 = mod.default ?? mod;
-		six = {
+		const local = (0, node_path.join)(hereDir(), "ts6", "typescript.cjs");
+		const ts6 = CompilerModules.resolve(load()((0, node_fs.existsSync)(local) ? local : SIX));
+		six = ts6 ? {
 			ts: ts6,
 			readLib: libReaderFrom("lib6", sixLibDir),
 			version: ts6.version
-		};
+		} : null;
 	} catch {
 		six = null;
 	}
@@ -160611,6 +161073,33 @@ function packageScope(cwd, rev) {
 	}
 	return null;
 }
+// src/lib/github/as-written.ts
+/**
+* Words nobody wrote as Markdown, such as a compiler's message or a file's
+* name, as the Markdown that shows them as they are. Put into a comment as they
+* come, `Promise<string>` loses its `<string>` (GitHub drops a tag it does not
+* know), `src/__tests__/cart.ts` turns bold and loses its underscores, and
+* `@ts-expect-error` or `#333` links to, and tells, whoever has that name or
+* whatever has that number. So markup is escaped, and what GitHub would link
+* stands in code, where it does not. What is in backticks already stays code.
+*/
+const HTML = {
+	"&": "&amp;",
+	"<": "&lt;",
+	">": "&gt;"
+};
+/**
+* Code, or an address, which stay as they are; a name or a number GitHub links (not one in a path);
+* a character of markup. Two pieces of code that touch would read as one, so neither is one then.
+*/
+const SPECIAL = /((?<!`)`[^`\n]+`(?![`@#])|https?:\/\/[^\s<>`|]+)|(?<![\w./])(@[A-Za-z0-9](?:[\w./-]*\w)?|#\d+\b)(?!`)|[&<>\\`*_[\]~]/g;
+function asWritten(text) {
+	return text.replace(SPECIAL, (part, kept, linked) => kept ? kept : linked ? `\`${linked}\`` : HTML[part] ?? `\\${part}`);
+}
+/** The same on one line, in a table's cell, where a pipe would end the cell. */
+function asCell(text) {
+	return asWritten(text.replace(/\s+/g, " ").trim()).replace(/\|/g, "\\|");
+}
 // src/lib/github/diff-link.ts
 /**
 * Where a file's change is on a pull request's Files tab: GitHub names each file's place by the
@@ -160777,7 +161266,6 @@ function consoleText(rows, meta) {
 	if (meta.notChecked.length > 0) lines.push(`Not checked: ${listed(meta.notChecked, 10)} (binary, or over 1 MB).`);
 	return lines.join("\n");
 }
-const cell = (text) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const SITE = "https://aperturesais.grok.me";
 /** The pull request's page on Aperture's public checker, which anyone can open. */
 function checkLink(pull) {
@@ -160799,9 +161287,9 @@ function summaryMarkdown(rows, meta, pull = null) {
 		"| | Check | Result |",
 		"|---|---|---|"
 	];
-	for (const row of shownRows(rows)) lines.push(`| ${MARK$1[row.status] ?? "?"} | ${cell(row.label)} | ${cell(row.detail)} |`);
+	for (const row of shownRows(rows)) lines.push(`| ${MARK$1[row.status] ?? "?"} | ${asCell(row.label)} | ${asCell(row.detail)} |`);
 	const red = shownRows(rows).filter((row) => row.status === "fail" && row.evidence);
-	for (const row of red) lines.push("", `<details><summary>${cell(row.label)}: everything it found</summary>`, "", "```", row.evidence.slice(0, 2e4), "```", "", "</details>");
+	for (const row of red) lines.push("", `<details><summary>${row.label.replace(/&/g, "&amp;").replace(/</g, "&lt;")}: everything it found</summary>`, "", "```", row.evidence.slice(0, 2e4), "```", "", "</details>");
 	const picture = changeMapMarkdown(changeMap(meta.files ?? [], shownRows(rows)), 40, pull ? (path, line) => pullFileLink(pull, path, line) : void 0);
 	if (picture) lines.push("", picture);
 	const scoped = scopeNote(meta);
@@ -161029,7 +161517,7 @@ function runTestsAtBase(cwd, rev, plan, timeoutMs, runner) {
 		return runTests(project, plan, timeoutMs);
 	} finally {
 		try {
-			for (const link of links) (0, node_fs.rmSync)(link, { force: true });
+			for (const link of links) if ((0, node_fs.lstatSync)(link, { throwIfNoEntry: false })) (0, node_fs.unlinkSync)(link);
 			git([
 				"worktree",
 				"remove",
@@ -161231,6 +161719,331 @@ var TestCommands = class TestCommands {
 	}
 };
 const PYTHON$1 = /\.py$|(^|\/)(pyproject\.toml|setup\.cfg|tox\.ini|pytest\.ini|uv\.lock|requirements[^/]*\.txt)$/;
+// packages/agent-check/src/verify.ts
+/**
+* Additional read-only verification scripts a project defines in package.json,
+* such as golden:check. This filters accidental side effects; it is not a
+* sandbox, and these scripts run the pull request's code like its tests.
+*/
+const SAFE_NAME = /^[a-z][a-z0-9]*(?:[:-][a-z0-9]+)*$/;
+const VERIFY_NAME = /^(?:(?:check|verify|validate)(?:[:-].+)?|.+[:-](?:check|verify|validate)|(?:test|tests)[:-](?:golden|goldens|snapshot|snapshots|contract|contracts)|(?:golden|goldens|snapshot|snapshots)[:-]test)$/;
+const STANDARD = /* @__PURE__ */ new Set([
+	"build",
+	"lint",
+	"typecheck",
+	"type-check",
+	"types",
+	"test",
+	"tests"
+]);
+const UNSAFE = new Set("rm rmdir del delete remove destroy drop clean cleanup clear purge prune rimraf reset kill sudo fix fixes autofix write writes rewrite overwrite update updates upgrade record generate gen codegen apply seed migrate sync refresh patch bump install uninstall watch watchall watchmode dev develop development serve server start preview interactive ui storybook nodemon deploy deployment publish release upload push promote prod production staging curl wget e2e live online network toolchain".split(" "));
+function normalizeCommand(command) {
+	return command.trim().replace(/\s+/g, " ").replace(/\s*&&\s*/g, " && ");
+}
+function own$1(scripts, name) {
+	const value = Object.hasOwn(scripts, name) ? scripts[name] : void 0;
+	return typeof value === "string" && value.trim() ? value : void 0;
+}
+function unsafe(text) {
+	return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).some((word) => UNSAFE.has(word));
+}
+function manifestScripts(raw) {
+	try {
+		const scripts = JSON.parse(raw ?? "")?.scripts;
+		return scripts !== null && typeof scripts === "object" && !Array.isArray(scripts) ? scripts : {};
+	} catch {
+		return {};
+	}
+}
+function tokens(command) {
+	return (command.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map((token) => {
+		const first = token[0];
+		return token.length >= 2 && (first === "\"" || first === "'") && token.endsWith(first) ? token.slice(1, -1) : token;
+	});
+}
+/** Undefined when this is not a package manager command; name null when it is not a plain script call. */
+function reference(command) {
+	const [pm, ...rest] = tokens(command.trim());
+	if (pm !== "npm" && pm !== "pnpm" && pm !== "yarn" && !(pm === "bun" && rest[0] === "run")) return void 0;
+	if (rest[0] === "run" || rest[0] === "run-script") {
+		const at = rest[1] === "--silent" || rest[1] === "-s" ? 2 : 1;
+		return { name: rest.length === at + 1 ? rest[at] : null };
+	}
+	if (rest[0] === "test") return { name: rest.length === 1 ? "test" : null };
+	if (pm === "pnpm" || pm === "yarn") return { name: rest.length === 1 ? rest[0] : null };
+	return { name: null };
+}
+function allowed(args) {
+	const [bin, ...rest] = args;
+	const has = (...flags) => rest.some((arg) => flags.includes(arg));
+	if (has("-u", "-w")) return false;
+	switch (bin) {
+		case "node":
+		case "tsx":
+		case "ts-node": return rest.length > 0 && !rest.some((arg) => /^(?:-e|-p|-pe|-ep|-i|--eval|--print|--interactive|--inspect.*|--input-type)(?:=|$)/.test(arg));
+		case "bun": return rest[0] === "test" || rest[0] !== void 0 && /\.[cm]?[jt]sx?$/.test(rest[0]);
+		case "python":
+		case "python3":
+			if (rest[0] === "-m") return [
+				"pytest",
+				"unittest",
+				"mypy",
+				"flake8"
+			].includes(rest[1] ?? "");
+			return rest[0] !== void 0 && !rest[0].startsWith("-");
+		case "vitest": return rest[0] === "run" || rest.includes("--run");
+		case "prettier": return has("--check", "--list-different", "-c", "-l");
+		case "biome": return [
+			"check",
+			"lint",
+			"ci"
+		].includes(rest[0] ?? "");
+		case "ruff": return rest[0] === "check" || rest[0] === "format" && has("--check", "--diff");
+		case "black": return has("--check", "--diff");
+		case "git": return rest[0] === "diff" && has("--check", "--exit-code", "--quiet") && !rest.some((arg) => arg.startsWith("--output") || arg === "--ext-diff");
+		case "tsc":
+		case "vue-tsc":
+		case "svelte-check":
+		case "eslint":
+		case "oxlint":
+		case "stylelint":
+		case "knip":
+		case "tsd":
+		case "madge":
+		case "jest":
+		case "mocha":
+		case "ava":
+		case "pytest":
+		case "mypy":
+		case "flake8":
+		case "diff":
+		case "cmp": return true;
+		default: return false;
+	}
+}
+var Expansion = class {
+	budget = 200;
+	scripts;
+	safe;
+	constructor(scripts, safe) {
+		this.scripts = scripts;
+		this.safe = safe;
+	}
+	script(name, stack = []) {
+		const command = own$1(this.scripts, name);
+		if (command === void 0 || stack.includes(name) || stack.length > 30 || --this.budget < 0) return null;
+		if (this.safe && unsafe(name)) return null;
+		const next = [...stack, name];
+		const out = [];
+		for (const part of [
+			own$1(this.scripts, "pre" + name),
+			command,
+			own$1(this.scripts, "post" + name)
+		]) {
+			if (part === void 0) continue;
+			const result = this.command(part, next);
+			if (result === null) return null;
+			out.push(...result);
+		}
+		return out;
+	}
+	command(command, stack = []) {
+		const out = [];
+		for (const raw of command.split("&&")) {
+			const part = normalizeCommand(raw);
+			if (!part) return null;
+			if (this.safe && (/[;&|<>$\x60\\\r\n()^]/.test(part) || unsafe(part))) return null;
+			const args = tokens(part);
+			let start = 0;
+			while (start < args.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(args[start])) start++;
+			const actual = args.slice(start);
+			const ref = reference(start === 0 ? part : actual.join(" "));
+			if (start === 0 && ref?.name && own$1(this.scripts, ref.name) !== void 0) {
+				const nested = this.script(ref.name, stack);
+				if (nested === null) return null;
+				out.push(...nested);
+			} else {
+				if (this.safe && (ref !== void 0 || !allowed(actual))) return null;
+				out.push(part);
+			}
+		}
+		return out;
+	}
+};
+function expand(scripts, name, safe = false) {
+	return new Expansion(scripts, safe).script(name);
+}
+/** Whether every part only repeats the project's standard build, lint, type or test checks. */
+function repeatsStandard(scripts, name, stack = []) {
+	const command = own$1(scripts, name);
+	if (command === void 0 || stack.includes(name)) return false;
+	const same = (part) => [...STANDARD].some((standard) => {
+		const existing = own$1(scripts, standard);
+		return existing !== void 0 && standard !== name && normalizeCommand(existing) === part;
+	});
+	if (same(normalizeCommand(command))) return true;
+	return command.split("&&").map((part) => normalizeCommand(part)).every((part) => {
+		const ref = reference(part);
+		if (ref?.name) {
+			if (STANDARD.has(ref.name)) return own$1(scripts, ref.name) !== void 0;
+			return repeatsStandard(scripts, ref.name, [...stack, name]);
+		}
+		return same(part);
+	});
+}
+/** Safe verification scripts in manifest order, without repeating checks that already run. */
+function detectVerification(scripts, executed) {
+	const candidates = [];
+	for (const name of Object.keys(scripts)) {
+		if (!SAFE_NAME.test(name) || !VERIFY_NAME.test(name) || STANDARD.has(name)) continue;
+		const leaves = expand(scripts, name, true);
+		if (leaves === null || leaves.length === 0 || repeatsStandard(scripts, name)) continue;
+		candidates.push({
+			name,
+			leaves
+		});
+	}
+	const covered = /* @__PURE__ */ new Set();
+	const direct = executed ? reference(executed)?.name : void 0;
+	if (executed) {
+		const expanded = direct ? expand(scripts, direct) : new Expansion(scripts, false).command(executed);
+		for (const leaf of expanded ?? [normalizeCommand(executed)]) covered.add(leaf);
+	}
+	const selected = /* @__PURE__ */ new Set();
+	const ordered = [...candidates].sort((a, b) => new Set(a.leaves).size - new Set(b.leaves).size);
+	for (const candidate of ordered) {
+		if (candidate.name === direct) continue;
+		if (candidate.leaves.every((leaf) => covered.has(leaf))) continue;
+		selected.add(candidate.name);
+		for (const leaf of candidate.leaves) covered.add(leaf);
+	}
+	return candidates.filter((candidate) => selected.has(candidate.name)).map((c) => c.name);
+}
+function planFor(pm, script, dir) {
+	return {
+		script,
+		...pm !== "npm" ? { command: pm + " run " + script } : {},
+		...dir ? { dir } : {}
+	};
+}
+function basePackageManager(files, prefix) {
+	let pm = "npm";
+	try {
+		const pinned = JSON.parse(files[prefix + "package.json"] ?? "")?.packageManager;
+		const name = typeof pinned === "string" ? pinned.split("@")[0] : void 0;
+		if (name === "npm" || name === "pnpm" || name === "yarn" || name === "bun") pm = name;
+		else if (files[prefix + "pnpm-lock.yaml"] !== void 0) pm = "pnpm";
+		else if (files[prefix + "yarn.lock"] !== void 0) pm = "yarn";
+		else if (files[prefix + "bun.lock"] !== void 0 || files[prefix + "bun.lockb"] !== void 0) pm = "bun";
+	} catch {}
+	return pm !== "npm" && TestCommands.onPath(pm) ? pm : "npm";
+}
+/** Runs each detected verification script, and on failure the same script at the base. */
+function verificationRows(options, rev, plan, dir) {
+	const folder = TestPlans.folder(options.cwd, dir);
+	if ("error" in folder) return [];
+	let raw;
+	try {
+		raw = (0, node_fs.readFileSync)((0, node_path.join)(folder.path, "package.json"), "utf8");
+	} catch {
+		return [];
+	}
+	const executed = plan ? plan.command ?? "npm run " + plan.script : void 0;
+	const names = detectVerification(manifestScripts(raw), executed);
+	if (names.length === 0) return [];
+	const prefix = dir ? dir.replace(/\\/g, "/").replace(/\/+$/, "") + "/" : "";
+	const baseFiles = readAt$1(rev, [
+		"package.json",
+		"pnpm-lock.yaml",
+		"yarn.lock",
+		"bun.lock",
+		"bun.lockb"
+	].map((file) => prefix + file), options.cwd);
+	const baseScripts = manifestScripts(baseFiles[prefix + "package.json"]);
+	const headPm = TestCommands.packageManager(folder.path);
+	const chosen = headPm !== "npm" && TestCommands.onPath(headPm) ? headPm : "npm";
+	const basePm = basePackageManager(baseFiles, prefix);
+	const runner = options.testRunner;
+	const problem = runner ? null : Install.problem(options.cwd) ?? (dir ? Install.problem(folder.path) : null);
+	return names.map((name) => {
+		const headPlan = runner ? { script: name } : planFor(chosen, name, dir);
+		const row = {
+			id: "verify:" + name,
+			label: name
+		};
+		if (problem) return {
+			...row,
+			status: "skip",
+			detail: "Not run: " + problem
+		};
+		const head = runner ? runner(options.cwd, name, options.timeoutMs, (0, node_path.join)(options.cwd, "node_modules")) : runTests(options.cwd, headPlan, options.timeoutMs);
+		if (!head.ran) return {
+			...row,
+			status: "warn",
+			detail: "Not run: " + head.reason
+		};
+		if (head.passed) return {
+			...row,
+			status: "pass",
+			detail: TestPlans.describe(headPlan) + " passed " + (options.testsWhere ?? "on this runner") + "."
+		};
+		const failed = {
+			...row,
+			detail: head.detail,
+			evidence: head.evidence
+		};
+		if (own$1(baseScripts, name) === void 0) return {
+			...failed,
+			status: "fail",
+			detail: "New verification script failed, and the base has no \"" + name + "\": " + head.detail
+		};
+		if (expand(baseScripts, name, true) === null) return {
+			...failed,
+			status: "warn",
+			detail: head.detail + ". The base script is not a safe verification script, so it was not run to compare."
+		};
+		const basePlan = runner ? { script: name } : planFor(basePm, name, dir);
+		const base = baseFromCacheOrRun(options.baseline, options.baselineDir, rev, "verify\0" + TestPlans.key(basePlan), () => runTestsAtBase(options.cwd, rev, basePlan, options.timeoutMs, runner));
+		return compare(row.id, row.label, head, base);
+	});
+}
+function compare(id, label, head, base) {
+	const note = base.cached ? " Compared with a cached baseline for this base." : "";
+	const row = {
+		id,
+		label,
+		detail: head.detail + note,
+		evidence: head.evidence
+	};
+	const before = base.run;
+	if (before === null || !before.ran) return {
+		...row,
+		status: "warn",
+		detail: head.detail + ". The base could not be run to compare." + note
+	};
+	if (head.timedOut) {
+		const detail = head.detail.replace(/\.$/, "");
+		return before.timedOut ? {
+			...row,
+			status: "warn",
+			detail: "Timed out, not blamed on this change: " + detail + ", and the base did not finish either." + note
+		} : {
+			...row,
+			status: "fail",
+			detail: detail + ", and the base finished in that time." + note
+		};
+	}
+	if (!before.passed) return {
+		...row,
+		status: "warn",
+		detail: "Already failing before this change: " + head.detail + note
+	};
+	return {
+		...row,
+		status: "fail",
+		detail: "Passed on the base, failed on this change: " + head.detail + note
+	};
+}
 // packages/agent-check/src/main.ts
 /**
 * Aperture Agent Check: the editor's checks on a pull request. Reads the
@@ -161486,6 +162299,12 @@ function check(given) {
 		...row,
 		detail: `${row.detail} Checked with TypeScript ${compiler.version}, as this project is on TypeScript ${tsMajor}.`
 	} : row);
+	if (code && options.runTests && !(options.testRunner && (options.testCommand || options.testDir))) {
+		const plan = planned && "plan" in planned ? planned.plan : null;
+		const dir = options.testRunner ? void 0 : options.testDir ?? TestPlans.fromChecks(project.before[".aperture/checks.json"]).dir;
+		const ranTests = rows.some((row) => row.id === "tests" && row.status !== "skip");
+		rows.push(...verificationRows(options, rev, ranTests ? plan : null, dir));
+	}
 	const maintainer = maintainerRow({
 		config: parseMaintainerConfig(project.before[CHECKS_PATH], options.mode ?? "default"),
 		files: changedForMaintainer(options.cwd, rev, [
@@ -161698,8 +162517,8 @@ function optionalKeys(shape) {
 }
 const NUMBER_FORMAT_RANGES = /*@__PURE__*/ (() => ({
 	safeint: [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
-	int32: [-2147483648, 2147483647],
-	uint32: [0, 4294967295],
+	int32: [-0x80000000, 0x7fffffff],
+	uint32: [0, 0xffffffff],
 	float32: [-34028234663852886e22, 34028234663852886e22],
 	float64: [-Number.MAX_VALUE, Number.MAX_VALUE]
 }))();
@@ -161919,7 +162738,7 @@ function hide(inst, key, value) {
 	return own(inst, key, value, false);
 }
 /** Adds members a table derives from the instance: each builds on first read and shadows as own data, and assignment shadows the same way, as when these were own properties. */
-/* @__NO_SIDE_EFFECTS__ */
+/*@__NO_SIDE_EFFECTS__*/
 function derived(computes, table) {
 	for (const key in computes) {
 		const compute = computes[key];
@@ -162070,15 +162889,16 @@ function newError(Definition) {
 	}
 	return new Definition();
 }
-/* @__NO_SIDE_EFFECTS__ */
-function $constructor(name, initializer, proto, params) {
-	const zodProto = {};
+/*@__NO_SIDE_EFFECTS__*/
+function $constructor(name, initializer, 
+/** This trait's members, installed once on every prototype that composes it. They cannot be declared in the initializer above: that runs per instance, and the prototype is shared. */
+proto, params) {
 	function Internals(def) {
 		this.def = def;
 		this.constr = _;
 		this.traits = /* @__PURE__ */ new Set();
 	}
-	Internals.prototype = zodProto;
+	Internals.prototype = {};
 	const protoMembers = proto;
 	const initialized = protoMembers && /* @__PURE__ */ new WeakSet();
 	function init(inst, def) {
@@ -163532,7 +164352,7 @@ const $ZodObject = /*@__PURE__*/ $constructor("$ZodObject", (inst, def) => {
 		}
 		return propValues;
 	});
-	const isObject$1 = isObject;
+	const isObject$2 = isObject;
 	const catchall = def.catchall;
 	let value;
 	const memo = globalConfig.memoizer;
@@ -163540,7 +164360,7 @@ const $ZodObject = /*@__PURE__*/ $constructor("$ZodObject", (inst, def) => {
 	inst._zod.parse = (payload, ctx) => {
 		value ?? (value = _normalized.value);
 		const input = payload.value;
-		if (!isObject$1(input)) {
+		if (!isObject$2(input)) {
 			payload.issues.push({
 				expected: "object",
 				code: "invalid_type",
@@ -163670,7 +164490,7 @@ const $ZodObjectJIT = /*@__PURE__*/ $constructor("$ZodObjectJIT", (inst, def) =>
 		return doc.compile();
 	};
 	let fastpass;
-	const isObject$2 = isObject;
+	const isObject$1 = isObject;
 	const jit = !globalConfig.jitless;
 	const fastEnabled = jit && allowsEval.value;
 	const catchall = def.catchall;
@@ -163678,7 +164498,7 @@ const $ZodObjectJIT = /*@__PURE__*/ $constructor("$ZodObjectJIT", (inst, def) =>
 	inst._zod.parse = (payload, ctx) => {
 		value ?? (value = _normalized.value);
 		const input = payload.value;
-		if (!isObject$2(input)) {
+		if (!isObject$1(input)) {
 			payload.issues.push({
 				expected: "object",
 				code: "invalid_type",
@@ -163807,9 +164627,7 @@ function mergeValues(a, b) {
 		};
 		const newArray = [];
 		for (let index = 0; index < a.length; index++) {
-			const itemA = a[index];
-			const itemB = b[index];
-			const sharedValue = mergeValues(itemA, itemB);
+			const sharedValue = mergeValues(a[index], b[index]);
 			if (!sharedValue.valid) return {
 				valid: false,
 				mergeErrorPath: [index, ...sharedValue.mergeErrorPath]
@@ -165367,7 +166185,7 @@ function finalize(ctx, schema) {
 	if (ctx.target === "draft-2020-12") result.$schema = "https://json-schema.org/draft/2020-12/schema";
 	else if (ctx.target === "draft-07") result.$schema = "http://json-schema.org/draft-07/schema#";
 	else if (ctx.target === "draft-04") result.$schema = "http://json-schema.org/draft-04/schema#";
-	else if (ctx.target === "openapi-3.0") {}
+	else ctx.target;
 	if (ctx.external?.uri) {
 		const id = ctx.external.registry.get(schema)?.id;
 		if (!id) throw new Error("Schema is missing an `id` property");
@@ -165601,8 +166419,7 @@ const neverProcessor = (_schema, _ctx, json, _params) => {
 	json.not = {};
 };
 const enumProcessor = (schema, _ctx, json, _params) => {
-	const def = schema._zod.def;
-	const values = getEnumValues(def.entries);
+	const values = getEnumValues(schema._zod.def.entries);
 	if (values.length === 0) {
 		json.not = {};
 		return;
@@ -167089,7 +167906,7 @@ function languageFromPath(path) {
 /** A line longer than this is generated code or data; only its start is read. */
 const LINE_READ = 400;
 /** A passage longer than this many lines is cut, so one long function is not one answer. */
-const LONGEST = 60;
+const LONGEST$1 = 60;
 /** Neighbours shorter than this many lines are one passage: a row of constants, a bracket left over. */
 const SHORT = 5;
 const NAME$1 = "[A-Za-z_$][\\w$]*";
@@ -167189,7 +168006,7 @@ function readScript(lines, i) {
 	};
 	if (/\)[ \t]*(?::[^{;]*)?\{/.test(text)) return found;
 	if (!/[(,]$/.test(text)) return null;
-	for (let k = i + 1; k < Math.min(lines.text.length, i + LONGEST); k++) {
+	for (let k = i + 1; k < Math.min(lines.text.length, i + LONGEST$1); k++) {
 		if (lines.indent[k] < 0 || lines.indent[k] > indent) continue;
 		return /^[ \t]*\)(?!.*=>).*\{\s*$/.test(lines.text[k]) ? found : null;
 	}
@@ -167288,8 +168105,8 @@ function passagesIn(path, source) {
 			last.endLine = to;
 			continue;
 		}
-		for (let at = from, end = 0; at < to; at = end) {
-			end = to - at < 65 ? to : at + LONGEST;
+		for (let at = from, end; at < to; at = end) {
+			end = to - at < 65 ? to : at + LONGEST$1;
 			out.push({
 				name: it?.name ?? "",
 				startLine: at + 1,
@@ -167617,7 +168434,7 @@ function repeatAt(raw, i) {
 	if (c !== "{") return null;
 	const m = /^\{(\d+)(,(\d*))?\}/.exec(raw.slice(i));
 	if (!m) return null;
-	const max = m[2] === void 0 ? Number(m[1]) : m[3] === "" ? Infinity : Number(m[3]);
+	const max = m[2] === void 0 ? Number(m[1]) : m[3] === "" ? 1e400 : Number(m[3]);
 	return {
 		length: m[0].length,
 		unbounded: max > 10
@@ -167813,17 +168630,28 @@ function mentionItems(files) {
 	});
 	return items;
 }
+/** A path behind an @ is not looked for past the line, the next @, or this many characters. */
+const LONGEST = 400;
+const NEXT = /\n|(?<=[\s@])@/;
+/** The name goes on: `@a.tsx` does not mean `a.ts`. `@a.ts.` at the end of a sentence does. */
+const GOES_ON = /^(?:[\w$]|[-.](?=[\w$])|\/(?=[^\s.,;:!?)\]}"'`]|\.\w))/;
+/**
+* The files, folders and sources a text names with @, in its order. A path is taken as it is, with
+* any brackets, dollar signs, spaces and letters it holds: the longest one that stands behind the @.
+*/
 function parseMentions(text, files) {
-	const catalog = mentionItems(files);
-	const found = [];
-	const re = /@([A-Za-z0-9_./-]+)/g;
-	let match;
-	while (match = re.exec(text)) {
-		const raw = match[1];
-		const hit = catalog.find((item) => item.path === raw) ?? catalog.find((item) => item.path.startsWith(`${raw}/`) || item.path === raw);
-		if (hit) found.push(hit.path);
+	const known = new Set(mentionItems(files).map((item) => item.path));
+	const found = /* @__PURE__ */ new Set();
+	for (let at = text.indexOf("@") + 1; at > 0; at = text.indexOf("@", at) + 1) {
+		const behind = text.slice(at, at + LONGEST).split(NEXT, 1)[0];
+		for (let end = behind.length; end > 0; end -= 1) {
+			const path = behind.slice(0, end);
+			if (!known.has(path) || GOES_ON.test(text.slice(at + end, at + end + 3))) continue;
+			found.add(path);
+			break;
+		}
 	}
-	return [...new Set(found)];
+	return [...found];
 }
 function expandMentions(paths, files, cap = 8) {
 	const out = [];
@@ -168649,8 +169477,11 @@ function restoreRedacted(edits, files, pending = []) {
 		return copiesHidden(edit.path, edit.newText, was, seen) ? lost(edit, REDACTED_COPY_NOTE) : edit;
 	};
 	return edits.map((edit) => {
-		if (edit.deleted) return edit;
 		const now = working[edit.path];
+		if (edit.deleted) return now !== void 0 && now !== edit.oldText && redactSecrets(now, edit.path) === edit.oldText ? {
+			...edit,
+			oldText: now
+		} : edit;
 		if (now === void 0) {
 			const from = edit.movedFrom ?? "";
 			const was = seen[from];
@@ -169408,7 +170239,7 @@ function createTsService(ts) {
 				pos: start,
 				end
 			};
-			let found = [];
+			let found;
 			try {
 				found = service.getApplicableRefactors(name, range, refactorPreferences(), "invoked", void 0, false);
 			} catch {
@@ -169508,7 +170339,7 @@ function createTsService(ts) {
 					if (same.length < 2 || !fixable.has(String(number)) || lookups >= 40) continue;
 					lookups += 1;
 					const first = same[0];
-					let found = [];
+					let found;
 					try {
 						found = service.getCodeFixesAtPosition(name, first.start, first.start + first.length, [number], format, preferences);
 					} catch {
@@ -170014,13 +170845,13 @@ const AGENT_TOOLS = [
 		type: "function",
 		function: {
 			name: "delete_file",
-			description: "Remove a file the change no longer needs, staged for the user to accept like an edit. The answer names the files that still import it: fix or remove those too, or the checks fail. Same locks and confidence rule as propose_edit.",
+			description: "Remove a file, or every file in a folder, that the change no longer needs. Staged for the user to accept, like an edit. Do not empty a file to delete it. The answer names the files that still import what was removed: fix or remove those too, or the checks fail. Same locks and confidence rule as propose_edit.",
 			parameters: {
 				type: "object",
 				properties: {
 					path: {
 						type: "string",
-						description: "The file to remove."
+						description: "The file to remove, or a folder: every file under it goes."
 					},
 					reason: {
 						type: "string",
@@ -170447,23 +171278,34 @@ async function executeTool(name, args, ctx) {
 		const path = safeRelPath(String(args.path ?? "")) ?? "";
 		const tooLarge = leftOutRefusal(ctx.leftOut, path);
 		if (tooLarge) return tooLarge;
-		const current = ctx.files[path];
-		if (!path || current === void 0) return `File not found: ${path}`;
-		if (path === ".aperture/lessons.md") return "The lessons file stays; edit it with propose_edit instead.";
+		const folder = path && ctx.files[path] === void 0 ? filesIn(ctx.files, path).sort() : [];
+		if (!path || ctx.files[path] === void 0 && folder.length === 0) return `File not found: ${path}`;
+		const targets = (ctx.files[path] !== void 0 ? [path] : folder).filter((target) => target !== LESSONS_PATH);
+		if (targets.length === 0) return "The lessons file stays; edit it with propose_edit instead.";
+		for (const target of targets) {
+			const blocked = leftOutRefusal(ctx.leftOut, target);
+			if (blocked) return blocked;
+		}
 		const reason = String(args.reason ?? "").trim().slice(0, 120);
 		const before = { ...ctx.files };
-		delete ctx.files[path];
-		ctx.edits.push({
-			id: `edit_${ctx.edits.length + 1}_${path}`,
-			path,
-			oldText: current,
-			newText: "",
-			description: reason ? `Remove ${path}: ${reason}` : `Remove ${path}`,
-			status: "pending",
-			deleted: true
-		});
-		const importers = importersOf(before, ctx.files, [path]);
-		return importers.length ? `Edit staged: ${path} removed. Still imported by ${importers.slice(0, 8).join(", ")}${importers.length > 8 ? ", …" : ""}: fix those imports with propose_edit, or the checks fail.` : `Edit staged: ${path} removed. Nothing imports it.`;
+		for (const target of targets) {
+			const current = ctx.files[target];
+			if (current === void 0) continue;
+			delete ctx.files[target];
+			ctx.edits.push({
+				id: `edit_${ctx.edits.length + 1}_${target}`,
+				path: target,
+				oldText: current,
+				newText: "",
+				description: reason ? `Remove ${target}: ${reason}` : `Remove ${target}`,
+				status: "pending",
+				deleted: true
+			});
+		}
+		const importers = importersOf(before, ctx.files, targets);
+		const what = ctx.files[path] === void 0 && folder.length > 0 ? `${path} removed (${targets.length} ${targets.length === 1 ? "file" : "files"})` : `${path} removed`;
+		const kept = folder.includes(".aperture/lessons.md") ? " The lessons file stays." : "";
+		return importers.length ? `Edit staged: ${what}.${kept} Still imported by ${importers.slice(0, 8).join(", ")}${importers.length > 8 ? ", …" : ""}: fix those imports with propose_edit, or the checks fail.` : `Edit staged: ${what}.${kept} Nothing imports it.`;
 	}
 	if (name === "propose_edit") {
 		const locked = editLock(ctx);
@@ -170603,6 +171445,11 @@ async function executeTool(name, args, ctx) {
 	}
 	return `Unknown tool: ${name}`;
 }
+// src/lib/guards.ts
+/** A plain object (not null, not an array): what JSON parsing hands back for `{…}`. */
+function isRecord(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 // src/lib/agent/parallel.ts
 function isReadTool(name) {
 	return name === "semantic_search" || name === "grep" || name === "read_file" || name === "list_dir" || name === "read_output";
@@ -170611,7 +171458,7 @@ function isReadTool(name) {
 function callArgs(json) {
 	try {
 		const args = JSON.parse(json || "{}");
-		return require_guards.isRecord(args) ? args : null;
+		return isRecord(args) ? args : null;
 	} catch {
 		return null;
 	}
@@ -170683,14 +171530,14 @@ function text(value) {
 /** The `error` of a body; Google wraps it in a list. */
 function errorIn(body) {
 	const first = Array.isArray(body) ? body[0] : body;
-	if (!require_guards.isRecord(first)) return {};
-	return require_guards.isRecord(first.error) ? first.error : first;
+	if (!isRecord(first)) return {};
+	return isRecord(first.error) ? first.error : first;
 }
 /** The names a provider gives an error, most exact first: "enforced_spend_limit_reached", "rate_limit_error". */
 function errorCodes(body) {
 	const { details, code, type, status } = errorIn(body);
 	return [
-		require_guards.isRecord(details) ? details.error_code : void 0,
+		isRecord(details) ? details.error_code : void 0,
 		code,
 		type,
 		status
@@ -170705,7 +171552,7 @@ function errorStatus(body) {
 function askedToWait(body) {
 	const { details } = errorIn(body);
 	for (const detail of Array.isArray(details) ? details : []) {
-		const delay = require_guards.isRecord(detail) ? /^(\d+(?:\.\d+)?)s$/.exec(String(detail.retryDelay)) : null;
+		const delay = isRecord(detail) ? /^(\d+(?:\.\d+)?)s$/.exec(String(detail.retryDelay)) : null;
 		if (delay) return String(Math.ceil(Number(delay[1])));
 	}
 	return null;
@@ -171925,6 +172772,62 @@ function scriptApprovalFor(input, script, hosts) {
 	if (input.unattended || input.mode !== "composer" || input.agentId || input.role || input.workers?.length) return void 0;
 	return input.approvedScripts?.find((row) => row.projectId === (input.projectId ?? null) && row.script === script && validApprovalId(row.approvalId) && exactHosts(row.hosts, hosts))?.approvalId;
 }
+// src/lib/billing/plans.ts
+const PROVIDERS = [
+	{
+		id: "grok",
+		label: "xAI Grok",
+		short: "Grok",
+		hint: "api.x.ai",
+		placeholder: "xai-…",
+		keysPage: "https://console.x.ai/team/default/api-keys"
+	},
+	{
+		id: "openai",
+		label: "OpenAI GPT",
+		short: "GPT",
+		hint: "api.openai.com",
+		placeholder: "sk-…",
+		keysPage: "https://platform.openai.com/api-keys"
+	},
+	{
+		id: "anthropic",
+		label: "Anthropic Claude",
+		short: "Claude",
+		hint: "api.anthropic.com",
+		placeholder: "sk-ant-…",
+		keysPage: "https://platform.claude.com/keys/api-keys"
+	},
+	{
+		id: "gemini",
+		label: "Google Gemini",
+		short: "Gemini",
+		hint: "aistudio.google.com",
+		placeholder: "AQ.…",
+		keysPage: "https://aistudio.google.com/apikey"
+	},
+	{
+		id: "deepseek",
+		label: "DeepSeek",
+		short: "DeepSeek",
+		hint: "api.deepseek.com",
+		placeholder: "sk-…",
+		keysPage: "https://platform.deepseek.com/api_keys"
+	}
+];
+/** With the company's name, for where someone's code goes: "xAI Grok". */
+function providerLabel(id) {
+	return PROVIDERS.find((p) => p.id === id)?.label ?? id;
+}
+// src/lib/workspace/edits.ts
+/**
+* Whether an edit leaves its file as `files` has it: a file that is not there removed, or the same text. That is
+* how a turn says that it took back a change that waits, such as a new file it then named otherwise.
+*/
+function takesBack(edit, files) {
+	if (!Object.hasOwn(files, edit.path)) return Boolean(edit.deleted);
+	return !edit.deleted && edit.newText === edit.oldText;
+}
 /** Most informative first: a passing test says more than a passing lint. */
 const PREFERRED = [
 	"test",
@@ -172030,6 +172933,12 @@ function fixPrompt(script, output) {
 		"Fix this now with propose_edit. Change only what the failure requires — do not restart the plan or widen the scope. If the failure is unrelated to your edits, say so plainly instead of editing."
 	].join("\n");
 }
+/** Model setup used the time reserved for the next step. */
+var StepTimeExpired = class extends Error {
+	constructor() {
+		super("Not enough time left for another model step.");
+	}
+};
 /** Kept back from a sandbox run's timeout for the step that reads its result. */
 const RUN_MARGIN_MS = 1e4;
 /** Milliseconds left before `deadline`, or null for a turn with no deadline (one run in the browser). */
@@ -172156,7 +173065,7 @@ function systemPrompt(mode, rules, flavorKind, phase, role) {
 		"You may call several search and read tools in one step; they run in parallel.",
 		"Prefer the smallest unique search/replace in a file that exists. When they ask for something the project does not have, create only the files that request needs: propose_edit with an empty search and the whole file as replace. A site is index.html, plus a stylesheet only if the page needs one. Do not create a file they did not ask for.",
 		"Cite paths as path:line when answering questions.",
-		role === "review" ? "When you find an issue, call note_diff. Do not dump entire files into chat unless asked." : "When the user wants a change, call propose_edit with confidence from 0 to 1. Below 0.8 the edit is dropped and the turn stops. Do not dump entire files into chat unless asked.",
+		role === "review" ? "When you find an issue, call note_diff. Do not dump entire files into chat unless asked." : "When the user wants a change, call propose_edit with confidence from 0 to 1. Below 0.8 the edit is dropped and the turn stops. To remove a file or a folder, call delete_file. To rename or move one, call move_file. Do not delete a file by emptying it. Do not dump entire files into chat unless asked.",
 		"The user may attach files with @path, @codebase (indexed search), or @repo-map. Treat those as the primary context.",
 		"mcp_call uses MCP servers from Settings → Agents. Read-only tools return now. Anything that changes state waits for the user to confirm.",
 		"Never repeat API keys, tokens, passwords, private keys, or secret-looking strings. If one appears, write [redacted].",
@@ -172189,27 +173098,24 @@ function toPlainArgs(args) {
 	else out[key] = JSON.stringify(value);
 	return out;
 }
-function mergeEdits(edits) {
+/**
+* One edit a file, from the project's text to where the turn left it. What leaves the file as the project has it is
+* nothing, unless a change `waited` for that file: then the editor has to hear that it was taken back.
+*/
+function mergeEdits(edits, project, waited) {
 	const byPath = /* @__PURE__ */ new Map();
 	for (const edit of edits) {
 		const prev = byPath.get(edit.path);
-		if (!prev) {
-			byPath.set(edit.path, { ...edit });
-			continue;
-		}
-		if (edit.deleted && prev.oldText === "" && !prev.deleted) {
-			byPath.delete(edit.path);
-			continue;
-		}
-		byPath.set(edit.path, {
+		const next = prev ? {
 			...edit,
 			oldText: prev.oldText,
-			newText: edit.newText,
 			description: `${prev.description}; ${edit.description}`,
-			...prev.movedFrom && { movedFrom: prev.movedFrom }
-		});
+			...prev.movedFrom && !edit.deleted && { movedFrom: prev.movedFrom }
+		} : { ...edit };
+		if (next.movedFrom === next.path) delete next.movedFrom;
+		byPath.set(edit.path, next);
 	}
-	return [...byPath.values()];
+	return [...byPath.values()].filter((edit) => waited.has(edit.path) || !takesBack(edit, project));
 }
 function buildContextMessage(input, files, leftOut = []) {
 	const mentioned = parseMentions(input.instruction, files);
@@ -172307,7 +173213,15 @@ async function runLoop(asked, config, emit, signal, host) {
 	const timeUp = new AbortController();
 	const timer = deadline === null ? null : setTimeout(() => timeUp.abort(), Math.max(0, deadline - Date.now()));
 	const stepSignal = deadline === null ? signal : signal ? AbortSignal.any([signal, timeUp.signal]) : timeUp.signal;
-	const editsKeyOf = (edits) => JSON.stringify(mergeEdits(edits).map((e) => [e.path, e.newText]));
+	const original = Object.fromEntries(input.files.map((file) => [file.path, file.content]));
+	const waited = new Set((input.pendingEdits ?? []).map((edit) => edit.path));
+	const merged = (edits) => mergeEdits(edits, original, waited);
+	/** Took back a change that waited. One that waited has the real text of a file, and what the turn wrote has not. */
+	const isTakenBack = (edit) => takesBack(edit, original) || waited.has(edit.path) && takesBack({
+		...edit,
+		oldText: redactSecrets(edit.oldText, edit.path)
+	}, original);
+	const editsKeyOf = (edits) => JSON.stringify(merged(edits).map((e) => [e.path, e.newText]));
 	const reviewTally = {
 		kept: 0,
 		dropped: 0
@@ -172401,7 +173315,7 @@ async function runLoop(asked, config, emit, signal, host) {
 					ran: false
 				};
 			}
-			const result = await host.runScript(cfg.userId, runFiles, script, stepSignal, allowed ?? void 0, approvalId, input.projectId ?? null, mergeEdits(ctx.edits));
+			const result = await host.runScript(cfg.userId, runFiles, script, stepSignal, allowed ?? void 0, approvalId, input.projectId ?? null, merged(ctx.edits));
 			if (ask && approvalId && !result.ran && result.text.includes("Approval expired or no longer matches this script and workspace.")) await hold();
 			emit({
 				type: "status",
@@ -172532,7 +173446,8 @@ async function runLoop(asked, config, emit, signal, host) {
 	/** The model's last reply lost its end to the length limit. */
 	let cut = false;
 	const succeed = async (body, steps) => {
-		const edits = body.edits;
+		const edits = body.edits.filter((edit) => !isTakenBack(edit));
+		const back = body.edits.filter(isTakenBack).map((edit) => edit.path);
 		const changed = edits.some((e) => !(input.pendingEdits ?? []).some((p) => p.id === e.id && p.newText === e.newText));
 		const recap = !body.awaitingBuild && phase !== "plan" && changed;
 		if (recap) emit({
@@ -172545,6 +173460,7 @@ async function runLoop(asked, config, emit, signal, host) {
 		const skillLines = skillResults ? skillCheckLines(skillResults).join("\n") : "";
 		const verifiedText = [
 			text,
+			back.length > 0 && `Taken back: ${back.slice(0, 8).join(", ")}${back.length > 8 ? ", …" : ""}`,
 			cut && !body.incomplete ? CUT_OFF : "",
 			line,
 			skillLines,
@@ -172588,7 +173504,7 @@ async function runLoop(asked, config, emit, signal, host) {
 	let stepsTaken = 0;
 	/** Ends a turn cut short by the step limit or the time limit, keeping what it staged. */
 	const stopEarly = async (why, steps) => {
-		const staged = mergeEdits(ctx.edits);
+		const staged = merged(ctx.edits);
 		const awaitingBuild = phase === "plan" && ctx.plan.length > 0;
 		const text = awaitingBuild ? planReadyText(void 0) : why === "time" ? outOfTimeText(staged.length) : staged.length > 0 ? "Stopped after the tool-call limit. Review the staged edits." : "Stopped after the tool-call limit. Nothing was staged.";
 		return await succeed({
@@ -172714,7 +173630,7 @@ async function runLoop(asked, config, emit, signal, host) {
 				if (reviewing) return await succeed({
 					text: withReviewLine(completion.content ?? "", reviewTally.kept, reviewTally.dropped),
 					traces,
-					edits: mergeEdits(ctx.edits),
+					edits: merged(ctx.edits),
 					plan: ctx.plan
 				}, step + 1);
 				if (phase === "plan" && requirePlan && !hasPlan && !planNudged) {
@@ -172733,7 +173649,7 @@ async function runLoop(asked, config, emit, signal, host) {
 					plan: ctx.plan,
 					awaitingBuild: true
 				}, step + 1);
-				const staged = mergeEdits(ctx.edits);
+				const staged = merged(ctx.edits);
 				const fix = await checkStaged(staged);
 				if (fix === void 0) return {
 					ok: false,
@@ -172829,7 +173745,7 @@ async function runLoop(asked, config, emit, signal, host) {
 					const edited = outcome.call.name === "propose_edit" || outcome.call.name === "rename_symbol" || outcome.call.name === "move_file" || outcome.call.name === "delete_file";
 					if (edited || outcome.call.name === "note_diff") emit({
 						type: "edits",
-						edits: mergeEdits(ctx.edits)
+						edits: merged(ctx.edits)
 					});
 					if (edited) editResults.push(outcome.result);
 					messages.push({
@@ -172845,7 +173761,7 @@ async function runLoop(asked, config, emit, signal, host) {
 				return await succeed({
 					text: ctx.question ? questionReply(completion.content, ctx.question) : approvalText,
 					traces,
-					edits: mergeEdits(ctx.edits),
+					edits: merged(ctx.edits),
 					plan: ctx.plan,
 					...ctx.question ? { question: ctx.question } : {},
 					...held ? { sandboxApproval: held } : {}
@@ -172854,13 +173770,13 @@ async function runLoop(asked, config, emit, signal, host) {
 			if (reviewing) return await succeed({
 				text: withReviewLine(completion.content ?? "", reviewTally.kept, reviewTally.dropped),
 				traces,
-				edits: mergeEdits(ctx.edits),
+				edits: merged(ctx.edits),
 				plan: ctx.plan
 			}, step + 1);
 			if (phase !== "plan") {
 				const stop = editTurnStop(editResults);
 				if (stop === "stop" || stop === "settle" && !torn && !cut) {
-					const staged = mergeEdits(ctx.edits);
+					const staged = merged(ctx.edits);
 					if (stop === "settle" && !checkedInTurn) {
 						const prompt = inTurnCheckPrompt(ctx.files, staged);
 						if (prompt) {
@@ -172891,7 +173807,7 @@ async function runLoop(asked, config, emit, signal, host) {
 						}
 					}
 					return await succeed({
-						text: stop === "stop" ? "Not staged. Confidence was below 0.8." : completion.content.trim() || "Staged.",
+						text: stop === "stop" ? "Not staged. Confidence was below 0.8." : completion.content.trim() || (staged.every(isTakenBack) ? "Done." : "Staged."),
 						traces,
 						edits: staged,
 						plan: ctx.plan
@@ -172901,7 +173817,7 @@ async function runLoop(asked, config, emit, signal, host) {
 			if (ctx.edits.length > 0) scriptsWithoutEdits = 0;
 			else if (callNames.includes("run_script")) scriptsWithoutEdits += callNames.filter((name) => name === "run_script").length;
 			if (browserRun || scriptsWithoutEdits >= 2) {
-				const staged = mergeEdits(ctx.edits);
+				const staged = merged(ctx.edits);
 				return await succeed({
 					text: browserRun ? staged.length > 0 ? "Staged. Tests run in your browser next." : "No edit yet. Tests run in your browser on the current files; stage the fix after the result." : "Stopped. Stage the change with propose_edit before running the tests again.",
 					traces,
@@ -172923,7 +173839,7 @@ async function runLoop(asked, config, emit, signal, host) {
 			ok: false,
 			error: "Stopped."
 		};
-		if (timeUp.signal.aborted) return await stopEarly("time", stepsTaken);
+		if (timeUp.signal.aborted || error instanceof StepTimeExpired) return await stopEarly("time", stepsTaken);
 		if (error instanceof ProviderFailure && error.note) notes.add(error.note);
 		const message = [failureLine(error, "Agent failed"), ...notes].join("\n\n");
 		emit({
@@ -173176,56 +174092,35 @@ function draftOf(cwd, edits, seen) {
 		held: listed(held)
 	};
 }
-/** Puts a draft's texts under `dir`, what goes first: it can be the same file, under another case. */
+/** The text of a script that can be run as it is, or null for any other file. */
+function scriptText(path) {
+	try {
+		const file = (0, node_fs.lstatSync)(path);
+		return file.isFile() && file.mode & 64 ? (0, node_fs.readFileSync)(path, "utf8") : null;
+	} catch {
+		return null;
+	}
+}
+/**
+* Puts a draft's texts under `dir`, what goes first: it can be the same file, under another case.
+* A script that moves can still be run in its new place. It is told by its text, or by its name
+* when the text changed on the way.
+*/
 function writeTexts(dir, texts) {
-	for (const [path, text] of texts) if (text === null) (0, node_fs.rmSync)((0, node_path.join)(dir, path), { force: true });
+	const name = (path) => (0, node_path.basename)(path).toLowerCase();
+	const scripts = /* @__PURE__ */ new Set();
+	for (const [path, text] of texts) {
+		if (text !== null) continue;
+		const script = scriptText((0, node_path.join)(dir, path));
+		if (script !== null) scripts.add(name(path)).add(script);
+		(0, node_fs.rmSync)((0, node_path.join)(dir, path), { force: true });
+	}
 	for (const [path, text] of texts) {
 		if (text === null) continue;
 		(0, node_fs.mkdirSync)((0, node_path.dirname)((0, node_path.join)(dir, path)), { recursive: true });
-		(0, node_fs.writeFileSync)((0, node_path.join)(dir, path), text);
+		const mode = scripts.has(name(path)) || scripts.has(text) ? 511 : 438;
+		(0, node_fs.writeFileSync)((0, node_path.join)(dir, path), text, { mode });
 	}
-}
-// src/lib/billing/plans.ts
-const PROVIDERS = [
-	{
-		id: "grok",
-		label: "xAI Grok",
-		short: "Grok",
-		hint: "api.x.ai",
-		placeholder: "xai-…"
-	},
-	{
-		id: "openai",
-		label: "OpenAI GPT",
-		short: "GPT",
-		hint: "api.openai.com",
-		placeholder: "sk-…"
-	},
-	{
-		id: "anthropic",
-		label: "Anthropic Claude",
-		short: "Claude",
-		hint: "api.anthropic.com",
-		placeholder: "sk-ant-…"
-	},
-	{
-		id: "gemini",
-		label: "Google Gemini",
-		short: "Gemini",
-		hint: "aistudio.google.com",
-		placeholder: "AQ.…"
-	},
-	{
-		id: "deepseek",
-		label: "DeepSeek",
-		short: "DeepSeek",
-		hint: "api.deepseek.com",
-		placeholder: "sk-…"
-	}
-];
-/** With the company's name, for where someone's code goes: "xAI Grok". */
-function providerLabel(id) {
-	return PROVIDERS.find((p) => p.id === id)?.label ?? id;
 }
 // src/lib/agent/replay.ts
 /**
@@ -173261,6 +174156,10 @@ const TAPES = [
 		title: "Fix the off-by-one in listTasks",
 		match: /off[\s-]?by[\s-]?one|listtasks|paginat/i,
 		reads: [read("src/store.ts"), read("tests/store.test.ts")],
+		bug: {
+			code: "tasks.slice(start + 1, start + pageSize + 1)",
+			says: "`listTasks` (src/store.ts) skips the first task of every page: it slices from `start + 1`."
+		},
 		plan: [
 			"Start each page at its first task in `listTasks` (src/store.ts)",
 			"Drop the off-by-one comment that described the bug",
@@ -173285,6 +174184,10 @@ const TAPES = [
 			read("src/lib/errors.ts"),
 			read("tests/tasks.test.ts")
 		],
+		bug: {
+			code: "Should be 404 when missing",
+			says: "GET /tasks/:id (src/routes/tasks.ts) returns 200 with `null` for an unknown id instead of 404."
+		},
 		plan: ["In GET /tasks/:id (src/routes/tasks.ts), throw HttpError(404, \"not_found\") when getTask returns null", "Leave getTask returning null, since PATCH already handles that case"],
 		planText: "GET /tasks/:id returns `200` with `null` for an unknown id. PATCH already throws `HttpError(404)`; GET should do the same.",
 		edits: [{
@@ -173301,6 +174204,10 @@ const TAPES = [
 		title: "Reject titles longer than 80 characters",
 		match: /\b80\b|long(er)? titles?|title.{0,20}(length|long)/i,
 		reads: [read("src/lib/validate.ts"), read("tests/tasks.test.ts")],
+		bug: {
+			code: "Missing: reject titles longer than 80 characters",
+			says: "`requireTitle` (src/lib/validate.ts) accepts titles of any length."
+		},
 		plan: ["Reject titles over 80 characters in `requireTitle` (src/lib/validate.ts) with a 400 invalid_title", "Measure the trimmed title, so surrounding spaces don't count"],
 		planText: "`requireTitle` checks that a title exists but not its length. The check belongs there, next to the empty-title check.",
 		edits: [{
@@ -173335,41 +174242,53 @@ const TAPES = [
 		answer: "`listTasks` in src/store.ts returns a page of tasks. Returning a number there does not typecheck."
 	}
 ];
-/** The general question tape: the demo's known bugs, for "find bugs" or "explain this". */
-const OVERVIEW = {
-	reads: [
-		read("src/store.ts"),
-		read("src/routes/tasks.ts"),
-		read("src/lib/validate.ts")
-	],
-	answer: [
-		"harbor-api has three known bugs:",
-		"",
-		"1. `listTasks` (src/store.ts) skips the first task of every page: it slices from `start + 1`.",
-		"2. GET /tasks/:id (src/routes/tasks.ts) returns 200 with `null` for an unknown id instead of 404.",
-		"3. `requireTitle` (src/lib/validate.ts) accepts titles of any length.",
-		"",
-		"Ask Composer to fix any of them."
-	].join("\n")
-};
-const FALLBACK = [
+/** What a general question reads ("find bugs", "explain this"): the files with the demo's known bugs. */
+const OVERVIEW_READS = [
+	read("src/store.ts"),
+	read("src/routes/tasks.ts"),
+	read("src/lib/validate.ts")
+];
+/** The way to a real answer: on the public demo a model of one's own, elsewhere the server's setting. */
+const wayOn = (demo) => demo ? "For anything else, sign in and save your own model key in Settings." : "For anything else, turn replay off and add a model key in Settings.";
+const fallback = (demo) => [
 	"This is the replay model: it plays back recorded runs instead of calling a model, so it only knows these tasks on the harbor-api demo:",
 	"",
 	...TAPES.map((t) => `- ${t.title}`),
 	"",
-	"Add a model key in Settings, or turn replay off, for anything else."
+	wayOn(demo)
 ].join("\n");
+/** The known bugs that are still in the files just read. One that was fixed since is not named. */
+function overview(seen, demo) {
+	const left = TAPES.flatMap(({ bug }) => bug && seen.some((text) => text.includes(bug.code)) ? [bug.says] : []);
+	if (left.length === 0) return `The bugs that were recorded for harbor-api are no longer in these files. ${wayOn(demo)}`;
+	return [
+		`harbor-api has ${[
+			"one known bug",
+			"two known bugs",
+			"three known bugs"
+		][left.length - 1]}:`,
+		"",
+		...left.map((says, i) => `${i + 1}. ${says}`),
+		"",
+		left.length === 1 ? "Ask Composer to fix it." : "Ask Composer to fix any of them."
+	].join("\n");
+}
+const GONE = "The bug that this recording fixes is no longer in these files.";
 const FIX_PROMPT_PREFIX = "Your edits do not pass";
 /** The editor's Send back prompt ends with this. A replay must not invent a passing fix. */
 const CHECK_FIX_MARK = "Fix only this with propose_edit";
 function isFailedFixAsk(text) {
 	return text.startsWith(FIX_PROMPT_PREFIX) || text.includes(CHECK_FIX_MARK);
 }
+/** Replay replaces every model call on a deployment that sets `APERTURE_MODEL=replay`. */
+function replayEnabled(env = process.env) {
+	return env.APERTURE_MODEL?.trim() === "replay";
+}
 /**
 * Inline edits paste the reply straight into code, so replay answers one only
 * with a recorded fix and otherwise says why, rather than insert prose.
 */
-const REPLAY_INLINE_ERROR = "The replay model only knows the demo's recorded fixes. Select a line one of them changes (the return in listTasks in src/store.ts, the \"Should be 404\" line in src/routes/tasks.ts, or the return in requireTitle in src/lib/validate.ts) and ask to fix it. Add a model key for anything else.";
+const replayInlineError = (demo) => `The replay model only knows the demo's recorded fixes. Select a line one of them changes (the return in listTasks in src/store.ts, the "Should be 404" line in src/routes/tasks.ts, or the return in requireTitle in src/lib/validate.ts) and ask to fix it. ${wayOn(demo)}`;
 /** A fix ask. The inline box's instruction must say so, or name the tape's task. */
 const FIX_ASK = /\b(fix|bug|wrong|correct|repair|broken)/i;
 const lines = (text) => text.replace(/\n$/, "").split("\n");
@@ -173417,11 +174336,11 @@ function inlineFix(edit, selected) {
 * and the selected code. A tape that is a fix (not the recorded bad change)
 * answers when the ask is a fix and the selection is code that fix changes.
 */
-function replayInline(messages) {
+function replayInline(messages, demo = !replayEnabled()) {
 	const ask = [...messages].reverse().find((m) => m.role === "user" && typeof m.content === "string")?.content ?? "";
 	const instruction = /^Instruction: (.*)$/m.exec(ask)?.[1] ?? "";
 	const selected = /\n\nSelected code:\n\n([\s\S]*?)\n\nSurrounding file \(/.exec(ask)?.[1];
-	if (!selected) throw new Error(REPLAY_INLINE_ERROR);
+	if (!selected) throw new Error(replayInlineError(demo));
 	const named = TAPES.filter((t) => t.match.test(instruction)).at(-1);
 	const fixAsk = named ? !named.again : FIX_ASK.test(instruction);
 	for (const tape of TAPES) {
@@ -173431,15 +174350,13 @@ function replayInline(messages) {
 			if (fixed !== null) return fixed;
 		}
 	}
-	throw new Error(REPLAY_INLINE_ERROR);
+	throw new Error(replayInlineError(demo));
 }
+/** Says to go on with the last ask, and asks for nothing itself. */
+const GO_ON = /^(?:(?:ok(?:ay)?|yes|yep|sure|please|now|then|and|just)\b[\s,.!]*)*(?:(?:go|carry) (?:ahead|on)|continue|(?:do|fix) (?:it|that)|(?:try )?(?:it )?again|retry)?[\s.!]*$/i;
 function findTape(messages) {
-	const asks = messages.slice(2).filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content).filter((text) => !text.startsWith(CONTINUATION_PREFIX)).filter((text) => !isFailedFixAsk(text) && !/^build it\b/i.test(text)).reverse();
-	for (const text of asks) {
-		const hits = TAPES.filter((t) => t.match.test(text));
-		if (hits.length > 0) return hits[hits.length - 1];
-	}
-	return null;
+	const ask = messages.slice(2).filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content.trim()).filter((text) => !text.startsWith(CONTINUATION_PREFIX)).filter((text) => !isFailedFixAsk(text) && !/^build it\b/i.test(text) && !GO_ON.test(text)).at(-1);
+	return ask !== void 0 && TAPES.filter((t) => t.match.test(ask)).at(-1) || null;
 }
 function phaseFromTools(toolNames) {
 	if (toolNames.includes("propose_edit")) return "build";
@@ -173486,22 +174403,30 @@ function buildSummary(tape, rounds) {
 * The next completion for this turn. `toolNames` are the tools the loop offered
 * (which says the phase). Deterministic for a given conversation.
 */
-function replayCompletion(messages, toolNames) {
+function replayCompletion(messages, toolNames, 
+/** The public demo, where a person's own key gets them a real model. Else everybody is replayed. */
+demo = !replayEnabled()) {
 	const phase = phaseFromTools(toolNames);
 	const tape = findTape(messages);
 	const rounds = roundsOf(messages);
 	const did = (name) => rounds.some((r) => r.names.includes(name));
+	const elsewhere = rounds.some((r) => r.results.some((text, i) => r.names[i] === "read_file" && text.startsWith("File not found")));
 	const last = messages.at(-1);
+	const seen = rounds.flatMap((r) => r.results.filter((_, i) => r.names[i] === "read_file"));
+	const fixed = Boolean(tape?.bug && !seen.some((text) => text.includes(tape.bug.code)));
 	if (phase === "read") {
-		const reads = tape?.reads ?? OVERVIEW.reads;
-		if (!did("read_file")) return callsAt(rounds.length, reads);
-		return { content: tape?.answer ?? OVERVIEW.answer };
+		if (!did("read_file")) return callsAt(rounds.length, tape?.reads ?? OVERVIEW_READS);
+		if (elsewhere) return { content: fallback(demo) };
+		if (!tape) return { content: overview(seen, demo) };
+		return { content: fixed ? `${GONE} ${wayOn(demo)}` : tape.answer };
 	}
 	const ran = last?.role === "user" ? parseContinuation(String(last.content ?? "")) : null;
 	if (ran) return { content: browserRunAnswer(ran) };
-	if (!tape) return { content: FALLBACK };
+	if (!tape) return { content: fallback(demo) };
 	if (!did("read_file")) return callsAt(rounds.length, tape.reads);
+	if (elsewhere) return { content: fallback(demo) };
 	if (phase === "plan") {
+		if (fixed) return { content: `${GONE} ${wayOn(demo)}` };
 		if (!did("set_plan")) return callsAt(rounds.length, [{
 			name: "set_plan",
 			args: { entries: tape.plan.map((content) => ({
@@ -173583,7 +174508,7 @@ function editCall(edit) {
 const amount = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : void 0;
 /** Budgets add tokens up in whole numbers, so nothing else counts as some. */
 const count = (value) => Number.isSafeInteger(value) ? Math.max(0, Number(value)) : 0;
-const part = (value) => require_guards.isRecord(value) ? value : {};
+const part = (value) => isRecord(value) ? value : {};
 /** A model's name as a provider gives it, or nothing when it is not one. */
 const modelName = (value) => typeof value === "string" && /^[\w.:@+/~-]{1,120}$/.test(value) ? value : void 0;
 /** Leaves out what was not said. A server that says it read nothing has said nothing: no request is empty. */
@@ -173654,7 +174579,7 @@ function settle(reply, reason, from) {
 }
 // src/lib/agent/custom-endpoint.ts
 /** OpenAI-compatible endpoints. Local ones are http on loopback; everything else is https. */
-var custom_endpoint_exports = /* @__PURE__ */ require_guards.__exportAll({
+var custom_endpoint_exports = /* @__PURE__ */ __exportAll({
 	endpointKeyHint: () => endpointKeyHint,
 	endpointModelHint: () => endpointModelHint
 });
@@ -173786,7 +174711,7 @@ const LOCAL_ENDPOINTS_OFF = "Ollama and LM Studio only work when Aperture runs o
 function endpointKeyHint(status, keySent, base) {
 	if (status !== 401 && status !== 403) return "";
 	if (keySent) return " Check the endpoint's key in Settings, on the Models tab.";
-	let host = "";
+	let host;
 	try {
 		host = new URL(base ?? "").hostname.toLowerCase();
 	} catch {
@@ -173865,7 +174790,7 @@ async function send(cfg, signal, request) {
 	} catch (error) {
 		if (signal?.aborted || error instanceof ProviderFailure) throw error;
 		if (!(error instanceof TypeError && ["fetch failed", "terminated"].includes(error.message))) throw error;
-		const { badCertificate, neverSent } = await Promise.resolve().then(() => require("./pinned-fetch.server-C7VNhsWX.cjs"));
+		const { badCertificate, neverSent } = await Promise.resolve().then(() => require("./pinned-fetch.server-CzeqFNKp.cjs"));
 		const from = replier(cfg);
 		const kind = badCertificate(error) ? "untrusted" : neverSent(error) ? "unreachable" : null;
 		throw kind ? new ProviderFailure(kind, `Could not reach ${from.who}.`, error.cause) : replyLost(from, error.cause);
@@ -173882,7 +174807,7 @@ async function replyJson(cfg, part, res) {
 	try {
 		body = JSON.parse(text);
 	} catch {}
-	if (require_guards.isRecord(body)) {
+	if (isRecord(body)) {
 		if (body.error) throw errorInReply(replier(cfg), body, true);
 		if (Array.isArray(body[part])) return body;
 	}
@@ -173902,7 +174827,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-BmBNJUDr.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CsadZgV-.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
@@ -174933,6 +175858,18 @@ Object.defineProperty(exports, "SKILL_LIMIT", {
 		return SKILL_LIMIT;
 	}
 });
+Object.defineProperty(exports, "__commonJSMin", {
+	enumerable: true,
+	get: function() {
+		return __commonJSMin;
+	}
+});
+Object.defineProperty(exports, "asCell", {
+	enumerable: true,
+	get: function() {
+		return asCell;
+	}
+});
 Object.defineProperty(exports, "asTestRunner", {
 	enumerable: true,
 	get: function() {
@@ -174985,6 +175922,12 @@ Object.defineProperty(exports, "isPrivateAddress", {
 	enumerable: true,
 	get: function() {
 		return isPrivateAddress;
+	}
+});
+Object.defineProperty(exports, "isRecord", {
+	enumerable: true,
+	get: function() {
+		return isRecord;
 	}
 });
 Object.defineProperty(exports, "isSecretPath", {
