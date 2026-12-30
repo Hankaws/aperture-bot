@@ -1,7 +1,7 @@
 let node_child_process = require("node:child_process");
 let node_fs = require("node:fs");
 let node_path = require("node:path");
-const require_run = require("./run-Bmej7WZ7.cjs");
+const require_run = require("./run-B2sXdTJy.cjs");
 let node_crypto = require("node:crypto");
 // packages/aperture-bot/src/answer.ts
 const MAX_ANSWER = 6e3;

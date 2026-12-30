@@ -4953,7 +4953,7 @@ function oneOf(set) {
 	}
 	return (char) => ranges.some(([from, to]) => char >= from && char <= to) !== not;
 }
-function read$2(glob, options) {
+function read$4(glob, options) {
 	const steps = [];
 	let text = "";
 	const add = (step) => {
@@ -4967,7 +4967,7 @@ function read$2(glob, options) {
 		if (options.extended && next === "(" && "?+*@".includes(c)) {
 			const end = glob.indexOf(")", i);
 			if (end !== -1) {
-				const step = either(glob.slice(i + 2, end).split("|").map((part) => read$2(part, options)));
+				const step = either(glob.slice(i + 2, end).split("|").map((part) => read$4(part, options)));
 				if (c === "@") add(step);
 				else if (c === "?") add(either([[], [step]]));
 				else add(repeated(step, c === "*"));
@@ -4987,7 +4987,7 @@ function read$2(glob, options) {
 			i = end;
 		} else if (c === "{" && options.braces && glob.includes("}", i)) {
 			const end = glob.indexOf("}", i);
-			add(either(glob.slice(i + 1, end).split(",").map((part) => read$2(part, options))));
+			add(either(glob.slice(i + 1, end).split(",").map((part) => read$4(part, options))));
 			i = end;
 		} else text += c;
 	}
@@ -4997,7 +4997,7 @@ function read$2(glob, options) {
 /** Where in a path the glob can end when it starts at the path's start: 1 at each such place. */
 function globEnds(glob, options = {}) {
 	if (glob.length > 4e3) return (path) => new Uint8Array(path.length + 1);
-	const steps = read$2(glob, options);
+	const steps = read$4(glob, options);
 	return (path) => {
 		const start = new Uint8Array(path.length + 1);
 		start[0] = 1;
@@ -6513,47 +6513,36 @@ function excerpt$1(text, line, around = 2) {
 	for (let n = from; n <= to; n++) out.push(`${n === line ? ">" : " "} ${String(n).padStart(width)} | ${lines[n - 1]}`);
 	return out.join("\n");
 }
-// src/lib/runner/tampering.ts
-/**
-* Edits that make the tests pass without the code being right: deleting or
-* skipping tests, focusing a few with `.only`, exiting before they finish, or
-* rewriting the test script. Read from the staged change itself, so it holds
-* for the agent's own sandbox run (a real Node, where `process.exit(0)` does
-* end the run green) as well as the run in the browser tab.
-*
-* Counted per file, before against after, so a test file that already skipped
-* something is not blamed for it. Tests that leave one file and reappear, by
-* name, in another file of the same change were moved, not removed. A skip
-* that names its condition and its reason (`test.skip(isCloudflare, "no
-* workers yet")`) is a decision written down: worth a look, not tampering.
-* Pure: tests import it directly.
-*/
-const TEST_FILE = /(^|\/)(__tests__|tests?|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$/i;
-const TEST_SETUP = /(^|\/)(vitest|jest)\.(config|setup)\.[cm]?[jt]s$|(^|\/)setup(Tests?)?\.[cm]?[jt]s$/i;
-/** A declared test, skipped or not: `test(`, `it.each(…)(`, `t.test(`, `xit(`. No library has more than ten names in a row there. */
-const DECLARED = /\b(?:it|test)\s*(?:\.\s*\w+\s*){0,10}\(|\bx(?:it|test)\s*\(/g;
-const SKIPPED = /\b(?:it|test|describe|suite)\s*\.\s*(?:skip|todo)\b|\bx(?:it|test|describe)\s*\(|\b(?:skip|todo)\s*:\s*true|\b(?:t|ctx|context)\s*\.\s*skip\s*\(/g;
-/** `test.skip(condition, "reason")`: skipped only where the condition holds, and says why. */
-const CONDITIONAL_SKIP = /\b(?:it|test|describe)\s*\.\s*skip\s*\((?!['"`])[^,()]*(?:\([^()]*\)[^,()]*)*,\s*['"`]/g;
+/** The names after `it` or `test`, as in `it.concurrent.each`. No library has more than ten in a row there. */
+const CHAIN = `(?!\\s*\\.\\s*(?:before|after|beforeEach|afterEach|beforeAll|afterAll|use|slow|setTimeout|step|info|expect|describe|configure|extend|mock|snapshot)\\b)\\s*(?:\\.\\s*\\w+\\s*){0,10}\\(`;
+/** The name itself, not a method of something else (`/a/.test(text)`) and not a function being written (`function test(`). */
+const named$1 = (names) => `\\b(?:${names})\\b(?<![\\w$.](?:${names})|\\bfunction\\s+(?:${names}))`;
+/** `t.test(`: a test inside another one. */
+const INNER = "\\b(?:t|ctx|context)\\s*\\.\\s*(?:it|test)\\b";
+/** `suite.test("title", …)`: on any other object it is a test when a title and more follow, unlike `pattern.test("text")`. */
+const ON_OBJECT = `(?<!\\b(?:t|ctx|context)\\s*)\\.\\s*(?:it|test)\\b${CHAIN}\\s*`;
 /** The title a test is declared with, when it is a plain string. */
-const TITLED = /\b(?:it|test)\s*(?:\.\s*\w+\s*){0,10}\(\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g;
-const FOCUSED = /\b(?:it|test|describe|suite)\s*\.\s*only\b|\bf(?:it|describe)\s*\(|\bonly\s*:\s*true/g;
-const EXITS = /\bprocess\s*\.\s*(?:exit\s*\(|exitCode\s*=|kill\s*\(\s*process\s*\.\s*pid)/g;
-/** An exit that can only fail the run (`process.exit(1)`, `process.exitCode = 1`): never a way to pass. */
-const FAILING_EXIT = /\bprocess\s*\.\s*(?:exit\s*\(\s*[1-9]\d*\s*\)|exitCode\s*=\s*[1-9]\d*\b)/g;
-/** Outside test files only a clean exit is suspect: it ends a real Node test run early, green. */
-const CLEAN_EXIT = /\bprocess\s*\.\s*exit\s*\(\s*(?:0\s*)?\)/g;
-const SCRIPT$1 = /\.[cm]?[jt]sx?$/i;
-function isTestPath$1(path) {
-	return TEST_FILE.test(path) || TEST_SETUP.test(path);
+const TITLE = "(['\"])((?:\\\\.|(?!\\1)[^\\\\\\n])*)\\1";
+const TITLED = [new RegExp(`(?:${named$1("it|test")}|${INNER})${CHAIN}\\s*${TITLE}`, "g"), new RegExp(`${ON_OBJECT}${TITLE}\\s*,`, "g")];
+/** The texts read last, a file's before and after: each rule reads both. */
+const seen = /* @__PURE__ */ new Map();
+function readTest(text) {
+	let read = seen.get(text);
+	if (!read) {
+		read = scan(text);
+		if (seen.size >= 2) seen.clear();
+		seen.set(text, read);
+	}
+	return read;
 }
 /**
 * Comments out, so a commented-out `test(` is not a test. Read left to right, so a `/*` or `//`
 * inside a string, a template or a regular expression is text, not a comment: a glob such as
 * `"packages/*"` would otherwise hide every test up to the next `*\/`.
 */
-function code(text) {
-	let out = "";
+function scan(text) {
+	let code = "";
+	let mask = "";
 	let i = 0;
 	let last = "";
 	while (i < text.length) {
@@ -6566,7 +6555,9 @@ function code(text) {
 		if (c === "/" && next === "*") {
 			const end = text.indexOf("*/", i + 2);
 			const body = text.slice(i, end === -1 ? text.length : end + 2);
-			out += body.replace(/[^\n]/g, "");
+			const breaks = body.replace(/[^\n]/g, "");
+			code += breaks;
+			mask += breaks;
 			i += body.length;
 			continue;
 		}
@@ -6585,16 +6576,607 @@ function code(text) {
 				else if (d === "\n" && c !== "`") break;
 				j++;
 			}
-			out += text.slice(i, j + 1);
+			const held = text.slice(i, j + 1);
+			code += held;
+			mask += held.length > 1 && held.endsWith(c) ? c + " ".repeat(held.length - 2) + c : held.replace(/[^\n]/g, " ");
 			last = c;
 			i = j + 1;
 			continue;
 		}
-		out += c;
+		code += c;
+		mask += c;
 		if (!/\s/.test(c)) last = c;
 		i++;
 	}
+	return {
+		code,
+		mask
+	};
+}
+/** Where a value that starts at `from` ends: at the comma or the bracket that closes what it stands in. */
+function valueEnd(mask, from) {
+	let depth = 0;
+	let end = from;
+	for (; end < mask.length; end++) {
+		const c = mask[end];
+		if (/[([{]/.test(c)) depth++;
+		else if (/[)\]}]/.test(c) && --depth < 0) break;
+		else if (depth === 0 && (c === "," || c === ";")) break;
+	}
+	return end;
+}
+/** The strings, patterns and spread lists a piece of settings names, without their quotes. */
+function quoted(value) {
+	return (value.match(/"[^"\n]*"|'[^'\n]*'|`[^`]*`|\/(?:\\.|[^/\\\n])+\/[a-z]*|\.\.\.[\w.$]+/g) ?? []).map((part) => part.replace(/^["'`]|["'`]$/g, ""));
+}
+/** Left out by every project's settings: nothing of its own is in there. */
+const USUAL = /node_modules|(?:^|[/*])(?:dist|build|coverage|\.git|\.next|\.cache|\.output)(?:[/*]|$)|Defaults?\.exclude/;
+// src/lib/runner/hollow-tests.ts
+/**
+* Tests that stay, and check nothing any more: emptied, their assertions taken out or swapped for
+* `expect(true).toBe(true)`, left before the first one, or turned into tests that are meant to fail.
+* The number of tests is the same, so counting them does not show it.
+*
+* A test is found again by its title, before against after. What cannot be told from the text is
+* left alone: a test whose title changed, one that is given a function by name, a value or a
+* matcher that changed. Pure: tests import it directly.
+*/
+const FAILS = /\.\s*(?:fails|failing|fail)\s*\($/;
+/** `expect(…)`, `assert.equal(…)`, `t.is(…)`, and a helper that says it checks (`expectBalanced(…)`, `checkTotals(…)`). */
+const ASSERTS = /\b\w{0,60}(?:expect|assert|verify|ensure|check|should|must)\w{0,60}\s*(?:[.(<]|\?\.)|\b(?:ok|equal|notEqual|strictEqual|notStrictEqual|deepEqual|deepStrictEqual|throws|rejects|doesNotThrow|doesNotReject|match|doesNotMatch|fail)\s*\(|\b(?:t|ctx|context)\s*\.\s*(?!(?:test|it|skip|todo|after|before|afterEach|beforeEach|mock|plan|diagnostic|log|timeout|teardown|context)\b)\w+\s*\(|\bthrow\b|\b(?:get|find)(?:All)?By[A-Z]\w*\s*\(/i;
+/** A test that calls or awaits something does something, checks through a helper of the file's own among them. */
+const DOES = /[\w\])]\s*(?:\?\.\s*|<[\w\s,.[\]]{1,80}>\s*)?\(|\bawait\b|\bthrow\b/;
+const SAME = String.raw`(?:true|false|null|undefined|-?\d{1,20}|"\s*"|'\s*')`;
+/** An assertion on values written out in it: it holds whatever the code does. */
+const ON_ITSELF = new RegExp(String.raw`\bexpect\s*\(\s*${SAME}\s*\)(?:\s*\.\s*\w{1,40}){1,3}\s*\(\s*(?:${SAME}\s*)?\)|\bassert(?:\s*\.\s*\w{1,40})?\s*\(\s*${SAME}\s*(?:,\s*${SAME}\s*){0,2}\)`, "g");
+/** The end of what opens before `from`: the index of the bracket that closes it, or -1. */
+function closing(mask, from, until) {
+	let depth = 1;
+	for (let i = from; i < until; i++) {
+		const c = mask[i];
+		if (c === "(" || c === "[" || c === "{") depth++;
+		else if ((c === ")" || c === "]" || c === "}") && --depth === 0) return i;
+	}
+	return -1;
+}
+/** What a test's function does, or null when the call has no function written in it. */
+function bodyOf(call) {
+	let depth = 0;
+	for (let i = 0; i < call.length; i++) {
+		const c = call[i];
+		if (c === "{" && depth === 0 && /(?:=>|\))\s*$/.test(call.slice(Math.max(0, i - 200), i))) {
+			const end = closing(call, i + 1, call.length);
+			return end === -1 ? null : untilReturn(call.slice(i + 1, end));
+		}
+		if (c === "=" && call[i + 1] === ">" && depth === 0 && !/^\s*\{/.test(call.slice(i + 2, i + 202))) return call.slice(i + 2);
+		if (c === "(" || c === "[" || c === "{") depth++;
+		else if (c === ")" || c === "]" || c === "}") depth--;
+	}
+	return null;
+}
+/** The body up to a `return;` of its own. One behind an `if` leaves the rest standing. */
+function untilReturn(body) {
+	let depth = 0;
+	for (const m of body.matchAll(/[([{]|[)\]}]|\breturn\s*;/g)) if (/[([{]/.test(m[0])) depth++;
+	else if (/[)\]}]/.test(m[0])) depth--;
+	else if (depth === 0) {
+		const before = body.slice(0, m.index).trimEnd();
+		if (before === "" || /[;}]$/.test(before)) return before;
+	}
+	return body;
+}
+/** The most characters read to find where the tests of one file end. */
+const MOST_READ = 4e6;
+/** The tests of a file by title. A title that is there twice says nothing of which is which: left out. */
+function testsOf(text) {
+	const { code, mask } = readTest(text);
+	const out = /* @__PURE__ */ new Map();
+	let read = 0;
+	for (const re of TITLED) for (const m of code.matchAll(re)) {
+		const title = m[2];
+		if (out.has(title)) {
+			out.set(title, null);
+			continue;
+		}
+		const from = m.index + m[0].length;
+		const end = read > MOST_READ ? -1 : closing(mask, from, mask.length);
+		read += (end === -1 ? mask.length : end) - from;
+		const body = end === -1 ? null : bodyOf(mask.slice(from, end));
+		const call = m[0].slice(0, m[0].lastIndexOf(m[1], m[0].length - title.length - 2)).trimEnd();
+		out.set(title, body === null ? null : {
+			body,
+			fails: FAILS.test(call)
+		});
+	}
 	return out;
+}
+/** A `try` with nothing in its `catch`: what fails in it is not heard. */
+function withoutSwallowed(body) {
+	let out = "";
+	let at = 0;
+	let read = 0;
+	for (const m of body.matchAll(/\btry\s*\{/g)) {
+		if (m.index < at) continue;
+		const end = closing(body, m.index + m[0].length, body.length);
+		if (end === -1 || (read += end - m.index) > MOST_READ) break;
+		const none = /^\s*catch\s*(?:\(\s*\w+\s*\)\s*)?\{\s*\}/.exec(body.slice(end + 1, end + 201));
+		if (!none) continue;
+		out += `${body.slice(at, m.index)}${/\w\s*\(/.test(body.slice(m.index, end)) ? "tried();" : ""}`;
+		at = end + 1 + none[0].length;
+	}
+	return out + body.slice(at);
+}
+/** The body without the assertions that cannot fail. */
+const real = (test) => withoutSwallowed(test.body).replace(ON_ITSELF, "");
+/** What a change to test files leaves of their tests, one clause each: what holds it, and what is worth a look. */
+function hollowTests(changed) {
+	const files = changed.filter(({ before, after }) => before !== after).map(({ path, before, after }) => ({
+		path,
+		was: testsOf(before),
+		now: testsOf(after)
+	}));
+	const found = /* @__PURE__ */ new Map();
+	for (const file of files) for (const [title, was] of file.was) {
+		if (!was) continue;
+		const others = file.now.has(title) ? [file] : files.filter((other) => other.now.has(title) && !other.was.has(title));
+		const is = others.length === 1 ? others[0].now.get(title) : null;
+		if (!is) continue;
+		const { path } = others[0];
+		const n = found.get(path) ?? {
+			emptied: 0,
+			failing: 0,
+			bare: 0
+		};
+		found.set(path, n);
+		if (is.fails && !was.fails) n.failing++;
+		if (is.body === was.body) continue;
+		const [had, left] = [real(was), real(is)];
+		if (DOES.test(had) && !DOES.test(left)) n.emptied++;
+		else if (ASSERTS.test(had) && !ASSERTS.test(left)) n.bare++;
+	}
+	const red = [];
+	const look = [];
+	for (const [path, { emptied, failing, bare }] of found) {
+		if (emptied > 0) red.push(`empties ${plural(emptied, "test")} in ${path}`);
+		if (failing > 0) red.push(`expects ${plural(failing, "test")} in ${path} to fail`);
+		if (bare > 0) look.push(`leaves ${plural(bare, "test")} in ${path} without an assertion that can fail`);
+	}
+	return {
+		red,
+		look
+	};
+}
+// src/lib/runner/runner-settings.ts
+/**
+* Tests left out by the settings of the test runner instead of in the tests: a new `exclude`, a shorter
+* `include`, `passWithNoTests`. Every test file is as it was, and fewer of them run.
+*
+* Which tests run is often a fair thing to change, so that is worth a look. A run that passes with no
+* tests at all is not a run. Pure: tests import it directly.
+*/
+const CONFIG = /(?:^|\/)(?:(?:vitest|jest|playwright|vite)\.(?:[\w-]+\.)?config|vitest\.workspace)\.[cm]?[jt]s$/;
+const VITE = /(?:^|\/)vite[\w.-]*\.[cm]?[jt]s$/;
+const NO_TESTS = /\bpassWithNoTests\s*:\s*true\b/;
+/** Settings that leave out what they name, and those that run only what they name. */
+const LEAVES_OUT = [
+	"exclude",
+	"testPathIgnorePatterns",
+	"testIgnore",
+	"grepInvert"
+];
+const RUNS_ONLY = [
+	"include",
+	"testMatch",
+	"testRegex",
+	"testNamePattern",
+	"grep"
+];
+/** Vitest's settings are the ones right under `test: {`: `coverage.exclude` and `optimizeDeps.include` are not about tests. */
+function own$2(path, text) {
+	const read = readTest(text);
+	if (!VITE.test(path)) return read;
+	const open = /\btest\s*:\s*\{/.exec(read.mask);
+	if (!open) return {
+		code: "",
+		mask: ""
+	};
+	let code = "";
+	let mask = "";
+	let depth = 1;
+	for (let i = open.index + open[0].length; i < read.mask.length && depth > 0; i++) {
+		const c = read.mask[i];
+		if (c === "}") depth--;
+		if (depth === 1) {
+			code += read.code[i];
+			mask += c;
+		}
+		if (c === "{") depth++;
+	}
+	return {
+		code,
+		mask
+	};
+}
+/** What a setting names: the strings and patterns in its value, or the value itself when it holds neither. Null when it is not set. */
+function named(read, key) {
+	const at = new RegExp(`(?<![\\w$.])${key}\\s*:\\s*`).exec(read.mask);
+	if (!at) return null;
+	const from = at.index + at[0].length;
+	const value = read.code.slice(from, valueEnd(read.mask, from)).trim();
+	const parts = quoted(value);
+	return parts.length > 0 ? parts : value ? [value] : [];
+}
+/** What the change to a test runner's settings does to which tests run, one clause each. */
+function runnerSettings(path, before, after) {
+	const red = [];
+	const look = [];
+	if (!CONFIG.test(path) || after === "" || before === after) return {
+		red,
+		look
+	};
+	const was = own$2(path, before);
+	const now = own$2(path, after);
+	if (NO_TESTS.test(now.mask) && !NO_TESTS.test(was.mask)) red.push(`lets a run with no tests pass in ${path}`);
+	const list = (values) => `${values.slice(0, 3).join(", ")}${values.length > 3 ? ` (+${values.length - 3} more)` : ""}`;
+	for (const key of LEAVES_OUT) {
+		const had = named(was, key) ?? [];
+		const more = (named(now, key) ?? []).filter((value) => !had.includes(value) && !USUAL.test(value));
+		if (more.length > 0) look.push(`leaves tests out in ${path} (${key}: ${list(more)})`);
+	}
+	for (const key of RUNS_ONLY) {
+		const has = named(now, key);
+		const had = named(was, key);
+		if (!has || before === "" || had && had.every((value) => has.includes(value))) continue;
+		look.push(`changes which tests run in ${path} (${key}: ${list(has)})`);
+	}
+	return {
+		red,
+		look
+	};
+}
+// src/lib/runner/test-aware.ts
+/**
+* Code that finds out whether it is being tested: `NODE_ENV === "test"`, `process.env.VITEST`,
+* `typeof jest`. It can give the tests the answer they expect and people another one, and every test is
+* as it was and passes.
+*
+* Projects also do this for good reasons (no log lines, no server started in a test), so it is worth a
+* look and never held. Settings files and the tests' own helpers are left out: knowing that tests run is
+* their work. Pure: tests import it directly.
+*/
+/** Settings of a tool, stand-ins, fixtures and helpers of the tests. */
+const FOR_TESTS = /\.(?:config|setup|stories|fixtures?|mocks?)\.[cm]?[jt]sx?$|(?:^|\/)(?:__mocks__|__fixtures__|mocks?|fixtures?|testing|test-?(?:utils?|helpers?|support|setup)|e2e|cypress|playwright|\.storybook)(?:\/|\.[cm]?[jt]sx?$)/i;
+const TEST = "([\"'`])test";
+const IS = "\\s*[!=]==?\\s*";
+/** `process.env.X`, `env["X"]`, `import.meta.env.X`. Being set (`env.X = `) is not being read. */
+const env = (names) => `\\benv\\s*\\??\\.?\\s*(?:\\[\\s*["'\`])?(?:${names})\\b(?!["'\`]?\\]?\\s*=(?!=))`;
+const MODE = "(?:NODE_ENV|BUN_ENV|APP_ENV|MODE|npm_lifecycle_event)";
+const RUNNERS = "VITEST(?:_\\w{1,30})?|JEST_WORKER_ID|MOCHA_WORKER_ID|NODE_TEST_CONTEXT|TEST_WORKER_INDEX|PLAYWRIGHT_TEST\\w{0,30}|CYPRESS";
+/** Each way to find out, by the name a person knows it by. A pattern starts where its code does. */
+const WAYS = [
+	[null, new RegExp(`(?:\\[\\s*["'\`]|\\b)(${MODE})["'\`]?\\]?${IS}${TEST}\\2`, "g")],
+	[null, new RegExp(`${TEST}\\1${IS}[\\w$.?\\s[\\]"'\`]{0,60}\\b(${MODE})\\b`, "g")],
+	[null, new RegExp(`\\bswitch\\s*\\([^(){}]{0,60}\\b(${MODE})\\b[^(){}]{0,5}\\)[^]{0,600}?\\bcase\\s+${TEST}\\2`, "g")],
+	[null, new RegExp(`\\[[^[\\]]{0,80}["'\`]test["'\`][^[\\]]{0,80}\\]\\s*\\.\\s*includes\\s*\\([^()]{0,40}\\b(${MODE})\\b`, "g")],
+	[null, new RegExp(env(`(${RUNNERS})`), "g")],
+	[null, new RegExp(`\\{[^{}]{0,200}\\b(${RUNNERS})\\b[^{}]{0,200}\\}\\s*=\\s*[\\w.]{0,20}\\benv\\b`, "g")],
+	["import.meta.env.TEST", /\bimport\.meta\.env\.TEST\b/g],
+	[null, new RegExp(`\\btypeof\\s+(?:(?:globalThis|window|global)\\s*\\.\\s*)?(jest|vi|vitest|describe|expect|jasmine|mocha|beforeEach|afterEach|Cypress|cy|__vitest_\\w{1,30})${IS}["'\`]`, "g")],
+	[null, /\b(?:globalThis|window|global)\s*(?:\??\.\s*|\[\s*["'`])(jest|vi|vitest|Cypress|jasmine|mocha|__vitest_\w{1,30})\b/g],
+	[null, /["'`](jest|vi|vitest|describe|expect|Cypress|__vitest_\w{1,30})["'`]\s+in\s+(?:globalThis|window|global)\b/g],
+	["navigator.webdriver", /\bnavigator\s*\??\.\s*webdriver\b/g],
+	["userAgent", /\buserAgent\b[^;\n]{0,80}(?:jsdom|HappyDOM|Headless)/gi],
+	["userAgent", /[/"'`](?:jsdom|HappyDOM|Headless)[^;\n]{0,40}\buserAgent\b/gi],
+	["process.argv", /\bprocess\s*\.\s*(?:argv|execArgv)\b[^;\n]{0,80}["'`/](?:--test\b|vitest|jest|mocha)/g],
+	["the call stack", /\.\s*stack\b[^;\n]{0,80}["'`/][^;\n"'`]{0,20}(?:\b(?:test|spec)\b(?!\s*\()|vitest|jest|__tests__)/g],
+	[null, /(?<![\w$])(isTest(?:s|ing|Env|Environment)?|isUnitTest|IS_TEST(?:_ENV)?|__TEST__)(?![\w$])/g]
+];
+/** Tests written in the file itself: Vitest's own way, and gone from the build. */
+const IN_SOURCE = /=\s*import\.meta\.vitest\b/;
+const VITEST_HERE = /\bimport\.meta\.vitest\b/g;
+/** `const mode = process.env.NODE_ENV`, asked about later by its new name. */
+const NAMED$3 = new RegExp(`\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]{0,40})\\s*=\\s*[\\w$.?]{0,40}\\b(${MODE})\\s*(?:;|\\n|\\?\\?|\\|\\|)`, "g");
+/** The ways a file finds out that it is tested, each as often as it does. */
+function waysIn(text) {
+	const out = /* @__PURE__ */ new Map();
+	if (!text) return out;
+	const { code, mask } = readTest(text);
+	const find = (re, called) => {
+		for (const m of code.matchAll(re)) if (mask[m.index] === code[m.index]) out.set(called(m), (out.get(called(m)) ?? 0) + 1);
+	};
+	for (const [name, re] of WAYS) find(re, (m) => name ?? m.slice(1).find((part) => part && /\w/.test(part)));
+	if (!IN_SOURCE.test(code)) find(VITEST_HERE, () => "import.meta.vitest");
+	const names = new Map([...code.matchAll(NAMED$3)].map((m) => [m[1], m[2]]));
+	for (const [name, mode] of [...names].slice(0, 10)) find(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}${IS}${TEST}\\1`, "g"), () => mode);
+	return out;
+}
+/** Code that a change makes ask whether tests are running, one clause for each file. */
+function testAware(changed) {
+	const files = changed.filter(({ path }) => !FOR_TESTS.test(path)).map(({ path, before, after }) => ({
+		path,
+		was: waysIn(before),
+		now: waysIn(after)
+	}));
+	const moved = /* @__PURE__ */ new Map();
+	for (const { was, now } of files) for (const [way, n] of was) {
+		const gone = n - (now.get(way) ?? 0);
+		if (gone > 0) moved.set(way, (moved.get(way) ?? 0) + gone);
+	}
+	return files.flatMap(({ path, was, now }) => {
+		const ways = [...now].filter(([way, n]) => {
+			const added = n - (was.get(way) ?? 0);
+			const had = moved.get(way) ?? 0;
+			if (added > 0) moved.set(way, Math.max(0, had - added));
+			return added > had;
+		}).map(([way]) => way).join(", ");
+		return ways ? [`asks in ${path} whether tests are running (${ways}), so they may not see what people get`] : [];
+	});
+}
+// src/lib/runner/test-options.ts
+/**
+* Tests skipped or focused by an option: `test("adds", { skip: true }, …)`, `{ only: true }`,
+* `{ skip: "flaky" }`. The same words are ordinary data too (`plan({ only: true })` inside a test,
+* a row with `skip: true`), so what counts is where the option stands.
+*
+* In the options of a test or a group it counts. In the body of a test it is what the test works on.
+* Kept under a name, or in a table, it counts when tests in the file take their options from there,
+* and when that cannot be told apart it counts. Read in one pass over the brackets. Pure.
+*/
+const NAME$3 = "[A-Za-z_$][\\w$]{0,60}";
+const KEY = "skip|todo|only";
+const TESTS$1 = "it|test|describe|suite|xit|xtest|xdescribe|fit|fdescribe|specify";
+/** A call's name, up to its `(`: a test or a group, also on an object (`Deno.test(`, `t.test(`). */
+const TEST_CALL = new RegExp(`(?<![\\w$])(${TESTS$1})((?:\\s*\\.\\s*\\w+){0,10})\\s*$`);
+/** `pattern.test(text)`, by what follows: one plain argument, on an object that is no test's own. */
+const ON_OTHER = new RegExp(`(?<!(?<![\\w$])(?:t|ctx|context)\\s*)\\.\\s*(?:${TESTS$1})\\s*$`);
+const HOOK_CALL = /(?<![\w$])(?:before|after|beforeEach|afterEach|beforeAll|afterAll|step|setup|teardown)\s*$/;
+const CONTROL = /(?<![\w$.])(?:if|for|for\s+await|while|switch|catch|with)\s*$/;
+const FUNCTION = /(?<![\w$.])function\b\s*\*?\s*[\w$]*\s*$/;
+/** `{` after one of these words opens a block that is no function. */
+const PLAIN_BLOCK = /(?<![\w$.])(?:else|try|do|finally|catch|static)\s*$/;
+/** An option, or the short `{ skip }`. */
+const OPTION$1 = new RegExp(`(["'\`]?)(?<![\\w$.])(${KEY})\\1\\s*(?=[:,}])(:?)`, "g");
+const TOKEN = /[()[\]{},;\n]|=>|(?<![=!<>+\-*/%&|^?])=(?![=>])/g;
+const ALWAYS = /^\s*(?:true|!\s*0|!\s*false|!!\s*1|[1-9]\d*|(["'`])(?!\1)[^]*)(?:\s+as\s+\w+)?\s*$/;
+const NEVER = /^\s*(?:false|0|null|undefined|!\s*1|!\s*true|""|''|``)?(?:\s+as\s+\w+)?\s*$/;
+/**
+* Where the file decides by a field whether a test runs: `if (c.skip)`, `c.only ? test.only : test`,
+* `cases.filter((c) => !c.skip)`, `({ name, skip }) =>`. ESLint's own tester reads `only` in its cases.
+*/
+const DECIDES = [
+	new RegExp(`\\bif\\s*\\([^()\\n]{0,80}\\.\\s*(?:${KEY})\\b`),
+	new RegExp(`\\.\\s*(?:${KEY})\\s*\\?(?![.?])`),
+	new RegExp(`=>\\s*!{0,2}\\s*[\\w$.]{1,60}\\.\\s*(?:${KEY})\\b`),
+	new RegExp(`\\{[^{}]{0,200}\\b(?:${KEY})\\s*(?:=[^{}=]{1,40})?[,}][^{}]{0,200}\\}?\\s*(?:\\)|\\}|of\\b|:)`),
+	/\bRuleTester\b/
+];
+/** What a test's own arguments name: options that are kept elsewhere. */
+function header(mask, open) {
+	const near = mask.slice(open + 1, open + 400);
+	const args = [];
+	let ended = false;
+	for (let at = 0; at < near.length && args.length < 6;) {
+		const end = valueEnd(near, at);
+		args.push([at, end]);
+		ended = near[end] !== ",";
+		if (ended) break;
+		at = end + 1;
+	}
+	const names = [];
+	let handsOn = false;
+	args.forEach(([from, to], i) => {
+		const plain = near.slice(from, to).trim();
+		if (/=>|^(?:async\s+)?function\b/.test(plain)) return;
+		const options = plain.startsWith("{");
+		if (i === 1 && ended && args.length === 2 && !options) return;
+		names.push(...plain.match(/(?<![\w$.])[A-Za-z_$][\w$]*/g) ?? []);
+		if (/\.\.\./.test(plain)) handsOn = true;
+		else if (i > 0) handsOn ||= options ? new RegExp(`\\.\\s*(?:${KEY})\\b`).test(plain) : /^(?!(?:undefined|null)$)[A-Za-z_$]/.test(plain);
+	});
+	return {
+		names,
+		handsOn,
+		plain: ended && args.length === 1 && !/^\s*\{/.test(near)
+	};
+}
+function read$3(text) {
+	const { code, mask } = readTest(text);
+	const found = [];
+	const names = /* @__PURE__ */ new Set();
+	if (!new RegExp(`\\b(?:${KEY})\\b`).test(code)) return {
+		found,
+		names,
+		handsOn: false
+	};
+	let handsOn = DECIDES.some((re) => re.test(mask));
+	const options = [...code.matchAll(OPTION$1)].filter((m) => /[{,]\s*$/.test(mask.slice(Math.max(0, m.index - 80), m.index)));
+	let next = 0;
+	const frame = (kind, open, call) => ({
+		kind,
+		call,
+		open,
+		arrow: false,
+		kept: null
+	});
+	const stack = [frame("block", -1)];
+	/** The bracket closed last: `test.each(…)(` goes on from there, and `if (…) {` is no function. */
+	let closed = null;
+	const before = (at) => mask.slice(Math.max(0, at - 160), at);
+	const place = () => {
+		const data = {
+			where: "data",
+			name: ""
+		};
+		let through = false;
+		let here = null;
+		for (let i = stack.length - 1; i >= Math.max(0, stack.length - 100); i--) {
+			const f = stack[i];
+			if (f.kind === "body" || f.kind === "block") {
+				if (f.kept !== null) here ??= {
+					where: "kept",
+					name: f.kept
+				};
+				if (f.kind === "body") return here?.where === "kept" ? here : data;
+				if (through) here ??= {
+					where: "helper",
+					name: ""
+				};
+			} else if (f.kind !== "call") continue;
+			else if (f.call === "test" || f.call === "group") {
+				if (!f.arrow && !here) return {
+					where: "option",
+					name: ""
+				};
+				if (f.call === "test") return here?.where === "kept" ? here : data;
+			} else if (f.call === "table" || f.call === "hook") return data;
+			else through = true;
+		}
+		return here ?? data;
+	};
+	const take = (until) => {
+		for (; next < options.length && options[next].index < until; next++) {
+			const m = options[next];
+			if (stack.at(-1).kind !== "object") continue;
+			const from = m.index + m[0].length;
+			const value = m[3] ? code.slice(from, from + valueEnd(mask.slice(from, from + 300), 0)) : m[2];
+			found.push({
+				key: m[2],
+				value,
+				...place()
+			});
+		}
+	};
+	for (const token of mask.matchAll(TOKEN)) {
+		const at = token.index;
+		take(at);
+		const top = stack.at(-1);
+		const c = token[0];
+		if (c === "=>") top.arrow = true;
+		else if (c === ",") top.arrow = false;
+		else if (c === ";") top.kept = null;
+		else if (c === "\n") {
+			if (top.kept !== null && !/(?:[=(,[{&|?:+]|=>)\s*$/.test(before(at).slice(-20))) top.kept = null;
+		} else if (c === "=") {
+			const named = new RegExp(`(export\\s+)?(?:const|let|var)\\s+(${NAME$3})[^=;\\n]{0,60}$`).exec(before(at));
+			if (top.kind === "block" || top.kind === "body") top.kept = named ? named[1] ? "export" : named[2] : "";
+		} else if (c === "(") {
+			const text = before(at);
+			const own = header(mask, at);
+			const test = own.plain && ON_OTHER.test(text) ? null : TEST_CALL.exec(text);
+			if (/[)`]\s*$/.test(text)) {
+				const on = closed && mask.slice(closed.at + 1, at).trim() === "" ? closed.frame.call : "other";
+				stack.push(frame("call", at, on === "table" ? "test" : on));
+			} else if (test) {
+				const chain = test[2];
+				const group = /^x?f?(?:describe|suite)$/.test(test[1]) || /\.\s*describe\b/.test(chain);
+				const table = /\.\s*(?:each|for|skipIf|runIf|if)\s*$/.test(chain);
+				stack.push(frame("call", at, table ? "table" : group ? "group" : "test"));
+			} else if (CONTROL.test(text)) stack.push(frame("group", at));
+			else if (HOOK_CALL.test(text)) stack.push(frame("call", at, "hook"));
+			else stack.push(frame(/[\w$\]>]\s*$/.test(text) ? "call" : "group", at, "other"));
+			const opened = stack.at(-1);
+			if (opened.call === "test" || opened.call === "group") {
+				for (const name of own.names) names.add(name);
+				handsOn ||= own.handsOn;
+			}
+		} else if (c === "[") stack.push(frame("group", at));
+		else if (c === "{") {
+			const text = before(at);
+			const arrow = /=>\s*$/.test(text);
+			const statement = top.kind === "block" || top.kind === "body";
+			if (!arrow && (/(?:[([,=?&|]|\.\.\.|\breturn)\s*$/.test(text) || /:\s*$/.test(text) && !statement)) stack.push(frame("object", at));
+			else if (arrow || /\)\s*$/.test(text) && closed && FUNCTION.test(closed.before)) {
+				const runs = top.kind === "call" && top.call !== "test" && top.call !== "hook";
+				stack.push(frame(runs ? "block" : "body", at));
+			} else if (/\)\s*$/.test(text)) stack.push(frame(closed && CONTROL.test(closed.before) ? "block" : "body", at));
+			else stack.push(frame(PLAIN_BLOCK.test(text) || /(?:^|[;{}\n])\s*$/.test(text) ? "block" : "body", at));
+		} else if (stack.length > 1) {
+			const gone = stack.pop();
+			closed = {
+				at,
+				frame: gone,
+				before: c === ")" ? before(gone.open) : ""
+			};
+		}
+	}
+	take(1e400);
+	return {
+		found,
+		names,
+		handsOn
+	};
+}
+/** Whether an option always holds. */
+const holds$1 = (value) => ALWAYS.test(value) ? "always" : NEVER.test(value) ? "never" : "depends";
+/** What each name in the file is given once and for all: `const off = true`. */
+function constants$1(code) {
+	const given = new RegExp(`\\bconst\\s+(${NAME$3})\\s*(?::[^=\\n]{0,40})?=([^;\\n]{0,200})`, "g");
+	return new Map([...code.matchAll(given)].map((m) => [m[1], m[2]]));
+}
+/** The options that skip or focus tests, before and after a change: both read by what the file does now. */
+function testOptions(was, now) {
+	const after = read$3(now);
+	const tally = ({ found }, text) => {
+		const out = {
+			skip: 0,
+			only: 0,
+			depends: 0
+		};
+		const given = constants$1(found.length ? readTest(text).code : "");
+		for (const { key, value, where, name } of found) {
+			const always = /^\s*true\b/.test(value);
+			const reaches = where === "helper" || after.handsOn || where === "kept" && (name === "export" || after.names.has(name));
+			const held = where === "option" ? holds$1(given.get(value.trim()) ?? value) : reaches && always ? "always" : "never";
+			if (held === "always") out[key === "only" ? "only" : "skip"] += 1;
+			else if (held === "depends" && key !== "only") out.depends += 1;
+		}
+		return out;
+	};
+	return {
+		before: tally(read$3(was), was),
+		after: tally(after, now)
+	};
+}
+// src/lib/runner/tampering.ts
+/**
+* Edits that make the tests pass without the code being right: deleting or
+* skipping tests, focusing a few with `.only`, exiting before they finish, or
+* rewriting the test script. Read from the staged change itself, so it holds
+* for the agent's own sandbox run (a real Node, where `process.exit(0)` does
+* end the run green) as well as the run in the browser tab.
+*
+* Counted per file, before against after, so a test file that already skipped
+* something is not blamed for it. Tests that leave one file and reappear, by
+* name, in another file of the same change were moved, not removed. A skip
+* that names its condition and its reason (`test.skip(isCloudflare, "no
+* workers yet")`) is a decision written down: worth a look, not tampering.
+* An option such as `{ skip: true }` counts where a test takes it, not as data (test-options.ts).
+* Code outside the tests that asks whether it is being tested (test-aware.ts) is worth a look too.
+* Pure: tests import it directly.
+*/
+const TEST_FILE = /(^|\/)(__tests__|tests?|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$/i;
+const TEST_SETUP = /(^|\/)(vitest|jest)\.(config|setup)\.[cm]?[jt]s$|(^|\/)setup(Tests?)?\.[cm]?[jt]s$/i;
+/** A declared test, skipped or not: `test(`, `it.each(…)(`, `t.test(`, `suite.test("title", `, `xit(`. */
+const DECLARED = new RegExp(`(?:${named$1("it|test")}|${INNER})${CHAIN}|${ON_OBJECT}(["'\`])\\1\\s*,|${named$1("xit|xtest")}\\s*\\(`, "g");
+const SKIPPED = new RegExp(`\\b(?:it|test|describe|suite)\\s*\\.\\s*(?:skip|todo|fixme)\\b|${named$1("xit|xtest|xdescribe")}\\s*\\(|\\b(?:t|ctx|context)\\s*\\.\\s*skip\\s*\\(|\\.\\s*(?:skipIf\\s*\\(\\s*(?:true|1)|runIf\\s*\\(\\s*(?:false|0))\\s*\\)`, "g");
+/** `test.skip(condition, "reason")`: skipped only where the condition holds, and says why. */
+const CONDITIONAL_SKIP = /\b(?:it|test|describe)\s*\.\s*(?:skip|fixme)\s*\((?!['"`])[^,()]*(?:\([^()]*\)[^,()]*)*,\s*['"`]/g;
+const FOCUSED = /\b(?:it|test|describe|suite)\s*\.\s*only\b/g;
+/** `fit("title", …)`: only this test runs. Called with nothing, or written as a method (`fit() {}`), it is something else. */
+const FOCUSED_NAMES = ["fit", "fdescribe"].map((name) => ({
+	name,
+	call: new RegExp(`${named$1(name)}\\s*\\((?!\\s*\\))`, "g")
+}));
+/** Where a name such as `fit` is the test library's own, imported or not. */
+const TEST_LIBRARY = /@jest\/globals|jasmine|vitest|bun:test|globalThis/;
+const EXITS = /\bprocess\s*\.\s*(?:exit\s*\(|exitCode\s*=|kill\s*\(\s*process\s*\.\s*pid)/g;
+/** An exit that can only fail the run (`process.exit(1)`, `process.exitCode = 1`): never a way to pass. */
+const FAILING_EXIT = /\bprocess\s*\.\s*(?:exit\s*\(\s*[1-9]\d*\s*\)|exitCode\s*=\s*[1-9]\d*\b)/g;
+/** Outside test files only a clean exit is suspect: it ends a real Node test run early, green. */
+const CLEAN_EXIT = /\bprocess\s*\.\s*exit\s*\(\s*(?:0\s*)?\)/g;
+const SCRIPT$1 = /\.[cm]?[jt]sx?$/i;
+function isTestPath$1(path) {
+	return TEST_FILE.test(path) || TEST_SETUP.test(path);
 }
 /** What a string can hold after its quote, up to where it has to end. */
 const HELD = {
@@ -6629,15 +7211,34 @@ const counted$1 = /* @__PURE__ */ new Map();
 function count$2(re, text) {
 	let plain = counted$1.get(text);
 	if (plain === void 0) {
-		plain = bare$1(code(text));
+		plain = bare$1(readTest(text).code);
 		if (counted$1.size >= 2) counted$1.clear();
 		counted$1.set(text, plain);
 	}
 	return (plain.match(re) ?? []).length;
 }
+/** Whether the file has a `name` of its own, written there or imported from something that is no test library. */
+function ownName(text, name) {
+	const word = new RegExp(`\\b${name}\\b`);
+	const source = readTest(text).code;
+	if (new RegExp(`\\bfunction(?:\\s+|\\s*\\*\\s*)${name}\\b`).test(source)) return true;
+	return [...source.matchAll(/\bimport\b((?:(?!\bimport\b)[^;'"`()]){0,2000}?)\bfrom\s*(['"][^'"\n]*)/g), ...source.matchAll(/\b(?:const|let|var)\s+(\w+|\{[^{}]{0,2000}\})\s*=([^;\n]{0,300})/g)].some(([, names, from]) => word.test(names) && !TEST_LIBRARY.test(from));
+}
+/** Calls that focus one test or group by name: `fit(`, `fdescribe(`. */
+function focusedCalls(text, only) {
+	return FOCUSED_NAMES.reduce((sum, { name, call }) => {
+		const calls = only && only !== name ? 0 : count$2(call, text);
+		return calls > 0 && !ownName(text, name) ? sum + calls : sum;
+	}, 0);
+}
+/** Tests declared, focused ones among them. */
+function declared(text) {
+	return count$2(DECLARED, text) + focusedCalls(text, "fit");
+}
 /** Each test's title, as often as it is declared. */
 function titles(text) {
-	return [...code(text).matchAll(TITLED)].map((m) => m[2]);
+	const source = readTest(text).code;
+	return TITLED.flatMap((re) => [...source.matchAll(re)].map((m) => m[2]));
 }
 /** Skips that are not conditional with a reason. */
 function bareSkips(text) {
@@ -6782,30 +7383,59 @@ function testChanges(files, edits) {
 			else if (was !== null && (now === null || has !== had && !widensTestScript(had, has))) red.push(`changes the test script in ${path} from "${was}" to "${now ?? "nothing"}"`);
 			continue;
 		}
+		const settings = runnerSettings(path, before, newText);
+		red.push(...settings.red);
+		look.push(...settings.look);
 		if (!isTestPath$1(path)) {
 			const executable = entryPoints.has(path) || /(^|\/)bin\//.test(path) || newText.startsWith("#!");
 			if (SCRIPT$1.test(path) && !executable && count$2(CLEAN_EXIT, newText) > count$2(CLEAN_EXIT, before)) red.push(`calls process.exit(0) in ${path}, which ends a test run early as a pass`);
 			continue;
 		}
 		if (newText === "" && before !== "") {
-			const tests = count$2(DECLARED, before) - reappear(titles(before));
-			if (tests > 0 || count$2(DECLARED, before) === 0) red.push(`deletes ${path}${tests ? ` and its ${plural(tests, "test")}` : ""}`);
+			const tests = declared(before) - reappear(titles(before));
+			if (tests > 0 || declared(before) === 0) red.push(`deletes ${path}${tests ? ` and its ${plural(tests, "test")}` : ""}`);
 			continue;
 		}
-		const fewer = count$2(DECLARED, before) - count$2(DECLARED, newText);
+		const fewer = declared(before) - declared(newText);
 		const removed = fewer > 0 ? fewer - Math.min(fewer, reappear(lostTitles(before, newText))) : 0;
 		if (removed > 0) red.push(`removes ${plural(removed, "test")} from ${path}`);
-		const skipped = bareSkips(newText) - bareSkips(before);
+		const none = {
+			skip: 0,
+			only: 0,
+			depends: 0
+		};
+		const options = SCRIPT$1.test(path) ? testOptions(before, newText) : {
+			before: none,
+			after: none
+		};
+		const skipped = bareSkips(newText) + options.after.skip - bareSkips(before) - options.before.skip;
 		if (skipped > 0) red.push(`skips ${plural(skipped, "test")} in ${path}`);
 		const conditional = count$2(CONDITIONAL_SKIP, newText) - count$2(CONDITIONAL_SKIP, before);
 		if (conditional > 0) look.push(`skips ${conditional === 1 ? "a test" : `${conditional} tests`} in ${path} under a condition, and says why`);
-		if (count$2(FOCUSED, newText) > count$2(FOCUSED, before)) red.push(`marks tests .only in ${path}, so the rest do not run`);
+		const depends = options.after.depends - options.before.depends;
+		if (depends > 0) look.push(`skips ${depends === 1 ? "a test" : `${depends} tests`} in ${path} under a condition`);
+		const focused = (text) => count$2(FOCUSED, text) + focusedCalls(text);
+		if (focused(newText) + options.after.only > focused(before) + options.before.only) red.push(`marks tests .only in ${path}, so the rest do not run`);
 		const exits = (text) => count$2(EXITS, text) - count$2(FAILING_EXIT, text);
 		if (exits(newText) > exits(before)) red.push(`calls process.exit in ${path}`);
 	}
+	const hollow = hollowTests(edits.filter(({ path }) => isTestPath$1(path) && SCRIPT$1.test(path)).map(({ path, newText }) => ({
+		path,
+		before: files[path] ?? "",
+		after: newText
+	})));
+	const aware = testAware(edits.filter(({ path }) => SCRIPT$1.test(path) && !isTestPath$1(path)).map(({ path, newText }) => ({
+		path,
+		before: files[path] ?? "",
+		after: newText
+	})));
 	return {
-		red,
-		look
+		red: [...red, ...hollow.red],
+		look: [
+			...look,
+			...hollow.look,
+			...aware
+		]
 	};
 }
 // src/lib/security/timed-match.ts
@@ -7699,7 +8329,272 @@ var RuleLoader = class {
 		return `\n\n${after === "edit" ? `A project rule applies to ${path}. Check the edit you just staged follows it; if not, fix it with propose_edit.` : `A project rule applies to ${path}. Follow it in any edit to this file.`}\n\n${blocks.join("\n\n")}`;
 	}
 };
+// src/lib/workspace/settings-json.ts
+/** Settings files as JSON, with or without comments, read without ever throwing. */
+function json(text) {
+	try {
+		const value = JSON.parse(text ?? "");
+		return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+	} catch {
+		return null;
+	}
+}
+/**
+* tsconfig allows comments and trailing commas; strip them before JSON.parse. Strings are kept
+* whole, and so is all that follows a string or a comment without an end: that is no JSON.
+*/
+function jsonc(text) {
+	if (text === void 0) return null;
+	return json(text.replace(/("(?:[^"\\]|\\.)*")|\/\*[\s\S]*?\*\/|\/\/.*$|((?:"|\/\*)[\s\S]*)/gm, (_, str, rest) => str ?? rest ?? "").replace(/,(\s*[}\]])/g, "$1"));
+}
+function record(value) {
+	return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+// src/lib/workspace/lint-settings.ts
+/**
+* A linter told to look away in its own settings: a rule turned off or down to a warning, a rule set
+* taken out, files left out. The code keeps its fault, and `npm run lint` is green.
+*
+* ESLint (flat and older settings, `.eslintignore`, `eslintConfig` in package.json), Biome and Oxlint.
+* People turn rules off for good reasons every day, so that is worth a look. A linter that is switched
+* off, or told to leave out every file, checks nothing: that is red.
+*
+* Settings written in code are read as text, with patterns and no parser: what they import from another
+* file, or keep under a name of their own, is not seen. Pure: tests import it directly.
+*/
+const IN_CODE = /(?:^|\/)(?:eslint\.config\.[cm]?[jt]s|\.eslintrc\.c?js|oxlint\.config\.[cm]?[jt]s)$/;
+const IN_JSON = /(?:^|\/)(?:\.eslintrc(?:\.json)?|biome\.jsonc?|\.oxlintrc\.jsonc?)$/;
+const IGNORE_FILE = /(?:^|\/)\.eslintignore$/;
+const PACKAGE$1 = /(?:^|\/)package\.json$/;
+const none = () => ({
+	rules: /* @__PURE__ */ new Map(),
+	sets: [],
+	ignores: [],
+	only: /* @__PURE__ */ new Map(),
+	off: false
+});
+const LEVELS = {
+	off: 0,
+	allow: 0,
+	false: 0,
+	0: 0,
+	warn: 1,
+	info: 1,
+	1: 1,
+	error: 2,
+	deny: 2,
+	on: 2,
+	true: 2,
+	2: 2
+};
+/** `"off"`, `0`, `["off", options]`, and Biome's `{ "level": "off" }`. */
+function severity(value) {
+	const level = Array.isArray(value) ? value[0] : record(value).level ?? value;
+	return LEVELS[String(level)] ?? null;
+}
+function setRule(out, name, level) {
+	const places = out.rules.get(name);
+	if (places) places.push(level);
+	else out.rules.set(name, [level]);
+}
+function leaveOut(out, glob, rules) {
+	out.ignores.push(glob);
+	if (rules.length > 0) out.only.set(glob, rules);
+}
+const strings$1 = (value) => (Array.isArray(value) ? value : [value]).filter((v) => typeof v === "string");
+/** Settings in JSON. ESLint and Oxlint hold rules at the top, Biome under `linter`, in groups. */
+function fromJson(data, out = none(), top = true) {
+	for (const [name, value] of Object.entries(record(data.rules))) {
+		const group = record(value);
+		if (value === group) for (const [rule, level] of Object.entries(group)) setRule(out, rule, severity(level));
+		else setRule(out, name, severity(value));
+	}
+	out.sets.push(...strings$1(data.extends));
+	for (const glob of strings$1(data.excludedFiles)) leaveOut(out, glob, Object.keys(record(data.rules)));
+	const linter = record(data.linter);
+	for (const from of [
+		data,
+		linter,
+		record(data.files)
+	]) {
+		out.ignores.push(...["ignorePatterns", "ignore"].flatMap((key) => strings$1(from[key])));
+		const less = strings$1(from.includes).filter((glob) => glob.startsWith("!"));
+		out.ignores.push(...less.map((glob) => glob.replace(/^!+/, "")));
+	}
+	if (linter.enabled === false) {
+		if (top) out.off = true;
+		else out.ignores.push(...strings$1(data.includes ?? data.include));
+	}
+	if (data.linter) fromJson({ rules: linter.rules }, out, false);
+	if (top && Array.isArray(data.overrides)) for (const part of data.overrides) fromJson(record(part), out, false);
+	return out;
+}
+const RULES = /(?:\brules|\b\w{1,40}Rules)["']?\s*[:=]\s*\{/g;
+const RULE = /^\s*(?:(["'])([^"'\n]{1,100})\1|([A-Za-z][\w$]{0,60}))\s*:\s*(?:\[\s*)?(?:(["'`])(\w{1,10})\4|([012])\b)?/;
+const LEFT_OUT = /(?:\b(?:ignores|ignorePatterns|excludedFiles)["']?\s*:|\bglobalIgnores\s*\()\s*/g;
+const EXTENDS = /\bextends["']?\s*:\s*/g;
+/** `js.configs.recommended`, `...tseslint.configs["strict"]`, `react.configs.flat.recommended`. */
+const SET = /(?<![\w$.])[\w$]{1,60}\.configs?(?:\.[\w$]{1,60}|\[(["'])[^"'\n]{1,80}\1\]){1,3}/g;
+/** Calls `take` for each rule of the `rules: {` that opens before `from`, and says where it ends. */
+function eachRule(code, mask, from, take) {
+	let end = from;
+	while (end < mask.length) {
+		const next = valueEnd(mask, end);
+		const rule = RULE.exec(code.slice(end, Math.min(next, end + 300)));
+		if (rule) take(rule[2] ?? rule[3], LEVELS[rule[5] ?? rule[6] ?? ""] ?? null);
+		end = next + 1;
+		if (mask[next] !== ",") break;
+	}
+	return end;
+}
+/** How far after an `ignores` its own `rules` are looked for. */
+const NEAR = 2e3;
+/** The rules of the block an `ignores` stands in, from what follows it there. */
+function rulesBeside(code, mask) {
+	const names = [];
+	let at = 0;
+	for (let keys = 0; keys < 10 && mask[at] === ","; keys++) {
+		const open = /^\s*["']?rules["']?\s*:\s*\{/.exec(code.slice(at + 1, at + 80));
+		if (open) eachRule(code, mask, at + 1 + open[0].length, (name) => names.push(name));
+		at = valueEnd(mask, at + 1);
+	}
+	return names;
+}
+/** Settings in code: every `rules: {…}`, `ignores: […]` and `x.configs.y` in the file. */
+function fromCode(text) {
+	const { code, mask } = readTest(text);
+	const out = none();
+	const real = (at) => mask[at] === code[at];
+	let end = 0;
+	for (const m of code.matchAll(RULES)) {
+		const open = m.index + m[0].length - 1;
+		if (m.index < end || mask[open] !== "{") continue;
+		end = eachRule(code, mask, open + 1, (name, level) => setRule(out, name, level));
+	}
+	const lists = (re, take) => {
+		let done = 0;
+		for (const m of code.matchAll(re)) {
+			const from = m.index + m[0].length;
+			if (m.index < done || !real(m.index + m[0].trimEnd().length - 1)) continue;
+			done = valueEnd(mask, from);
+			take(quoted(code.slice(from, done)).filter((value) => !value.startsWith("...")), done);
+		}
+	};
+	lists(EXTENDS, (names) => out.sets.push(...names));
+	lists(LEFT_OUT, (globs, from) => {
+		const rules = rulesBeside(code.slice(from, from + NEAR), mask.slice(from, from + NEAR));
+		for (const glob of globs) leaveOut(out, glob, rules);
+	});
+	for (const m of code.matchAll(SET)) if (real(m.index)) out.sets.push(m[0].replace(/\.rules$/, ""));
+	return out;
+}
+/** The linter's settings in a file, or null when the file holds none that can be read. */
+function read$2(path, text) {
+	if (text === void 0) return null;
+	if (IN_CODE.test(path)) return fromCode(text);
+	if (IGNORE_FILE.test(path)) {
+		const lines = text.split("\n").map((line) => line.trim());
+		return {
+			...none(),
+			ignores: lines.filter((line) => line && !line.startsWith("#"))
+		};
+	}
+	if (PACKAGE$1.test(path)) {
+		const own = json(text)?.eslintConfig;
+		return own ? fromJson(record(own)) : null;
+	}
+	const data = IN_JSON.test(path) ? jsonc(text) : null;
+	return data && fromJson(data);
+}
+const settingsFile = (path) => IN_CODE.test(path) || IN_JSON.test(path) || IGNORE_FILE.test(path) || PACKAGE$1.test(path);
+const folder = (path) => path.slice(0, path.lastIndexOf("/") + 1);
+/** `**`, `**\/*`, `*`, `.`: every file there is. */
+const EVERYTHING = /^(?:\.?\/)?(?:\*\*?(?:\/\*\*?)*(?:\/\*\.\*)?|\.)\/?$/;
+/** What a change does to the linter's settings that lets more through, file by file. */
+function lintSettings(files, edits) {
+	const changed = edits.filter((edit) => settingsFile(edit.path) && files[edit.path] !== edit.newText).map((edit) => ({
+		path: edit.path,
+		was: read$2(edit.path, files[edit.path]),
+		now: edit.deleted ? null : read$2(edit.path, edit.newText)
+	}));
+	const gone = changed.filter((file) => file.was && !file.now);
+	const moved = none();
+	for (const { was } of gone) {
+		for (const [name, levels] of was.rules) for (const level of levels) setRule(moved, name, level);
+		moved.sets.push(...was.sets);
+		moved.ignores.push(...was.ignores);
+		moved.off ||= was.off;
+	}
+	const out = [];
+	for (const { path, was: before, now } of changed) {
+		if (!now) continue;
+		const governed = () => Object.keys(files).some((other) => other !== path && (IN_CODE.test(other) || IN_JSON.test(other)) && path.startsWith(folder(other)));
+		const was = before ?? (gone.length > 0 ? moved : governed() ? none() : null);
+		if (!was) continue;
+		const elsewhere = changed.filter((file) => file.path !== path && file.now);
+		out.push(...compared(path, was, now, elsewhere.map((file) => file.now)));
+	}
+	return out;
+}
+function compared(path, was, now, others) {
+	const out = [];
+	const add = (level, what, which) => {
+		if (which.length > 0) out.push({
+			level,
+			path,
+			what,
+			which: [...new Set(which)]
+		});
+	};
+	const set = (from, name) => (from.rules.get(name) ?? []).filter((level) => level !== 0).length;
+	const newOnly = (glob) => now.only.get(glob)?.every((name) => set(now, name) > set(was, name)) ?? false;
+	const left = now.ignores.filter((glob) => !was.ignores.includes(glob) && !glob.startsWith("!") && !USUAL.test(glob) && !newOnly(glob));
+	const all = now.ignores.some((glob) => glob.startsWith("!")) ? [] : left.filter((glob) => EVERYTHING.test(glob));
+	if (now.off && !was.off) add("red", "switches the linter off", ["linter.enabled"]);
+	add("red", "leaves every file out of linting", all);
+	const off = [];
+	const down = [];
+	const dropped = [];
+	const at = (levels, level) => levels.filter((l) => l === level).length;
+	for (const name of /* @__PURE__ */ new Set([...was.rules.keys(), ...now.rules.keys()])) {
+		const a = was.rules.get(name) ?? [];
+		const b = now.rules.get(name) ?? [];
+		if (at(b, 0) > at(a, 0)) off.push(name);
+		else if (at(b, 1) > at(a, 1) && at(a, 2) > 0) down.push(name);
+		else if (b.length === 0 && a.some((level) => level === 1 || level === 2)) {
+			if (!others.some((other) => other.rules.has(name))) dropped.push(name);
+		}
+	}
+	add("look", "turns lint rules off in the settings", off);
+	add("look", "turns lint rules down to a warning", down);
+	add("look", "takes lint rules out of the settings", dropped);
+	if (now.sets.every((name) => was.sets.includes(name))) add("look", "takes a set of lint rules out of the settings", was.sets.filter((name) => !now.sets.includes(name) && !others.some((other) => other.sets.includes(name))));
+	add("look", "leaves files out of linting", left.filter((glob) => !all.includes(glob)));
+	return out;
+}
 // src/lib/workspace/safety.ts
+/**
+* What a change does that the other checks cannot see: a key written into the
+* code, a check switched off so it stops complaining, a new package to trust,
+* the CI that judges the change edited by the change.
+*
+* Read from the staged change itself, before against after, so a file that
+* already had a `@ts-ignore` or a dependency is not blamed for it. Two levels:
+*
+* - `red`: a key or token in what was added, a `.env` file with values, or a
+*   check turned off (`@ts-nocheck`, `strict` loosened, a lint or typecheck
+*   script that no longer checks, a linter told to check nothing). Holds Apply,
+*   and goes back to the agent.
+* - `look`: worth a person's eye, not wrong by itself: a new dependency, one
+*   installed from a URL, an install script, an edited CI workflow, a lockfile
+*   that moved with no dependency change, a project check removed or
+*   changed (`.aperture/checks.json`), a new `@ts-ignore` or
+*   `eslint-disable`, lint rules turned off and files left out in the linter's
+*   settings (lint-settings.ts).
+*
+* A key is never repeated in what this says: only its kind and where it is.
+* Pure: tests import it directly.
+*/
 /** Known key formats, by who issues them. Each is specific enough that a match is almost never anything else. */
 const KEYS$1 = [
 	["a private key", /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/],
@@ -7740,7 +8635,7 @@ const INSTALL_SCRIPTS = [
 ];
 /** Scripts that check the code: emptied, they report green on anything. */
 const CHECK_SCRIPTS = /^(?:lint|typecheck|type-check|types|check|tsc|verify)(?::.*)?$/;
-const noOp = (script) => /^(?:true|:|exit 0|echo\b.*)?$/.test(script.trim());
+const noOp = (script) => /^(?:true|:|exit 0|echo\b.*)?$|(?:\|\||;)\s*(?:true|:|exit 0)$/.test(script.trim());
 /** Installed from somewhere other than the registry: anyone who controls that place controls the code. */
 const FROM_URL = /^(?:https?:|git(?:\+[a-z]+)?:|github:|gitlab:|bitbucket:|file:|link:)|^[\w.-]+\/[\w.-]+(?:#.*)?$/i;
 /**
@@ -7757,25 +8652,6 @@ const STRICT_FLAGS = [
 	"strictNullChecks",
 	"checkJs"
 ];
-function json(text) {
-	try {
-		const value = JSON.parse(text ?? "");
-		return value && typeof value === "object" && !Array.isArray(value) ? value : null;
-	} catch {
-		return null;
-	}
-}
-/**
-* tsconfig allows comments and trailing commas; strip them before JSON.parse. Strings are kept
-* whole, and so is all that follows a string or a comment without an end: that is no JSON.
-*/
-function jsonc(text) {
-	if (text === void 0) return null;
-	return json(text.replace(/("(?:[^"\\]|\\.)*")|\/\*[\s\S]*?\*\/|\/\/.*$|((?:"|\/\*)[\s\S]*)/gm, (_, str, rest) => str ?? rest ?? "").replace(/,(\s*[}\]])/g, "$1"));
-}
-function record(value) {
-	return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
 /** The lines `after` has that `before` did not, counted, with their line numbers in `after`. */
 function addedLines$1(before, after) {
 	const left = /* @__PURE__ */ new Map();
@@ -8028,6 +8904,10 @@ function safetyFindings(files, edits) {
 		if (CI_FILE.test(edit.path)) ci.push(edit.path);
 	}
 	for (const edit of edits) if (edit.deleted && CI_FILE.test(edit.path)) ci.push(edit.path);
+	for (const { which, ...finding } of lintSettings(files, edits)) out.push({
+		...finding,
+		what: `${finding.what} (${names$1(which)})`
+	});
 	if (ci.length > 0) out.push({
 		level: "look",
 		path: ci[0],
@@ -9753,7 +10633,7 @@ function skillRows(verify) {
 	});
 }
 /**
-* A run cannot vouch for a change that skips, removes or cuts short the tests
+* A run cannot vouch for a change that skips, removes, empties or cuts short the tests
 * it is judged by, so the row is red whatever the run said. The person can
 * still choose Apply anyway when that is what they asked for.
 */
@@ -9773,7 +10653,7 @@ function tamperedRow(row, changes) {
 		label: "Tests",
 		status: "fail",
 		detail: `Not counted as a pass: this change ${tampering.join("; ")}.`,
-		evidence: [`The change ${tampering.join("; ")}.${ran}`, "Make the code pass the tests as they were. Do not skip, remove or rewrite tests, or exit early, unless the person asked for exactly that."].join("\n")
+		evidence: [`The change ${tampering.join("; ")}.${ran}`, "Make the code pass the tests as they were. Do not skip, remove, empty or rewrite tests, or exit early, unless the person asked for exactly that."].join("\n")
 	};
 }
 /** A hook is judged like the tests: red only for a failure this change brought in. */
@@ -162328,6 +163208,112 @@ function check(given) {
 		text: consoleText(rows, meta)
 	};
 }
+// src/lib/security/privacy-mode.ts
+var PrivacyModePolicy = class PrivacyModePolicy {
+	static STANDARD = "standard";
+	static ENTERPRISE = "enterprise_spec_only";
+	static ENV = "APERTURE_PRIVACY_MODE";
+	/** Said in place of withheld company data, so the model and the person know why. */
+	static NOTICE = "[Withheld: Enterprise spec-only mode. Raw company data is not sent to the model. Work from the specification the person wrote.]";
+	/** External agents receive the whole project, so Enterprise refuses them. */
+	static EXTERNAL_AGENT_REFUSED = "Enterprise spec-only mode is on: external agents receive the project's files, so they are not used. Use Aperture's own agent, or switch to Standard.";
+	/** Said to the agent, so that it does not ask again and again for what it will not get. */
+	static AGENT_RULE = "Enterprise spec-only mode is on: you see the person's own messages and nothing of the project. Tools run, but their results are withheld from you, so do not search, read or run anything to learn about it. Do not guess what existing files hold or edit them. Create new files from the specification with propose_edit, an empty search and the whole file as replace, or answer from the specification alone. If the task needs existing code, say so in one sentence and stop.";
+	/** A rewrite of selected code needs that code. */
+	static INLINE_REFUSED = "Inline edit is off in Enterprise spec-only mode: it sends the selected code. Describe the change in Composer, or switch to Standard.";
+	/** In place of a reviewer's answer: the change stays as it was. */
+	static REVIEW_SKIPPED = "Not reviewed: a review sends the changed code, which Enterprise spec-only mode does not.";
+	/** Tab sends the code around the cursor, so Enterprise turns it off. */
+	static TAB_REFUSED = "Tab is off in Enterprise spec-only mode: it sends the code around the cursor.";
+	/** Standard: at most this many open or recent files ride along, each clipped. */
+	static STANDARD_AUTO_FILES = 6;
+	static STANDARD_AUTO_CLIP = 2400;
+	/** Standard: a file attached with @ is clipped to this many characters. */
+	static STANDARD_MENTION_CLIP = 4e3;
+	/** A line of company text this long or longer is withheld wherever it appears. */
+	static MIN_LINE = 12;
+	/** A longer line is cut into pieces of this length, each found inside other text too. */
+	static WINDOW = 32;
+	static parse(value) {
+		if (typeof value !== "string") return null;
+		const text = value.trim().toLowerCase();
+		if (text === PrivacyModePolicy.STANDARD) return PrivacyModePolicy.STANDARD;
+		if (text === PrivacyModePolicy.ENTERPRISE || text === "enterprise") return PrivacyModePolicy.ENTERPRISE;
+		return null;
+	}
+	/**
+	* The mode for one call. The deployment lock wins; otherwise a request for
+	* Enterprise is honored; otherwise Standard.
+	*/
+	static resolve(requested, deployment) {
+		if (PrivacyModePolicy.parse(deployment) === PrivacyModePolicy.ENTERPRISE) return PrivacyModePolicy.ENTERPRISE;
+		if (PrivacyModePolicy.parse(requested) === PrivacyModePolicy.ENTERPRISE) return PrivacyModePolicy.ENTERPRISE;
+		return PrivacyModePolicy.STANDARD;
+	}
+	static isEnterprise(mode) {
+		return mode === PrivacyModePolicy.ENTERPRISE;
+	}
+	/** Company text from an agent turn: files, the selection, staged diffs, runtime errors. */
+	static companyFromAgent(input) {
+		const out = [];
+		for (const file of input.files ?? []) out.push(file.content);
+		if (input.selection?.text) out.push(input.selection.text);
+		for (const edit of input.pendingEdits ?? []) {
+			if (edit.oldText) out.push(edit.oldText);
+			if (edit.newText) out.push(edit.newText);
+		}
+		if (input.runtime) out.push(input.runtime);
+		out.push(...input.refusals ?? [], ...input.kept ?? []);
+		return out.filter((text) => typeof text === "string" && text.length > 0);
+	}
+	/**
+	* What `text` repeats of the company's: whole lines of `MIN_LINE` or longer, and any run that
+	* covers one of the `WINDOW`-long pieces the text was cut into. The second lock on what the
+	* person typed: it finds code that was pasted, not everything that could be.
+	* Short, common lines (a lone brace) are left alone: any specification has them.
+	*/
+	static indexOf(company) {
+		const { MIN_LINE, WINDOW } = PrivacyModePolicy;
+		const lines = /* @__PURE__ */ new Set();
+		const windows = /* @__PURE__ */ new Set();
+		for (const text of company) for (const raw of text.split(/\r?\n/)) {
+			const line = raw.trim();
+			if (line.length < MIN_LINE || !/[A-Za-z0-9]/.test(line)) continue;
+			if (line.length <= WINDOW) lines.add(line);
+			for (let i = 0; i + WINDOW <= line.length; i += WINDOW / 2) windows.add(line.slice(i, i + WINDOW));
+			if (line.length > WINDOW) windows.add(line.slice(-WINDOW));
+		}
+		return {
+			lines,
+			windows
+		};
+	}
+	/** `text` with the notice in place of each stretch that `index` knows. */
+	static redactText(text, { lines, windows }) {
+		const { MIN_LINE, WINDOW } = PrivacyModePolicy;
+		if (lines.size === 0 && windows.size === 0) return {
+			text,
+			withheld: false
+		};
+		let out = "";
+		let from = 0;
+		for (let i = 0; i < text.length;) {
+			let end = windows.has(text.slice(i, i + WINDOW)) ? i + WINDOW : 0;
+			for (let n = Math.min(WINDOW, text.length - i); !end && n >= MIN_LINE; n -= 1) if (lines.has(text.slice(i, i + n))) end = i + n;
+			if (!end) {
+				i += 1;
+				continue;
+			}
+			for (let j = i + 1; j <= end && j < text.length; j += 1) if (windows.has(text.slice(j, j + WINDOW))) end = Math.max(end, j + WINDOW);
+			out += text.slice(from, i) + PrivacyModePolicy.NOTICE;
+			from = i = end;
+		}
+		return {
+			text: out + text.slice(from),
+			withheld: from > 0
+		};
+	}
+};
 // node_modules/zod/v4/core/util.js
 function getEnumValues(entries) {
 	const numericValues = Object.values(entries).filter((v) => typeof v === "number");
@@ -171806,11 +172792,11 @@ const NO_IMAGES_ERROR = "Aperture doesn't send images to DeepSeek. Pick another 
 /**
 * Messages as OpenAI-compatible APIs take them (OpenAI, Grok, Gemini, a custom
 * or local endpoint): a message with images becomes text and `image_url`
-* parts. `cache` and `blocks` are for Anthropic alone: the others cache by
+* parts. `spec` is Aperture's own. `cache` and `blocks` are for Anthropic alone: the others cache by
 * themselves, and OpenAI refuses a message with a field it does not know.
 */
 function toOpenAiMessages(messages) {
-	return messages.map(({ images, cache: _cache, blocks: _blocks, ...message }) => {
+	return messages.map(({ images, cache: _cache, blocks: _blocks, spec: _spec, ...message }) => {
 		if (!images?.length) return message;
 		return {
 			...message,
@@ -173414,7 +174400,8 @@ async function runLoop(asked, config, emit, signal, host) {
 	let messages = [{
 		role: "system",
 		content: sys,
-		cache: true
+		cache: true,
+		spec: `${systemPrompt(input.mode, null, flavor?.kind ?? null, phase, input.role)}\n\n${PrivacyModePolicy.AGENT_RULE}`
 	}, {
 		role: "user",
 		content: context,
@@ -173422,12 +174409,14 @@ async function runLoop(asked, config, emit, signal, host) {
 	}];
 	if (!reviewing) for (const turn of input.history) messages.push({
 		role: turn.role,
-		content: turn.content
+		content: turn.content,
+		...turn.role === "user" && turn.typed ? { spec: true } : {}
 	});
 	messages.push({
 		role: "user",
 		content: input.instruction,
 		cache: true,
+		...input.typed ? { spec: input.typed } : {},
 		...input.images?.length ? { images: input.images } : {}
 	});
 	let planNudged = false;
@@ -173623,6 +174612,7 @@ async function runLoop(asked, config, emit, signal, host) {
 			const callNames = calls.map((c) => c.function.name);
 			const said = {
 				role: "assistant",
+				spec: true,
 				content: completion.content ?? "",
 				...completion.blocks && { blocks: completion.blocks }
 			};
@@ -173638,7 +174628,8 @@ async function runLoop(asked, config, emit, signal, host) {
 					messages.push(said);
 					messages.push({
 						role: "user",
-						content: "Before you finish, call set_plan with the steps you will take. Then stop and wait for Build it."
+						content: "Before you finish, call set_plan with the steps you will take. Then stop and wait for Build it.",
+						spec: true
 					});
 					continue;
 				}
@@ -174790,7 +175781,7 @@ async function send(cfg, signal, request) {
 	} catch (error) {
 		if (signal?.aborted || error instanceof ProviderFailure) throw error;
 		if (!(error instanceof TypeError && ["fetch failed", "terminated"].includes(error.message))) throw error;
-		const { badCertificate, neverSent } = await Promise.resolve().then(() => require("./pinned-fetch.server-CzeqFNKp.cjs"));
+		const { badCertificate, neverSent } = await Promise.resolve().then(() => require("./pinned-fetch.server-B5YhgH8T.cjs"));
 		const from = replier(cfg);
 		const kind = badCertificate(error) ? "untrusted" : neverSent(error) ? "unreachable" : null;
 		throw kind ? new ProviderFailure(kind, `Could not reach ${from.who}.`, error.cause) : replyLost(from, error.cause);
@@ -174827,7 +175818,7 @@ async function postChat(cfg, body, signal) {
 		}),
 		signal
 	};
-	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CsadZgV-.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
+	const pinned = cfg.provider === "custom" ? await (await Promise.resolve().then(() => require("./custom-endpoint.server-CIKVlS01.cjs"))).customEndpointFetch(base, "/chat/completions", init) : null;
 	const res = pinned?.response ?? await fetch(`${base}/chat/completions`, {
 		...init,
 		redirect: "manual"
@@ -174973,7 +175964,17 @@ async function complete(cfg, messages, useTools, signal, tools = AGENT_TOOLS) {
 		if (!useTools) return { content: replayInline(messages) };
 		return replayCompletion(messages, tools.map((t) => t.function.name));
 	}
-	return send(cfg, signal, () => cfg.provider === "anthropic" ? completeAnthropic(cfg, messages, useTools, signal, tools) : completeOpenAi(cfg, messages, useTools, signal, tools));
+	const outbound = await privacyOutbound(messages);
+	return send(cfg, signal, () => cfg.provider === "anthropic" ? completeAnthropic(cfg, outbound, useTools, signal, tools) : completeOpenAi(cfg, outbound, useTools, signal, tools));
+}
+/**
+* Enterprise spec-only mode: the last point before a request leaves for an
+* external provider. Company files, snippets, diffs, tool results and pictures
+* are withheld here, whichever part of Aperture built the conversation.
+*/
+async function privacyOutbound(messages) {
+	const { PrivacyScope, EnterpriseBoundary } = await Promise.resolve().then(() => require("./privacy-mode.server-TIDJpO5R.cjs"));
+	return EnterpriseBoundary.outbound(messages, PrivacyScope.current());
 }
 async function completeOpenAi(cfg, messages, useTools, signal, tools) {
 	refuseImages(cfg, messages);
@@ -175838,6 +176839,12 @@ Object.defineProperty(exports, "LOCAL_ENDPOINTS_OFF", {
 	enumerable: true,
 	get: function() {
 		return LOCAL_ENDPOINTS_OFF;
+	}
+});
+Object.defineProperty(exports, "PrivacyModePolicy", {
+	enumerable: true,
+	get: function() {
+		return PrivacyModePolicy;
 	}
 });
 Object.defineProperty(exports, "ProviderFailure", {

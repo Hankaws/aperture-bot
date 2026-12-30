@@ -1,6 +1,6 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 let node_dns_promises = require("node:dns/promises");
-const require_run = require("./run-Bmej7WZ7.cjs");
+const require_run = require("./run-B2sXdTJy.cjs");
 // node_modules/undici/lib/core/symbols.js
 var require_symbols = /* @__PURE__ */ require_run.__commonJSMin(((exports, module) => {
 	module.exports = {
